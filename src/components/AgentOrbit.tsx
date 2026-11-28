@@ -178,9 +178,12 @@ export default function AgentOrbit({
   const [selectedRubriqueId, setSelectedRubriqueId] = useState<string | null>(null);
   const [selectedPillar, setSelectedPillar] = useState<SensoriumRubrique['pillar'] | null>(null);
 
-  const [groups, setGroups] = useState<Group[]>(initialGroups);
-  const [workflows, setWorkflows] = useState<WorkflowItem[]>(initialWorkflows);
-  const [approvals, setApprovals] = useState<ApprovalItem[]>(initialApprovals);
+  // ── Gate Auth+Abonnement ── Les données ne sont chargées qu'après connexion réussie
+  const isAuthenticated = !!(authService.getSession().isAuthenticated || effectiveUser);
+
+  const [groups, setGroups] = useState<Group[]>(isAuthenticated ? initialGroups : []);
+  const [workflows, setWorkflows] = useState<WorkflowItem[]>(isAuthenticated ? initialWorkflows : []);
+  const [approvals, setApprovals] = useState<ApprovalItem[]>(isAuthenticated ? initialApprovals : []);
   const [runHistory, setRunHistory] = useState<RunRecord[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -1390,7 +1393,66 @@ export default function AgentOrbit({
               {SENSORIUM_RUBRIQUES.map((rubrique) => {
                 const isSelected =
                   activeView === 'services' && selectedRubriqueId === rubrique.id;
-                return (
+                // ── Écran T0 — Utilisateur non connecté ──
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full text-center space-y-6">
+          {/* Logo */}
+          <div className="flex justify-center mb-2">
+            <img
+              src="/logo-cafm-pro.png"
+              alt="SENSORIUM CAFM PRO"
+              className="h-14 w-auto object-contain invert"
+              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
+            />
+          </div>
+
+          {/* Icône agente */}
+          <div className="flex justify-center">
+            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
+              <Bot className="w-10 h-10 text-amber-400" />
+            </div>
+          </div>
+
+          {/* Message principal */}
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold tracking-tight">
+              Accédez à vos 36 Agents IA
+            </h1>
+            <p className="text-neutral-400 text-sm leading-relaxed">
+              Connectez-vous ou créez un compte pour accéder à vos workflows,
+              approbations et à l'orchestrateur SENSORIUM.
+            </p>
+          </div>
+
+          {/* CTAs */}
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onClick={() => setTopBarModal('signup')}
+              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
+            >
+              Créer un compte
+            </button>
+            <button
+              type="button"
+              onClick={() => setTopBarModal('login')}
+              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
+            >
+              Se connecter
+            </button>
+          </div>
+
+          <p className="text-neutral-600 text-xs">
+            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
                   <button
                     key={rubrique.id}
                     type="button"
@@ -1522,7 +1584,66 @@ export default function AgentOrbit({
               item.id === 'services'
                 ? activeView === 'services' && !selectedRubriqueId
                 : activeView === item.id;
-            return (
+            // ── Écran T0 — Utilisateur non connecté ──
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full text-center space-y-6">
+          {/* Logo */}
+          <div className="flex justify-center mb-2">
+            <img
+              src="/logo-cafm-pro.png"
+              alt="SENSORIUM CAFM PRO"
+              className="h-14 w-auto object-contain invert"
+              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
+            />
+          </div>
+
+          {/* Icône agente */}
+          <div className="flex justify-center">
+            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
+              <Bot className="w-10 h-10 text-amber-400" />
+            </div>
+          </div>
+
+          {/* Message principal */}
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold tracking-tight">
+              Accédez à vos 36 Agents IA
+            </h1>
+            <p className="text-neutral-400 text-sm leading-relaxed">
+              Connectez-vous ou créez un compte pour accéder à vos workflows,
+              approbations et à l'orchestrateur SENSORIUM.
+            </p>
+          </div>
+
+          {/* CTAs */}
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onClick={() => setTopBarModal('signup')}
+              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
+            >
+              Créer un compte
+            </button>
+            <button
+              type="button"
+              onClick={() => setTopBarModal('login')}
+              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
+            >
+              Se connecter
+            </button>
+          </div>
+
+          <p className="text-neutral-600 text-xs">
+            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
               <button
                 key={item.id}
                 type="button"
@@ -1564,7 +1685,66 @@ export default function AgentOrbit({
           {SENSORIUM_RUBRIQUES.map((rubrique) => {
             const isSelected =
               activeView === 'services' && selectedRubriqueId === rubrique.id;
-            return (
+            // ── Écran T0 — Utilisateur non connecté ──
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full text-center space-y-6">
+          {/* Logo */}
+          <div className="flex justify-center mb-2">
+            <img
+              src="/logo-cafm-pro.png"
+              alt="SENSORIUM CAFM PRO"
+              className="h-14 w-auto object-contain invert"
+              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
+            />
+          </div>
+
+          {/* Icône agente */}
+          <div className="flex justify-center">
+            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
+              <Bot className="w-10 h-10 text-amber-400" />
+            </div>
+          </div>
+
+          {/* Message principal */}
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold tracking-tight">
+              Accédez à vos 36 Agents IA
+            </h1>
+            <p className="text-neutral-400 text-sm leading-relaxed">
+              Connectez-vous ou créez un compte pour accéder à vos workflows,
+              approbations et à l'orchestrateur SENSORIUM.
+            </p>
+          </div>
+
+          {/* CTAs */}
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onClick={() => setTopBarModal('signup')}
+              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
+            >
+              Créer un compte
+            </button>
+            <button
+              type="button"
+              onClick={() => setTopBarModal('login')}
+              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
+            >
+              Se connecter
+            </button>
+          </div>
+
+          <p className="text-neutral-600 text-xs">
+            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
               <button
                 key={rubrique.id}
                 type="button"
@@ -1604,6 +1784,65 @@ export default function AgentOrbit({
       </div>
     </div>
   );
+
+  // ── Écran T0 — Utilisateur non connecté ──
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full text-center space-y-6">
+          {/* Logo */}
+          <div className="flex justify-center mb-2">
+            <img
+              src="/logo-cafm-pro.png"
+              alt="SENSORIUM CAFM PRO"
+              className="h-14 w-auto object-contain invert"
+              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
+            />
+          </div>
+
+          {/* Icône agente */}
+          <div className="flex justify-center">
+            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
+              <Bot className="w-10 h-10 text-amber-400" />
+            </div>
+          </div>
+
+          {/* Message principal */}
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold tracking-tight">
+              Accédez à vos 36 Agents IA
+            </h1>
+            <p className="text-neutral-400 text-sm leading-relaxed">
+              Connectez-vous ou créez un compte pour accéder à vos workflows,
+              approbations et à l'orchestrateur SENSORIUM.
+            </p>
+          </div>
+
+          {/* CTAs */}
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onClick={() => setTopBarModal('signup')}
+              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
+            >
+              Créer un compte
+            </button>
+            <button
+              type="button"
+              onClick={() => setTopBarModal('login')}
+              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
+            >
+              Se connecter
+            </button>
+          </div>
+
+          <p className="text-neutral-600 text-xs">
+            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#E7E9ED] dark:bg-[#0c0e11] text-[#1B1D21] dark:text-[#e2e2e6] p-0 sm:p-2 flex items-stretch transition-colors duration-200">
@@ -1668,8 +1907,8 @@ export default function AgentOrbit({
                   alt="Fieldnote Brand Mark"
                   className="w-full h-full object-contain invert opacity-95"
                   onError={(e) => {
-                    // Fallback to local logo icon
-                    (e.target as HTMLImageElement).src = '/logo-icon.png';
+                    // Fallback to nouveau logo CAFM PRO
+                    (e.target as HTMLImageElement).src = '/logo-cafm-pro.png';
                   }}
                 />
               </button>
@@ -1687,7 +1926,66 @@ export default function AgentOrbit({
               ].map((dockItem) => {
                 const Icon = dockItem.icon;
                 const isActive = activeView === dockItem.id;
-                return (
+                // ── Écran T0 — Utilisateur non connecté ──
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full text-center space-y-6">
+          {/* Logo */}
+          <div className="flex justify-center mb-2">
+            <img
+              src="/logo-cafm-pro.png"
+              alt="SENSORIUM CAFM PRO"
+              className="h-14 w-auto object-contain invert"
+              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
+            />
+          </div>
+
+          {/* Icône agente */}
+          <div className="flex justify-center">
+            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
+              <Bot className="w-10 h-10 text-amber-400" />
+            </div>
+          </div>
+
+          {/* Message principal */}
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold tracking-tight">
+              Accédez à vos 36 Agents IA
+            </h1>
+            <p className="text-neutral-400 text-sm leading-relaxed">
+              Connectez-vous ou créez un compte pour accéder à vos workflows,
+              approbations et à l'orchestrateur SENSORIUM.
+            </p>
+          </div>
+
+          {/* CTAs */}
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onClick={() => setTopBarModal('signup')}
+              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
+            >
+              Créer un compte
+            </button>
+            <button
+              type="button"
+              onClick={() => setTopBarModal('login')}
+              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
+            >
+              Se connecter
+            </button>
+          </div>
+
+          <p className="text-neutral-600 text-xs">
+            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
                   <button
                     key={dockItem.id}
                     type="button"
@@ -1901,7 +2199,66 @@ export default function AgentOrbit({
                           {FILTER_OPTIONS.map((option) => {
                             const isSelected = statusFilter === option.value;
                             const count = statusCounts[option.value];
-                            return (
+                            // ── Écran T0 — Utilisateur non connecté ──
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full text-center space-y-6">
+          {/* Logo */}
+          <div className="flex justify-center mb-2">
+            <img
+              src="/logo-cafm-pro.png"
+              alt="SENSORIUM CAFM PRO"
+              className="h-14 w-auto object-contain invert"
+              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
+            />
+          </div>
+
+          {/* Icône agente */}
+          <div className="flex justify-center">
+            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
+              <Bot className="w-10 h-10 text-amber-400" />
+            </div>
+          </div>
+
+          {/* Message principal */}
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold tracking-tight">
+              Accédez à vos 36 Agents IA
+            </h1>
+            <p className="text-neutral-400 text-sm leading-relaxed">
+              Connectez-vous ou créez un compte pour accéder à vos workflows,
+              approbations et à l'orchestrateur SENSORIUM.
+            </p>
+          </div>
+
+          {/* CTAs */}
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onClick={() => setTopBarModal('signup')}
+              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
+            >
+              Créer un compte
+            </button>
+            <button
+              type="button"
+              onClick={() => setTopBarModal('login')}
+              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
+            >
+              Se connecter
+            </button>
+          </div>
+
+          <p className="text-neutral-600 text-xs">
+            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
                               <button
                                 key={option.value}
                                 type="button"

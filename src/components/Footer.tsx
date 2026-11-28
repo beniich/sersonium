@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 
 interface FooterProps {
   onNavigate?: (path: any) => void;
@@ -14,7 +14,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-white p-1 border border-slate-200 dark:border-white/10 shadow-xs flex items-center justify-center overflow-hidden">
                 <img 
-                  src="/logo-icon.png" 
+                  src="/logo-cafm-pro.png" 
                   alt="SENSORIUM Logo" 
                   className="w-full h-full object-contain" 
                 />
@@ -102,14 +102,15 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-orange-500 text-[18px]">verified_user</span>
             <span className="font-['Space_Grotesk'] text-[11px]">
-              Hardware Security Module Active • Zero-Trust Mesh • Sovereign Resilience
+              Hardware Security Module Active â€¢ Zero-Trust Mesh â€¢ Sovereign Resilience
             </span>
           </div>
           <span className="font-['Space_Grotesk'] text-[10px]">
-            © 2026 SENSORIUM Platform. Industrial Facility Automation &amp; Sovereign Resilience.
+            Â© 2026 SENSORIUM Platform. Industrial Facility Automation &amp; Sovereign Resilience.
           </span>
         </div>
       </div>
     </footer>
   );
 };
+

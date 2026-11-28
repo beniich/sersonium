@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { generateDoraAuditCertificate, triggerFileDownload } from '../utils/doraReport';
 import apiClient from '../services/apiClient';
 
@@ -23,7 +23,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
   const [pressureVal, setPressureVal] = useState(4.2);
   const [, setSelectedHotspot] = useState<string | null>(null);
 
-  // --- DÉMO SCÉNARISÉE DSI (8 MIN) ---
+  // --- DÃ‰MO SCÃ‰NARISÃ‰E DSI (8 MIN) ---
   const [demoActive, setDemoActive] = useState(false);
   const [demoStep, setDemoStep] = useState<1 | 2 | 3 | 4>(1);
   const [demoAIOpsExecuting, setDemoAIOpsExecuting] = useState(false);
@@ -35,7 +35,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
   const [doraJsonCache, setDoraJsonCache] = useState<string | null>(null);
 
   // Personnalisation en direct pour le rendez-vous commercial
-  const [clientOrg, setClientOrg] = useState<string>('Crédit Agricole S.A.');
+  const [clientOrg, setClientOrg] = useState<string>('CrÃ©dit Agricole S.A.');
   const [buildingCount, setBuildingCount] = useState<number>(1);
 
   const [logs, setLogs] = useState([
@@ -59,7 +59,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
     setLogs((prev) => [{ time: timeStr, channel, msg }, ...prev.slice(0, 19)]);
   };
 
-  // URL Auto-Bootstrap : Lancement instantané si ?demo=dsi ou #demo-dsi dans l'URL
+  // URL Auto-Bootstrap : Lancement instantanÃ© si ?demo=dsi ou #demo-dsi dans l'URL
   useEffect(() => {
     try {
       const search = window.location.search;
@@ -88,7 +88,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
     }
   }, []);
 
-  // Logiques Démo Scénarisée avec VRAIES requêtes réseau (inspectable dans DevTools Network)
+  // Logiques DÃ©mo ScÃ©narisÃ©e avec VRAIES requÃªtes rÃ©seau (inspectable dans DevTools Network)
   const startDemo = async (customOrg?: string, customCount?: number) => {
     const org = customOrg || clientOrg;
     const count = customCount || buildingCount;
@@ -96,10 +96,10 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
     setDemoStep(1);
     setDemoResolved(false);
     setDemoAIOpsExecuting(false);
-    appendLog('DEMO_PITCH', `▶ Démo Scénarisée DSI initialisée pour : ${org} (${count} bâtiment(s)).`);
-    appendLog('HVAC_ALERT', 'ALERTE CRITIQUE : Dérive thermique Chiller B-02 (68.4°C). Risque de surpression sur vanne V-14.');
+    appendLog('DEMO_PITCH', `â–¶ DÃ©mo ScÃ©narisÃ©e DSI initialisÃ©e pour : ${org} (${count} bÃ¢timent(s)).`);
+    appendLog('HVAC_ALERT', 'ALERTE CRITIQUE : DÃ©rive thermique Chiller B-02 (68.4Â°C). Risque de surpression sur vanne V-14.');
 
-    // Appel réseau réel au backend pour trace Network tab
+    // Appel rÃ©seau rÃ©el au backend pour trace Network tab
     try {
       const res = await apiClient.post('/showcase/developers/telemetry/scenario-drift', {
         scenario: 'cvc_chiller_drift',
@@ -107,7 +107,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
         company: org
       });
       if (res.status === 200) {
-        appendLog('API_GATEWAY', `POST /api/v1/telemetry/scenario-drift (200 OK • Success)`);
+        appendLog('API_GATEWAY', `POST /api/v1/telemetry/scenario-drift (200 OK â€¢ Success)`);
       }
     } catch {
       // Offline fallback
@@ -119,15 +119,15 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
     setDemoStep(1);
     setDemoResolved(false);
     setDemoAIOpsExecuting(false);
-    appendLog('DEMO_PITCH', '⏹ Démo Scénarisée désactivée. Télémétrie nominale restaurée.');
+    appendLog('DEMO_PITCH', 'â¹ DÃ©mo ScÃ©narisÃ©e dÃ©sactivÃ©e. TÃ©lÃ©mÃ©trie nominale restaurÃ©e.');
   };
 
   const handleUpdateBuildingCount = async (newCount: number) => {
     const validCount = Math.max(1, Math.min(50, newCount));
     setBuildingCount(validCount);
-    appendLog('PORTFOLIO_SCALE', `Périmètre d'audit ajusté en direct à : ${validCount} bâtiment(s) (${(18400 * validCount).toLocaleString('fr-FR')} €/an d'enjeu).`);
+    appendLog('PORTFOLIO_SCALE', `PÃ©rimÃ¨tre d'audit ajustÃ© en direct Ã  : ${validCount} bÃ¢timent(s) (${(18400 * validCount).toLocaleString('fr-FR')} â‚¬/an d'enjeu).`);
     
-    // Invalider le cache DORA pour forcer la régénération nominative
+    // Invalider le cache DORA pour forcer la rÃ©gÃ©nÃ©ration nominative
     setDoraCertHash(null);
     setDoraDocCache(null);
     setDoraJsonCache(null);
@@ -154,10 +154,10 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
     if (doraCertHash && doraDocCache) return;
     try {
       const nowIso = new Date().toISOString();
-      const annualSavingsFormatted = `${(18400 * buildingCount).toLocaleString('fr-FR')} €`;
+      const annualSavingsFormatted = `${(18400 * buildingCount).toLocaleString('fr-FR')} â‚¬`;
       const hourlyEnergySaved = (42.3 * buildingCount).toFixed(1);
 
-      // Appel réseau réel au endpoint de conformité
+      // Appel rÃ©seau rÃ©el au endpoint de conformitÃ©
       let serverSeal: string | null = null;
       try {
         const netRes = await apiClient.post('/showcase/developers/compliance/dora/stamp', {
@@ -168,7 +168,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
         });
         if (netRes.status === 200 && netRes.data) {
           serverSeal = netRes.data?.data?.immutableSealSha256;
-          appendLog('API_GATEWAY', `POST /api/v1/compliance/dora/stamp (200 OK • Sceau serveur validé)`);
+          appendLog('API_GATEWAY', `POST /api/v1/compliance/dora/stamp (200 OK â€¢ Sceau serveur validÃ©)`);
         }
       } catch {
         // Fallback
@@ -181,7 +181,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
         campusName: "Frankfurt West Campus",
         facilityNode: "Node-01 / Core Automation Bay FL04",
         timestamp: nowIso,
-        triggerEvent: `Chiller B-02 High Discharge Temp (68.4°C) & Valve V-14 Cavitation across ${buildingCount} site(s)`,
+        triggerEvent: `Chiller B-02 High Discharge Temp (68.4Â°C) & Valve V-14 Cavitation across ${buildingCount} site(s)`,
         initialTemp: 68.4,
         initialCop: 2.84,
         initialPressure: 5.8,
@@ -200,7 +200,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
       setDoraCertHash(effectiveHash);
       setDoraDocCache(res.doc);
       setDoraJsonCache(res.jsonPayload);
-      appendLog('DORA_AUDIT', `Sceau d'intégrité SHA-256 certifié pour ${clientOrg} : ${effectiveHash.substring(0, 18)}...`);
+      appendLog('DORA_AUDIT', `Sceau d'intÃ©gritÃ© SHA-256 certifiÃ© pour ${clientOrg} : ${effectiveHash.substring(0, 18)}...`);
     } catch (e) {
       console.error(e);
     }
@@ -210,20 +210,20 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
     setDemoStep(step);
     if (step === 1) {
       setDemoResolved(false);
-      appendLog('DEMO_STEP', 'Étape 1/4 : Alerte CVC physique — Surchauffe groupe froid B-02 (68.4°C) et déséquilibre hydraulique.');
+      appendLog('DEMO_STEP', 'Ã‰tape 1/4 : Alerte CVC physique â€” Surchauffe groupe froid B-02 (68.4Â°C) et dÃ©sÃ©quilibre hydraulique.');
     } else if (step === 2) {
-      appendLog('DEMO_STEP', `Étape 2/4 : Chiffrage exécutif — Perte d'inaction calculée : ${(18400 * buildingCount).toLocaleString('fr-FR')} €/an pour ${buildingCount} bâtiment(s).`);
+      appendLog('DEMO_STEP', `Ã‰tape 2/4 : Chiffrage exÃ©cutif â€” Perte d'inaction calculÃ©e : ${(18400 * buildingCount).toLocaleString('fr-FR')} â‚¬/an pour ${buildingCount} bÃ¢timent(s).`);
     } else if (step === 3) {
-      appendLog('DEMO_STEP', 'Étape 3/4 : Auto-remédiation AIOps — Algorithme de boucle fermée prêt à rééquilibrer la vanne V-14.');
+      appendLog('DEMO_STEP', 'Ã‰tape 3/4 : Auto-remÃ©diation AIOps â€” Algorithme de boucle fermÃ©e prÃªt Ã  rÃ©Ã©quilibrer la vanne V-14.');
     } else if (step === 4) {
-      appendLog('DEMO_STEP', `Étape 4/4 : Conformité DORA — Sceau cryptographique SHA-256 émis pour ${clientOrg}.`);
+      appendLog('DEMO_STEP', `Ã‰tape 4/4 : ConformitÃ© DORA â€” Sceau cryptographique SHA-256 Ã©mis pour ${clientOrg}.`);
       ensureDoraCertGenerated();
     }
   };
 
   const handleDemoAIOpsRemediate = async () => {
     setDemoAIOpsExecuting(true);
-    appendLog('AIOPS_EXEC', 'Gemini Neural Rebalancing : Calcul de compensation thermique et ré-étalonnage vanne V-14...');
+    appendLog('AIOPS_EXEC', 'Gemini Neural Rebalancing : Calcul de compensation thermique et rÃ©-Ã©talonnage vanne V-14...');
 
     try {
       const res = await apiClient.post('/showcase/developers/ai/rebalance', {
@@ -232,7 +232,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
         company: clientOrg
       });
       if (res.status === 200) {
-        appendLog('API_GATEWAY', `POST /api/v1/ai/rebalance (200 OK • Latence AIOps 1.4s)`);
+        appendLog('API_GATEWAY', `POST /api/v1/ai/rebalance (200 OK â€¢ Latence AIOps 1.4s)`);
       }
     } catch {
       // Offline
@@ -241,9 +241,9 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
     setTimeout(() => {
       setDemoAIOpsExecuting(false);
       setDemoResolved(true);
-      appendLog('AIOPS_SUCCESS', '✔ Vanne HydroSync V-14 ré-étalonnée (-18%). Pression stabilisée à 4.2 Bar nominal.');
-      appendLog('AIOPS_SUCCESS', '✔ Groupe Froid B-02 stabilisé : Température 7.4°C, COP restauré à 6.22 nominal.');
-      appendLog('FINANCIAL_ROI', `✔ Dérive stoppée : ${(18400 * buildingCount).toLocaleString('fr-FR')} €/an d'économies verrouillées pour ${clientOrg}.`);
+      appendLog('AIOPS_SUCCESS', 'âœ” Vanne HydroSync V-14 rÃ©-Ã©talonnÃ©e (-18%). Pression stabilisÃ©e Ã  4.2 Bar nominal.');
+      appendLog('AIOPS_SUCCESS', 'âœ” Groupe Froid B-02 stabilisÃ© : TempÃ©rature 7.4Â°C, COP restaurÃ© Ã  6.22 nominal.');
+      appendLog('FINANCIAL_ROI', `âœ” DÃ©rive stoppÃ©e : ${(18400 * buildingCount).toLocaleString('fr-FR')} â‚¬/an d'Ã©conomies verrouillÃ©es pour ${clientOrg}.`);
       setDemoStep(4);
       ensureDoraCertGenerated();
     }, 1400);
@@ -256,7 +256,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
       if (doraDocCache) {
         const cleanName = clientOrg.replace(/[^a-zA-Z0-9]/g, '_') || 'CLIENT';
         doraDocCache.save(`Certificat_DORA_${cleanName}_${doraCertHash?.substring(0, 8) || 'AUDIT'}.pdf`);
-        appendLog('EXPORT', `Certificat PDF DORA / ISO 50001 nominatif [${clientOrg}] téléchargé.`);
+        appendLog('EXPORT', `Certificat PDF DORA / ISO 50001 nominatif [${clientOrg}] tÃ©lÃ©chargÃ©.`);
       }
     } finally {
       setDoraPdfLoading(false);
@@ -268,11 +268,11 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
     if (doraJsonCache) {
       const cleanName = clientOrg.replace(/[^a-zA-Z0-9]/g, '_') || 'CLIENT';
       triggerFileDownload(doraJsonCache, `dora_audit_fingerprint_${cleanName}_${doraCertHash?.substring(0, 8) || 'seal'}.json`);
-      appendLog('EXPORT', `Preuve d'intégrité JSON immuable nominative [${clientOrg}] exportée.`);
+      appendLog('EXPORT', `Preuve d'intÃ©gritÃ© JSON immuable nominative [${clientOrg}] exportÃ©e.`);
     }
   };
 
-  // Variables télémétriques dynamiques selon la démo
+  // Variables tÃ©lÃ©mÃ©triques dynamiques selon la dÃ©mo
   const isAnomaly = demoActive && !demoResolved && (demoStep === 1 || demoStep === 2);
   const displayChillerTemp = isAnomaly ? 68.4 : 7.4;
   const displayCop = isAnomaly ? 2.84 : 6.22;
@@ -316,7 +316,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
           <div className="flex flex-col gap-6">
             <div className="tactile-plate p-3 rounded-xl flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 dark:border-white/20 p-1 flex items-center justify-center shadow-sm overflow-hidden">
-                <img src="/logo-icon.png" alt="SENSORIUM" className="w-full h-full object-contain" />
+                <img src="/logo-cafm-pro.png" alt="SENSORIUM" className="w-full h-full object-contain" />
               </div>
               <div className="flex flex-col">
                 <span className="font-['Space_Grotesk'] text-sm font-bold text-slate-900 dark:text-white">Cockpit Console</span>
@@ -411,14 +411,14 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
             <div 
               onClick={() => onNavigate('architecture')}
               className="w-9 h-9 rounded-xl bg-white border border-slate-200 dark:border-white/20 p-1 flex items-center justify-center shadow-xs cursor-pointer hover:scale-105 transition-transform"
-              title="Retour à l'accueil SENSORIUM"
+              title="Retour Ã  l'accueil SENSORIUM"
             >
-              <img src="/logo-icon.png" alt="SENSORIUM" className="w-full h-full object-contain" />
+              <img src="/logo-cafm-pro.png" alt="SENSORIUM" className="w-full h-full object-contain" />
             </div>
             <div className="tactile-debossed px-3 py-1.5 rounded-xl flex items-center gap-2">
               <span className="material-symbols-outlined text-orange-500 dark:text-orange-400 text-[18px]">domain</span>
               <span className="font-['Space_Grotesk'] text-[11px] text-slate-900 dark:text-white font-semibold">
-                Enterprise Campus Node 01 • Frankfurt West
+                Enterprise Campus Node 01 â€¢ Frankfurt West
               </span>
             </div>
           </div>
@@ -443,12 +443,12 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                   ? 'bg-gradient-to-r from-amber-500 via-orange-600 to-rose-600 text-white ring-2 ring-orange-400/50 shadow-[0_0_15px_rgba(249,115,22,0.5)]'
                   : 'tactile-btn text-orange-600 dark:text-orange-400 hover:text-orange-500'
               }`}
-              title="Lancer le simulateur de Démo DSI en 4 étapes clés (8 min)"
+              title="Lancer le simulateur de DÃ©mo DSI en 4 Ã©tapes clÃ©s (8 min)"
             >
               <span className={`material-symbols-outlined text-[16px] ${demoActive ? 'animate-spin' : ''}`}>
                 {demoActive ? 'sync' : 'slideshow'}
               </span>
-              <span>{demoActive ? 'Démo DSI Active' : '🎬 Démo DSI (8 min)'}</span>
+              <span>{demoActive ? 'DÃ©mo DSI Active' : 'ðŸŽ¬ DÃ©mo DSI (8 min)'}</span>
             </button>
             <button
               onClick={() => onNavigate('architecture')}
@@ -487,7 +487,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
 
         {/* Cockpit Canvas Body */}
         <main className={`${isEmbedded ? 'pt-4' : 'pt-24'} px-4 sm:px-6 py-4 flex flex-col gap-6 select-none max-w-7xl w-full mx-auto`}>
-          {/* SIMULATEUR DE DÉMO DSI EN 4 ÉTAPES (VISIBLE EN MODE DÉMO) */}
+          {/* SIMULATEUR DE DÃ‰MO DSI EN 4 Ã‰TAPES (VISIBLE EN MODE DÃ‰MO) */}
           {demoActive && (
             <section className="bg-gradient-to-b from-slate-900 to-[#0e1320] border-2 border-orange-500/40 rounded-2xl p-5 shadow-2xl flex flex-col gap-4 text-white relative overflow-hidden animate-fadeIn">
               {/* Top Bar of Demo Deck */}
@@ -499,14 +499,14 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                   <div className="flex flex-col">
                     <div className="flex items-center gap-2">
                       <span className="font-['Space_Grotesk'] text-sm font-bold tracking-wide text-white uppercase">
-                        Simulateur Démo Pitch DSI (8 min)
+                        Simulateur DÃ©mo Pitch DSI (8 min)
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/20 text-orange-400 border border-orange-500/30">
                         BROADCOM-GRADE ENTERPRISE SHOWCASE
                       </span>
                     </div>
                     <span className="text-[11px] text-slate-400 font-medium">
-                      Scénario : Défaillance CVC & Surpression → Calcul Coût d'Inaction → Auto-Remédiation AIOps → Sceau DORA SHA-256
+                      ScÃ©nario : DÃ©faillance CVC & Surpression â†’ Calcul CoÃ»t d'Inaction â†’ Auto-RemÃ©diation AIOps â†’ Sceau DORA SHA-256
                     </span>
                   </div>
                 </div>
@@ -523,7 +523,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                     onClick={stopDemo}
                     className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 transition-colors cursor-pointer"
                   >
-                    Quitter Démo
+                    Quitter DÃ©mo
                   </button>
                 </div>
               </div>
@@ -533,33 +533,33 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                 {[
                   {
                     step: 1 as const,
-                    badge: 'ÉTAPE 1',
-                    title: 'Dérive CVC Critique',
-                    desc: 'Chiller B-02 à 68.4°C & vanne en surpression',
+                    badge: 'Ã‰TAPE 1',
+                    title: 'DÃ©rive CVC Critique',
+                    desc: 'Chiller B-02 Ã  68.4Â°C & vanne en surpression',
                     icon: 'warning',
                     color: demoStep === 1 ? 'border-rose-500 bg-rose-500/15' : 'border-white/10 bg-white/5 opacity-80',
                   },
                   {
                     step: 2 as const,
-                    badge: 'ÉTAPE 2',
+                    badge: 'Ã‰TAPE 2',
                     title: 'Impact Financier',
-                    desc: '+18 400 € / an d\'inaction & dérive IT',
+                    desc: '+18 400 â‚¬ / an d\'inaction & dÃ©rive IT',
                     icon: 'euro',
                     color: demoStep === 2 ? 'border-amber-500 bg-amber-500/15' : 'border-white/10 bg-white/5 opacity-80',
                   },
                   {
                     step: 3 as const,
-                    badge: 'ÉTAPE 3',
-                    title: 'Auto-Remédiation',
-                    desc: 'AIOps boucle fermée en 1.4s',
+                    badge: 'Ã‰TAPE 3',
+                    title: 'Auto-RemÃ©diation',
+                    desc: 'AIOps boucle fermÃ©e en 1.4s',
                     icon: 'bolt',
                     color: demoStep === 3 ? 'border-emerald-500 bg-emerald-500/15' : 'border-white/10 bg-white/5 opacity-80',
                   },
                   {
                     step: 4 as const,
-                    badge: 'ÉTAPE 4',
+                    badge: 'Ã‰TAPE 4',
                     title: 'Audit DORA SHA-256',
-                    desc: 'Certificat immuable & preuve légale',
+                    desc: 'Certificat immuable & preuve lÃ©gale',
                     icon: 'verified_user',
                     color: demoStep === 4 ? 'border-cyan-500 bg-cyan-500/15' : 'border-white/10 bg-white/5 opacity-80',
                   },
@@ -586,10 +586,10 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                     <span className="w-3 h-3 rounded-full bg-rose-500 animate-ping" />
                     <div className="flex flex-col">
                       <span className="font-['Space_Grotesk'] text-sm font-bold text-rose-400">
-                        ANOMALIE CVC PHYSIQUE EN COURS : CHILLER 68.4°C • COP EFFONDRÉ À 2.84
+                        ANOMALIE CVC PHYSIQUE EN COURS : CHILLER 68.4Â°C â€¢ COP EFFONDRÃ‰ Ã€ 2.84
                       </span>
                       <span className="text-xs text-slate-300">
-                        La GTB standard n'a généré qu'un log obscur. SENSORIUM a localisé le nœud sur le jumeau 3D.
+                        La GTB standard n'a gÃ©nÃ©rÃ© qu'un log obscur. SENSORIUM a localisÃ© le nÅ“ud sur le jumeau 3D.
                       </span>
                     </div>
                   </div>
@@ -601,21 +601,21 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                       <span className="material-symbols-outlined text-amber-400 text-[26px]">trending_up</span>
                       <div className="flex flex-col">
                         <span className="font-['Space_Grotesk'] text-sm font-bold text-amber-400">
-                          COÛT D'INACTION : +{(18400 * buildingCount).toLocaleString('fr-FR')} € / AN (+{(42.3 * buildingCount).toFixed(1)} kWh/h) • RISQUE SERVEURS ÉLEVÉ
+                          COÃ›T D'INACTION : +{(18400 * buildingCount).toLocaleString('fr-FR')} â‚¬ / AN (+{(42.3 * buildingCount).toFixed(1)} kWh/h) â€¢ RISQUE SERVEURS Ã‰LEVÃ‰
                         </span>
                         <span className="text-xs text-slate-300">
-                          Projection financière en direct sur un parc de <strong className="text-amber-300 font-bold">{buildingCount} bâtiment{buildingCount > 1 ? 's' : ''}</strong> pour <strong className="text-white font-bold">{clientOrg}</strong>.
+                          Projection financiÃ¨re en direct sur un parc de <strong className="text-amber-300 font-bold">{buildingCount} bÃ¢timent{buildingCount > 1 ? 's' : ''}</strong> pour <strong className="text-white font-bold">{clientOrg}</strong>.
                         </span>
                       </div>
                     </div>
 
                     {/* Interactive Portfolio Multiplier Controls */}
                     <div className="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-xl border border-amber-500/30 shrink-0">
-                      <span className="text-[11px] font-mono text-slate-300 shrink-0">Parc Bâtiments :</span>
+                      <span className="text-[11px] font-mono text-slate-300 shrink-0">Parc BÃ¢timents :</span>
                       <button
                         onClick={() => handleUpdateBuildingCount(buildingCount - 1)}
                         className="w-6 h-6 rounded bg-white/20 hover:bg-white/30 text-white font-bold text-xs flex items-center justify-center cursor-pointer transition-colors"
-                        title="Diminuer le nombre de bâtiments"
+                        title="Diminuer le nombre de bÃ¢timents"
                       >
                         -
                       </button>
@@ -625,7 +625,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                       <button
                         onClick={() => handleUpdateBuildingCount(buildingCount + 1)}
                         className="w-6 h-6 rounded bg-white/20 hover:bg-white/30 text-white font-bold text-xs flex items-center justify-center cursor-pointer transition-colors"
-                        title="Augmenter le nombre de bâtiments"
+                        title="Augmenter le nombre de bÃ¢timents"
                       >
                         +
                       </button>
@@ -642,13 +642,13 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                     <div className="flex flex-col">
                       <span className="font-['Space_Grotesk'] text-sm font-bold text-white">
                         {demoResolved
-                          ? '✔ CONTRE-MESURE APPLIQUÉE : VANNE V-14 ÉQUILIBRÉE • COP 6.22 RESTAURÉ'
-                          : 'PRESCRIPTION AIOPS GEMINI : RÉÉQUILIBRAGE IMMÉDIAT EN BOUCLE FERMÉE'}
+                          ? 'âœ” CONTRE-MESURE APPLIQUÃ‰E : VANNE V-14 Ã‰QUILIBRÃ‰E â€¢ COP 6.22 RESTAURÃ‰'
+                          : 'PRESCRIPTION AIOPS GEMINI : RÃ‰Ã‰QUILIBRAGE IMMÃ‰DIAT EN BOUCLE FERMÃ‰E'}
                       </span>
                       <span className="text-xs text-slate-300">
                         {demoResolved
-                          ? `Économies annuelles de ${(18400 * buildingCount).toLocaleString('fr-FR')} € verrouillées pour ${clientOrg}. Zéro technicien sur site.`
-                          : 'Cliquez ci-contre pour exécuter la compensation hydraulique en 1.4s.'}
+                          ? `Ã‰conomies annuelles de ${(18400 * buildingCount).toLocaleString('fr-FR')} â‚¬ verrouillÃ©es pour ${clientOrg}. ZÃ©ro technicien sur site.`
+                          : 'Cliquez ci-contre pour exÃ©cuter la compensation hydraulique en 1.4s.'}
                       </span>
                     </div>
                   </div>
@@ -660,24 +660,24 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                       <span className="material-symbols-outlined text-cyan-400 text-[26px]">verified</span>
                       <div className="flex flex-col">
                         <span className="font-['Space_Grotesk'] text-sm font-bold text-cyan-300">
-                          CONFORMITÉ DORA & ISO 50001 VALIDÉE • SCEAU CRYPTOGRAPHIQUE ÉMIS
+                          CONFORMITÃ‰ DORA & ISO 50001 VALIDÃ‰E â€¢ SCEAU CRYPTOGRAPHIQUE Ã‰MIS
                         </span>
                         <span className="text-xs text-slate-300 font-mono">
-                          SHA-256 : {doraCertHash ? `${doraCertHash.substring(0, 28)}...` : 'Génération en cours...'}
+                          SHA-256 : {doraCertHash ? `${doraCertHash.substring(0, 28)}...` : 'GÃ©nÃ©ration en cours...'}
                         </span>
                       </div>
                     </div>
 
                     {/* Editable Prospect Organization */}
                     <div className="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-xl border border-cyan-500/30 shrink-0">
-                      <span className="text-[11px] font-mono text-slate-300 shrink-0">Bénéficiaire :</span>
+                      <span className="text-[11px] font-mono text-slate-300 shrink-0">BÃ©nÃ©ficiaire :</span>
                       <input
                         type="text"
                         value={clientOrg}
                         onChange={(e) => handleUpdateClientOrg(e.target.value)}
                         placeholder="Nom de l'entreprise..."
                         className="bg-black/50 border border-white/20 rounded px-2.5 py-1 text-xs text-cyan-200 font-bold focus:outline-none focus:border-cyan-400 min-w-[170px]"
-                        title="Ce nom sera imprimé en or sur le certificat PDF officiel"
+                        title="Ce nom sera imprimÃ© en or sur le certificat PDF officiel"
                       />
                     </div>
                   </div>
@@ -690,7 +690,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                       onClick={() => handleDemoStepChange((demoStep + 1) as any)}
                       className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 font-['Space_Grotesk'] text-xs font-bold text-white flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
                     >
-                      <span>Passer à l'Étape {demoStep + 1}</span>
+                      <span>Passer Ã  l'Ã‰tape {demoStep + 1}</span>
                       <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
                     </button>
                   )}
@@ -711,7 +711,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                         {demoResolved ? 'task_alt' : demoAIOpsExecuting ? 'refresh' : 'bolt'}
                       </span>
                       <span>
-                        {demoResolved ? 'Correction Validée' : demoAIOpsExecuting ? 'Auto-Remédiation...' : '⚡ Appliquer Correction AIOps'}
+                        {demoResolved ? 'Correction ValidÃ©e' : demoAIOpsExecuting ? 'Auto-RemÃ©diation...' : 'âš¡ Appliquer Correction AIOps'}
                       </span>
                     </button>
                   )}
@@ -724,7 +724,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                         className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-['Space_Grotesk'] text-xs font-bold text-white flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
                       >
                         <span className="material-symbols-outlined text-[16px]">picture_as_pdf</span>
-                        <span>{doraPdfLoading ? 'Génération...' : `Télécharger Certificat DORA (${clientOrg.split(' ')[0]})`}</span>
+                        <span>{doraPdfLoading ? 'GÃ©nÃ©ration...' : `TÃ©lÃ©charger Certificat DORA (${clientOrg.split(' ')[0]})`}</span>
                       </button>
                       <button
                         onClick={handleDownloadDoraJson}
@@ -745,18 +745,18 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-amber-400 text-[18px]">mic</span>
                     <span className="font-['Space_Grotesk'] text-xs font-bold text-amber-300 uppercase">
-                      Guide Pitch Démo DSI — Ce qu'il faut dire à cette étape :
+                      Guide Pitch DÃ©mo DSI â€” Ce qu'il faut dire Ã  cette Ã©tape :
                     </span>
                   </div>
                   <p className="text-xs leading-relaxed text-slate-200 italic pl-6">
                     {demoStep === 1 &&
-                      `« Monsieur le DSI, les outils IT classiques ne voient rien venir quand un compresseur dérive. Ici, SENSORIUM capte la dérive physique en direct à 68.4°C sur ${clientOrg}. Voyez sur notre jumeau 3D le point chaud clignoter en rouge sur le nœud Chiller-01. »`}
+                      `Â« Monsieur le DSI, les outils IT classiques ne voient rien venir quand un compresseur dÃ©rive. Ici, SENSORIUM capte la dÃ©rive physique en direct Ã  68.4Â°C sur ${clientOrg}. Voyez sur notre jumeau 3D le point chaud clignoter en rouge sur le nÅ“ud Chiller-01. Â»`}
                     {demoStep === 2 &&
-                      `« Nous ne parlons pas de technique au Comex, nous parlons d'argent : SENSORIUM convertit instantanément la dérive thermique en euros. Pour vos ${buildingCount} bâtiment(s), c'est ${(18400 * buildingCount).toLocaleString('fr-FR')} € de perte annuelle et un risque direct de surchauffe de vos baies serveurs si personne n'agit. »`}
+                      `Â« Nous ne parlons pas de technique au Comex, nous parlons d'argent : SENSORIUM convertit instantanÃ©ment la dÃ©rive thermique en euros. Pour vos ${buildingCount} bÃ¢timent(s), c'est ${(18400 * buildingCount).toLocaleString('fr-FR')} â‚¬ de perte annuelle et un risque direct de surchauffe de vos baies serveurs si personne n'agit. Â»`}
                     {demoStep === 3 &&
-                      `« Au lieu d'attendre 48h le passage d'un technicien GTB, notre IA Gemini calcule la contre-mesure dynamique. En un clic — ou en pilotage 100% autonome — la vanne V-14 est ré-équilibrée et le COP revient à 6.22 en 1.4 seconde. »`}
+                      `Â« Au lieu d'attendre 48h le passage d'un technicien GTB, notre IA Gemini calcule la contre-mesure dynamique. En un clic â€” ou en pilotage 100% autonome â€” la vanne V-14 est rÃ©-Ã©quilibrÃ©e et le COP revient Ã  6.22 en 1.4 seconde. Â»`}
                     {demoStep === 4 &&
-                      `« Enfin, voici l'argument ultime pour le RSSI et les régulateurs de ${clientOrg} : chaque intervention est scellée par une empreinte SHA-256 infalsifiable. Vous téléchargez le rapport d'audit nominatif opposable en un clic pour vos audits DORA européens. »`}
+                      `Â« Enfin, voici l'argument ultime pour le RSSI et les rÃ©gulateurs de ${clientOrg} : chaque intervention est scellÃ©e par une empreinte SHA-256 infalsifiable. Vous tÃ©lÃ©chargez le rapport d'audit nominatif opposable en un clic pour vos audits DORA europÃ©ens. Â»`}
                   </p>
                 </div>
               )}
@@ -843,7 +843,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                   </div>
                   <div className="flex flex-col">
                     <span className="font-['Space_Grotesk'] text-[10px] text-slate-400 uppercase font-semibold">VIEW TILT</span>
-                    <span className="font-['Space_Grotesk'] text-sm font-bold text-slate-900 dark:text-white">35.26° ISO</span>
+                    <span className="font-['Space_Grotesk'] text-sm font-bold text-slate-900 dark:text-white">35.26Â° ISO</span>
                   </div>
                 </div>
 
@@ -962,7 +962,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                     className="cursor-pointer group"
                     onClick={() => {
                       setSelectedHotspot('Chiller-01');
-                      appendLog('TELEMETRY_PIN', `Focused node telemetry socket: [Chiller-01 ${displayChillerTemp}°C]`);
+                      appendLog('TELEMETRY_PIN', `Focused node telemetry socket: [Chiller-01 ${displayChillerTemp}Â°C]`);
                     }}
                   >
                     <circle className={isAnomaly ? "animate-ping" : "animate-pulse"} cx="210" cy="245" fill={isAnomaly ? "#ef4444" : "#f97316"} fillOpacity={isAnomaly ? 0.45 : 0.2} r={isAnomaly ? 20 : 16} />
@@ -977,7 +977,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                       y="195"
                     />
                     <text className={`${isAnomaly ? 'fill-rose-600 dark:fill-rose-400 font-black' : 'fill-slate-900 dark:fill-white font-bold'} font-mono text-[10px]`} x="156" y="213">
-                      {isAnomaly ? `CRIT ${displayChillerTemp}°C` : `CHILLER ${displayChillerTemp}°C`}
+                      {isAnomaly ? `CRIT ${displayChillerTemp}Â°C` : `CHILLER ${displayChillerTemp}Â°C`}
                     </text>
                   </g>
 
@@ -1039,7 +1039,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                   <span className="text-slate-300 dark:text-slate-600 text-[10px]">|</span>
                   <div className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    <span className="font-['Space_Grotesk'] text-[10px] text-slate-900 dark:text-white font-bold">ΔP 14.2 Pa NOMINAL</span>
+                    <span className="font-['Space_Grotesk'] text-[10px] text-slate-900 dark:text-white font-bold">Î”P 14.2 Pa NOMINAL</span>
                   </div>
                 </div>
 
@@ -1083,7 +1083,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                     </div>
                     <div className="flex flex-col">
                       <span className="font-['Space_Grotesk'] text-[10px] text-slate-500 dark:text-slate-400 font-bold">PLANT DELTA T</span>
-                      <span className="font-['Space_Grotesk'] text-sm font-bold text-slate-900 dark:text-white">5.82°C (Split Δ)</span>
+                      <span className="font-['Space_Grotesk'] text-sm font-bold text-slate-900 dark:text-white">5.82Â°C (Split Î”)</span>
                     </div>
                   </div>
                   <span className="tactile-debossed px-2 py-1 rounded font-['Space_Grotesk'] text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
@@ -1131,7 +1131,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                       {displayCop}
                     </span>
                     <span className={`text-xs font-medium ${isAnomaly ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                      {isAnomaly ? `Discharge: ${displayChillerTemp}°C CRIT` : `Supply: ${displayChillerTemp}°C Chilled`}
+                      {isAnomaly ? `Discharge: ${displayChillerTemp}Â°C CRIT` : `Supply: ${displayChillerTemp}Â°C Chilled`}
                     </span>
                   </div>
 
@@ -1273,7 +1273,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                   <div className="tactile-debossed p-2.5 rounded-xl flex flex-col">
                     <span className="font-['Space_Grotesk'] text-[10px] text-slate-400 font-semibold">PM2.5 DUST</span>
                     <span className="font-['Space_Grotesk'] text-base font-bold text-slate-900 dark:text-white">
-                      3.1 <span className="text-[10px] text-slate-400">µg/m³</span>
+                      3.1 <span className="text-[10px] text-slate-400">Âµg/mÂ³</span>
                     </span>
                     <div className="w-full bg-slate-200 dark:bg-white/[0.08] h-1.5 rounded-full mt-1.5 overflow-hidden">
                       <div className="bg-orange-500 h-full w-[20%] rounded-full" />
@@ -1315,22 +1315,22 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                   <div className="flex items-center gap-2">
                     <span className={`w-2 h-2 rounded-full ${isAnomaly ? 'bg-rose-500 animate-ping' : 'bg-orange-500 animate-ping'}`} />
                     <span className={`font-['Space_Grotesk'] text-[11px] font-bold ${isAnomaly ? 'text-rose-600 dark:text-rose-400' : 'text-orange-600 dark:text-orange-400'}`}>
-                      {isAnomaly ? 'RECOMMANDATION CRITIQUE #R-CRIT-911' : demoResolved ? 'RÉSOLUTION VALIDÉE #R-882-RESOLVED' : 'RECOMMENDATION #R-882'}
+                      {isAnomaly ? 'RECOMMANDATION CRITIQUE #R-CRIT-911' : demoResolved ? 'RÃ‰SOLUTION VALIDÃ‰E #R-882-RESOLVED' : 'RECOMMENDATION #R-882'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-800 dark:text-slate-200 font-medium leading-relaxed">
                     {isAnomaly
-                      ? 'Déséquilibre hydraulique détecté : surpression vanne V-14 (5.8 Bar), surchauffe compresseur Chiller B-02 (68.4°C). Prescription : Ré-étalonnage dynamique vanne V-14 (-18%) et abaissement consigne.'
+                      ? 'DÃ©sÃ©quilibre hydraulique dÃ©tectÃ© : surpression vanne V-14 (5.8 Bar), surchauffe compresseur Chiller B-02 (68.4Â°C). Prescription : RÃ©-Ã©talonnage dynamique vanne V-14 (-18%) et abaissement consigne.'
                       : demoResolved
-                      ? 'Contre-mesure appliquée avec succès en boucle fermée. Vanne V-14 nominale (4.2 Bar), Chiller stabilisé (7.4°C). Économies sécurisées : 18 400 € / an.'
-                      : 'Pre-cool Atrium Zone 02 by 1.2°C at 13:45 to shave peak load tariffs during Frankfurt grid bottleneck.'}
+                      ? 'Contre-mesure appliquÃ©e avec succÃ¨s en boucle fermÃ©e. Vanne V-14 nominale (4.2 Bar), Chiller stabilisÃ© (7.4Â°C). Ã‰conomies sÃ©curisÃ©es : 18 400 â‚¬ / an.'
+                      : 'Pre-cool Atrium Zone 02 by 1.2Â°C at 13:45 to shave peak load tariffs during Frankfurt grid bottleneck.'}
                   </p>
                   <span className="text-[10px] text-slate-400">
                     {isAnomaly
-                      ? 'Impact Financier d\'Inaction : +18 400 € / an • Confiance IA : 99.4% • Risque : Élevé'
+                      ? 'Impact Financier d\'Inaction : +18 400 â‚¬ / an â€¢ Confiance IA : 99.4% â€¢ Risque : Ã‰levÃ©'
                       : demoResolved
-                      ? 'Temps de réponse AIOps : 1.4s • Sceau DORA : Conforme Art. 24 & 26'
-                      : 'Confidence Score: 98.7% • Estimated ROI: €1,280 / day'}
+                      ? 'Temps de rÃ©ponse AIOps : 1.4s â€¢ Sceau DORA : Conforme Art. 24 & 26'
+                      : 'Confidence Score: 98.7% â€¢ Estimated ROI: â‚¬1,280 / day'}
                   </span>
                 </div>
 
@@ -1344,7 +1344,7 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
                       <span className={`material-symbols-outlined text-[16px] ${demoAIOpsExecuting ? 'animate-spin' : ''}`}>
                         {demoAIOpsExecuting ? 'refresh' : 'bolt'}
                       </span>
-                      <span>{demoAIOpsExecuting ? 'Exécution AIOps...' : '⚡ Appliquer Correction AIOps'}</span>
+                      <span>{demoAIOpsExecuting ? 'ExÃ©cution AIOps...' : 'âš¡ Appliquer Correction AIOps'}</span>
                     </button>
                   )}
 
@@ -1452,3 +1452,4 @@ export const CockpitConsoleView: React.FC<CockpitConsoleViewProps> = ({ onNaviga
     </div>
   );
 };
+
