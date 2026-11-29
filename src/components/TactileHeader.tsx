@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
 import SubscriptionQuotaCounter from './SubscriptionQuotaCounter';
 
@@ -131,30 +131,30 @@ export const TactileHeader: React.FC<TactileHeaderProps> = ({
             <button
               onClick={() => handleNavClick('posters')}
               className="transition-all px-3 py-1.5 rounded-xl font-['Space_Grotesk'] text-[13px] sm:text-[14px] text-orange-600 dark:text-orange-400 hover:bg-orange-500/10 flex items-center gap-1.5 font-bold cursor-pointer"
-              title="Galerie 28 Affiches & Ã‰crans Industriels"
+              title="Galerie 28 Affiches & Écrans Industriels"
             >
               <span>28 Affiches</span>
             </button>
             <a
               href="/site/solutions.html"
               className="transition-all px-3 py-1.5 rounded-xl font-['Space_Grotesk'] text-[13px] sm:text-[14px] text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1"
-              title="Solutions MÃ©tiers Sectorielles"
+              title="Solutions Métiers Sectorielles"
             >
               <span>Solutions</span>
             </a>
             <a
               href="/site/benefices_roi.html"
               className="transition-all px-3 py-1.5 rounded-xl font-['Space_Grotesk'] text-[13px] sm:text-[14px] text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1"
-              title="BÃ©nÃ©fices & ROI"
+              title="Bénéfices & ROI"
             >
               <span>ROI</span>
             </a>
             <a
               href="/site/demo.html"
               className="transition-all px-3 py-1.5 rounded-xl font-['Space_Grotesk'] text-[13px] sm:text-[14px] text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1"
-              title="Demander une DÃ©mo Interactive"
+              title="Demander une Démo Interactive"
             >
-              <span>DÃ©mo</span>
+              <span>Démo</span>
             </a>
           </nav>
 
@@ -187,7 +187,7 @@ export const TactileHeader: React.FC<TactileHeaderProps> = ({
                 <button
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                   className="px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-2 cursor-pointer active:scale-95 transition-all bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]"
-                  title="GÃ©rer mon compte"
+                  title="Gérer mon compte"
                 >
                   {user.photoURL ? (
                     <img
@@ -205,7 +205,7 @@ export const TactileHeader: React.FC<TactileHeaderProps> = ({
                       {user.displayName || user.email?.split("@")[0] || "Compte"}
                     </span>
                     <span className="font-['Space_Grotesk'] text-[9px] text-orange-600 dark:text-orange-400 font-bold uppercase">
-                      {isPro ? "â˜… PRO ACTIF" : "PLAN GRATUIT"}
+                      {isPro ? "★ PRO ACTIF" : "PLAN GRATUIT"}
                     </span>
                   </div>
                 </button>
@@ -217,7 +217,7 @@ export const TactileHeader: React.FC<TactileHeaderProps> = ({
                       <div className="font-bold text-slate-900 dark:text-white">{user.displayName || "Utilisateur"}</div>
                       <div className="text-[11px] text-slate-500 dark:text-neutral-400 font-mono truncate">{user.email}</div>
                       <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
-                        {isPro ? "Membre Pro DÃ©bloquÃ©" : "Plan DÃ©couverte"}
+                        {isPro ? "Membre Pro Débloqué" : "Plan Découverte"}
                       </div>
                     </div>
                     
@@ -258,7 +258,7 @@ export const TactileHeader: React.FC<TactileHeaderProps> = ({
                           className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 dark:text-red-400 font-medium flex items-center gap-2 cursor-pointer"
                         >
                           <span className="material-symbols-outlined text-[16px]">logout</span>
-                          <span>Se DÃ©connecter</span>
+                          <span>Se Déconnecter</span>
                         </button>
                       </div>
                     )}
@@ -292,7 +292,7 @@ export const TactileHeader: React.FC<TactileHeaderProps> = ({
                 id="btn-mode-pro-sensorium"
                 onClick={onLaunchDashboard}
                 className="group relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-['Space_Grotesk'] text-[12px] sm:text-[13px] font-bold text-white cursor-pointer active:scale-95 transition-all overflow-hidden shadow-md shadow-orange-500/20 bg-orange-500 hover:bg-orange-600"
-                title="AccÃ©der Ã  la console / Cockpit applicatif SENSORIUM"
+                title="Accéder à la console / Cockpit applicatif SENSORIUM"
               >
                 <span className="pointer-events-none absolute inset-0 bg-white/10 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-500 skew-x-12" />
                 <span className="material-symbols-outlined text-[15px] sm:text-[16px] text-amber-200">workspace_premium</span>
@@ -383,7 +383,7 @@ export const TactileHeader: React.FC<TactileHeaderProps> = ({
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-white/[0.06]">
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
-                        {isPro ? "â˜… Membre Pro" : "Compte DÃ©couverte"}
+                        {isPro ? "★ Membre Pro" : "Compte Découverte"}
                       </span>
                       {onSignOut && (
                         <button
@@ -393,7 +393,7 @@ export const TactileHeader: React.FC<TactileHeaderProps> = ({
                           }}
                           className="text-[11px] text-red-600 dark:text-red-400 font-semibold hover:underline cursor-pointer"
                         >
-                          DÃ©connexion
+                          Déconnexion
                         </button>
                       )}
                     </div>
@@ -421,12 +421,12 @@ export const TactileHeader: React.FC<TactileHeaderProps> = ({
                 
                 {[
                   { id: 'vitrine-clair', label: 'Accueil Vitrine SENSORIUM', icon: 'home' },
-                  { id: 'posters', label: 'Galerie 28 Affiches & Ã‰crans', icon: 'layers', badge: '28 VISUELS' },
+                  { id: 'posters', label: 'Galerie 28 Affiches & Écrans', icon: 'layers', badge: '28 VISUELS' },
                   { id: 'architecture', label: 'Architecture & Topologie', icon: 'account_tree' },
                   { id: '6-core-pillars', label: '6 Piliers SENSORIUM', icon: 'hub' },
-                  { id: '3d-digital-twin', label: 'Jumeau NumÃ©rique 3D', icon: 'view_in_ar' },
-                  { id: 'esg-carbon', label: 'ESG & ConformitÃ© Carbone', icon: 'eco' },
-                  { id: 'grafana-observability', label: 'Grafana ObservabilitÃ©', icon: 'query_stats' },
+                  { id: '3d-digital-twin', label: 'Jumeau Numérique 3D', icon: 'view_in_ar' },
+                  { id: 'esg-carbon', label: 'ESG & Conformité Carbone', icon: 'eco' },
+                  { id: 'grafana-observability', label: 'Grafana Observabilité', icon: 'query_stats' },
                   { id: 'pricing', label: 'Tarifs & Abonnements', icon: 'payments', badge: 'PAYPAL' },
                 ].map(link => (
                   <button
@@ -449,7 +449,7 @@ export const TactileHeader: React.FC<TactileHeaderProps> = ({
                 ))}
 
                 <div className="pt-2 border-t border-slate-200 dark:border-white/[0.08]">
-                  <div className="text-[10px] uppercase font-mono text-slate-400 dark:text-neutral-500 px-2 tracking-wider font-bold mb-1">Portail &amp; Pages MÃ©tiers (20 Pages)</div>
+                  <div className="text-[10px] uppercase font-mono text-slate-400 dark:text-neutral-500 px-2 tracking-wider font-bold mb-1">Portail &amp; Pages Métiers (20 Pages)</div>
                   
                   <a
                     href="/site/index.html"
@@ -463,14 +463,14 @@ export const TactileHeader: React.FC<TactileHeaderProps> = ({
                   </a>
 
                   {[
-                    { href: '/site/solutions.html', label: 'Solutions MÃ©tiers', icon: 'domain' },
-                    { href: '/site/benefices_roi.html', label: 'BÃ©nÃ©fices & ROI', icon: 'trending_up', badge: 'ROI' },
+                    { href: '/site/solutions.html', label: 'Solutions Métiers', icon: 'domain' },
+                    { href: '/site/benefices_roi.html', label: 'Bénéfices & ROI', icon: 'trending_up', badge: 'ROI' },
                     { href: '/site/piliers_industriels.html', label: 'Piliers Industriels', icon: 'factory' },
-                    { href: '/site/jumeau_numerique_3d.html', label: 'Jumeau NumÃ©rique 3D', icon: 'view_in_ar' },
+                    { href: '/site/jumeau_numerique_3d.html', label: 'Jumeau Numérique 3D', icon: 'view_in_ar' },
                     { href: '/site/esg_carbon.html', label: 'ESG & Carbone', icon: 'eco' },
-                    { href: '/site/temoignages.html', label: 'TÃ©moignages Clients', icon: 'reviews' },
+                    { href: '/site/temoignages.html', label: 'Témoignages Clients', icon: 'reviews' },
                     { href: '/site/tarifs.html', label: 'Grille Tarifaire Vitrine', icon: 'sell' },
-                    { href: '/site/demo.html', label: 'DÃ©mo Interactives', icon: 'play_circle' },
+                    { href: '/site/demo.html', label: 'Démo Interactives', icon: 'play_circle' },
                   ].map(siteLink => (
                     <a
                       key={siteLink.href}

@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Users,
   UserPlus,
@@ -279,7 +279,7 @@ export function MultiUsersView({
           <p className="text-2xl font-bold text-[#111317] dark:text-white mt-1 tabular-nums">
             {pendingInvitations.length}
           </p>
-          <p className="text-[11px] text-[#8E929C] mt-1">7-day validity Â· Secure token</p>
+          <p className="text-[11px] text-[#8E929C] mt-1">7-day validity · Secure token</p>
         </div>
 
         <div className="bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.06] rounded-[18px] p-4 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.04)] dark:shadow-none">
@@ -295,7 +295,7 @@ export function MultiUsersView({
             onClick={onOpenSubscription}
             className="text-[11px] font-semibold text-[#D96B43] hover:underline mt-1"
           >
-            Upgrade user limit â†’
+            Upgrade user limit →
           </button>
         </div>
 
@@ -320,7 +320,7 @@ export function MultiUsersView({
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-100 dark:border-white/[0.08]">
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                User Directory Â· {activeOrg.name}
+                User Directory · {activeOrg.name}
               </h2>
               <p className="text-[11px] text-[#8E929C]">
                 Manage collaborators, update RBAC roles, and control tenant access.
@@ -594,7 +594,7 @@ export function MultiUsersView({
                   >
                     <span className="truncate">{org.name}</span>
                     <span className="text-[10px] font-mono text-[#8E929C] shrink-0">
-                      {org.membersCount} {org.membersCount === 1 ? 'member' : 'members'} Â· {org.plan}
+                      {org.membersCount} {org.membersCount === 1 ? 'member' : 'members'} · {org.plan}
                     </span>
                   </button>
                 );

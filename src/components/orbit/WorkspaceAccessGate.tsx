@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   CheckCircle2,
   CreditCard,
@@ -179,12 +179,12 @@ export function WorkspaceAccessGate({
         onSyncOrganization(res.organization);
         onNotify(
           'success',
-          `Essai 24h activÃ© avec Gmail (${res.googleEmail}). Espace de travail dÃ©verrouillÃ©.`
+          `Essai 24h activé avec Gmail (${res.googleEmail}). Espace de travail déverrouillé.`
         );
       }
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Impossible dâ€™activer lâ€™essai 24h avec Gmail.';
+        err instanceof Error ? err.message : 'Impossible d’activer l’essai 24h avec Gmail.';
       setAuthError(message);
       setSubError(message);
     } finally {
@@ -244,7 +244,7 @@ export function WorkspaceAccessGate({
       setPendingOrder(null);
       onNotify(
         'success',
-        `Subscription confirmed (â‚¬${pendingOrder.amountEur}). Workspace unlocked.`
+        `Subscription confirmed (€${pendingOrder.amountEur}). Workspace unlocked.`
       );
     } catch (err) {
       setSubError(err instanceof Error ? err.message : 'PayPal capture failed.');
@@ -256,22 +256,22 @@ export function WorkspaceAccessGate({
   return (
     <div
       data-purpose="workspace-access-gate"
-      className="flex-1 flex items-center justify-center py-6 px-2 sm:px-4"
+      className="w-full my-auto flex items-center justify-center py-2 sm:py-4 px-1 sm:px-4"
     >
-      <div className="w-full max-w-4xl bg-white dark:bg-[#1a1c1f] rounded-[24px] border border-slate-200/80 dark:border-white/[0.08] shadow-[0_24px_60px_-20px_rgba(0,0,0,0.16)] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.75)] p-5 sm:p-8 space-y-6">
+      <div className="w-full max-w-4xl bg-white dark:bg-[#1a1c1f] rounded-[18px] sm:rounded-[24px] border border-slate-200/80 dark:border-white/[0.08] shadow-[0_24px_60px_-20px_rgba(0,0,0,0.16)] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.75)] p-4 sm:p-6 lg:p-7 space-y-4 sm:space-y-5">
         {/* Header with new logo & security status */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-white/[0.08]">
-          <div className="flex items-center gap-4">
-            <div className="w-[144px] h-10 overflow-hidden flex items-center justify-center shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 border-b border-slate-100 dark:border-white/[0.08]">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <div className="w-[128px] sm:w-[144px] h-9 sm:h-10 overflow-hidden flex items-center justify-center shrink-0">
               <img
-                src="/assets/aistudio/sersonium_logo_af344a89.png"
+                src="/logo-cafm-pro.png"
                 alt="SENSORIUM CAFM PRO"
-                className="w-[164px] h-[164px] max-w-none shrink-0 object-contain dark:invert dark:brightness-110"
+                className="w-[148px] sm:w-[164px] h-[148px] sm:h-[164px] max-w-none shrink-0 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:brightness-110"
               />
             </div>
             <div className="hidden sm:block h-7 w-px bg-slate-200 dark:bg-white/10" />
             <div className="text-xs text-[#8E929C]">
-              Live multi-tenant workspace Â· Zero mock data
+              Live multi-tenant workspace · Zero mock data
             </div>
           </div>
 
@@ -340,7 +340,7 @@ export function WorkspaceAccessGate({
                   disabled={authBusy}
                   onClick={() => void handleGmailTrialClick()}
                   label="Essai 24h avec Gmail"
-                  sublabel="Connexion Gmail instantanÃ©e Â· 24h d'essai"
+                  sublabel="Connexion Gmail instantanée · 24h d'essai"
                 />
 
                 <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-[#8E929C]">
@@ -452,7 +452,7 @@ export function WorkspaceAccessGate({
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                    placeholder="••••••••"
                     className="w-full bg-white dark:bg-[#1e2023] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-slate-400 dark:focus:border-white/30"
                   />
                 </div>
@@ -543,10 +543,10 @@ export function WorkspaceAccessGate({
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>
                     {activeOrg.subscriptionStatus === 'canceled'
-                      ? 'Votre abonnement a Ã©tÃ© rÃ©siliÃ©. SÃ©lectionnez un forfait ci-dessous pour dÃ©verrouiller vos donnÃ©es.'
+                      ? 'Votre abonnement a été résilié. Sélectionnez un forfait ci-dessous pour déverrouiller vos données.'
                       : activeOrg.trialType === 'gmail_24h'
-                        ? 'Votre essai 24h avec Gmail est expirÃ©. Choisissez un forfait pour continuer.'
-                        : 'Votre pÃ©riode dâ€™essai ou paiement a expirÃ©. Activez un forfait pour dÃ©verrouiller lâ€™espace de travail.'}
+                        ? 'Votre essai 24h avec Gmail est expiré. Choisissez un forfait pour continuer.'
+                        : 'Votre période d’essai ou paiement a expiré. Activez un forfait pour déverrouiller l’espace de travail.'}
                   </span>
                 </div>
               )}
@@ -561,14 +561,14 @@ export function WorkspaceAccessGate({
                       Essai gratuit 24h avec Gmail
                     </div>
                     <div className="text-[11px] text-emerald-800/80 dark:text-[#c4c7c9]">
-                      DÃ©bloquez tous les 36 agents et 100k exÃ©cutions PRO pendant 24h
+                      Débloquez tous les 36 agents et 100k exécutions PRO pendant 24h
                     </div>
                   </div>
                 </div>
               </div>
               {activeOrg?.gmailTrialUsedAt ? (
                 <div className="text-[11px] font-medium text-emerald-800 dark:text-[#4edea3]">
-                  Essai 24h Gmail dÃ©jÃ  utilisÃ© ({activeOrg.gmailTrialEmail ?? 'compte Google'})
+                  Essai 24h Gmail déjà utilisé ({activeOrg.gmailTrialEmail ?? 'compte Google'})
                 </div>
               ) : (
                 <GoogleTrialButton
@@ -583,7 +583,7 @@ export function WorkspaceAccessGate({
 
             {authUser && !isOwnerOrAdmin && (
               <div className="p-3 rounded-xl bg-slate-100 dark:bg-[#282a2d] border border-slate-200 dark:border-white/10 text-[11px] text-slate-700 dark:text-[#c4c7c9]">
-                Votre rÃ´le (<span className="font-semibold">{authUser.role}</span>) est en lecture seule pour la facturation. Contactez un administrateur (<span className="font-semibold">Owner</span> / <span className="font-semibold">Admin</span>) pour activer un forfait.
+                Votre rôle (<span className="font-semibold">{authUser.role}</span>) est en lecture seule pour la facturation. Contactez un administrateur (<span className="font-semibold">Owner</span> / <span className="font-semibold">Admin</span>) pour activer un forfait.
               </div>
             )}
 
@@ -629,11 +629,11 @@ export function WorkspaceAccessGate({
                       </div>
                       <div className="text-base font-bold mt-1 tabular-nums text-slate-900 dark:text-white">
                         {price === 0
-                          ? 'â‚¬0/mo'
-                          : `â‚¬${price}/${billingCycle === 'yearly' ? 'yr' : 'mo'}`}
+                          ? '€0/mo'
+                          : `€${price}/${billingCycle === 'yearly' ? 'yr' : 'mo'}`}
                       </div>
                       <div className="text-[10px] text-[#8E929C] mt-1">
-                        {formatQuotaCompact(tier.quotaLimit)} runs Â· {tier.maxUsers} seats
+                        {formatQuotaCompact(tier.quotaLimit)} runs · {tier.maxUsers} seats
                       </div>
                     </div>
 
@@ -668,11 +668,11 @@ export function WorkspaceAccessGate({
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-sky-900 dark:text-sky-200">
-                        PayPal {pendingOrder.planCode} Â· â‚¬{pendingOrder.amountEur.toFixed(2)}
+                        PayPal {pendingOrder.planCode} · €{pendingOrder.amountEur.toFixed(2)}
                       </span>
                       {!pendingOrder.requiresApproval && (
                         <span className="px-1.5 py-0.5 rounded bg-sky-200/70 dark:bg-sky-800/60 text-sky-900 dark:text-sky-200 text-[10px] font-semibold">
-                          AperÃ§u Sandbox
+                          Aperçu Sandbox
                         </span>
                       )}
                     </div>

@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Zap } from 'lucide-react';
 import type { Organization } from '../../data/organizations';
 import { formatQuotaCompact } from '../../utils/organizations';
@@ -48,10 +48,10 @@ export function TelemetryStripBar({
     (activeOrg?.trialType === 'gmail_24h' || (passDays === 0 && passHours > 0));
   const passTitle = !unlocked
     ? isCanceled
-      ? 'Abonnement rÃ©siliÃ© â€” rÃ©activez un forfait pour dÃ©verrouiller'
+      ? 'Abonnement résilié — réactivez un forfait pour déverrouiller'
       : 'Sign in and activate a subscription to unlock telemetry'
     : isGmail24h
-      ? `Essai Gmail 24h Â· ${passHours}h restantes`
+      ? `Essai Gmail 24h · ${passHours}h restantes`
       : isTrialing
         ? `Pass ${passDays}d ${passHours}h remaining`
         : `${activeOrg?.plan ?? ''} Plan (${activeOrg?.subscriptionStatus ?? 'active'})`;
@@ -99,7 +99,7 @@ export function TelemetryStripBar({
                 unlocked ? 'text-emerald-600 dark:text-[#4edea3]' : 'text-slate-500 dark:text-white/50'
               }`}
             >
-              {!unlocked ? 'SLA â€”' : hasDegradedServices ? 'DEGRADED' : 'NOMINAL'}
+              {!unlocked ? 'SLA —' : hasDegradedServices ? 'DEGRADED' : 'NOMINAL'}
             </span>
           </span>
           <span className="flex items-center gap-1">
@@ -119,7 +119,7 @@ export function TelemetryStripBar({
           <span className="flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 dark:bg-[#22d3ee]" />
             <span className="text-[10px] font-bold text-cyan-600 dark:text-[#22d3ee] tabular-nums">
-              {unlocked && latencyMs !== null ? `${latencyMs}ms` : 'â€”'}
+              {unlocked && latencyMs !== null ? `${latencyMs}ms` : '—'}
             </span>
           </span>
           <span className="flex items-center gap-1">
@@ -133,7 +133,7 @@ export function TelemetryStripBar({
                 unlocked ? 'text-emerald-600 dark:text-[#34d399]' : 'text-slate-500 dark:text-white/50'
               }`}
             >
-              {unlocked ? 'ZT 100%' : 'ZT â€”'}
+              {unlocked ? 'ZT 100%' : 'ZT —'}
             </span>
           </span>
         </button>
@@ -155,7 +155,7 @@ export function TelemetryStripBar({
           <span>
             {unlocked
               ? `${formatQuotaCompact(quotaUsed)} / ${formatQuotaCompact(quotaLimit)}`
-              : 'â€” / â€”'}
+              : '— / —'}
           </span>
           <span className="text-[#8E929C]">({quotaPct}%)</span>
         </button>
@@ -174,7 +174,7 @@ export function TelemetryStripBar({
         onClick={() => (unlocked ? onNavigateView('services') : onOpenModal('signup'))}
         title={
           unlocked
-            ? 'SLA Â· AI Â· Latency Â· Security â€” Open telemetry & services catalog'
+            ? 'SLA · AI · Latency · Security — Open telemetry & services catalog'
             : 'Authenticate & subscribe to unlock live telemetry'
         }
         className="w-full flex flex-col gap-1 px-1.5 py-1.5 rounded-xl bg-white/95 dark:bg-[#1a1c1f]/95 hover:bg-white dark:hover:bg-[#22252a] border border-slate-200 dark:border-white/[0.08] transition cursor-pointer shadow-2xs"
@@ -193,7 +193,7 @@ export function TelemetryStripBar({
               unlocked ? 'text-emerald-600 dark:text-[#4edea3]' : 'text-slate-400 dark:text-white/40'
             }`}
           >
-            {!unlocked ? 'â€”' : hasDegradedServices ? 'DEG' : 'NOM'}
+            {!unlocked ? '—' : hasDegradedServices ? 'DEG' : 'NOM'}
           </span>
         </div>
 
@@ -221,7 +221,7 @@ export function TelemetryStripBar({
             LAT
           </span>
           <span className="text-cyan-600 dark:text-[#22d3ee] font-bold text-[8px] tabular-nums">
-            {unlocked && latencyMs !== null ? `${latencyMs}ms` : 'â€”'}
+            {unlocked && latencyMs !== null ? `${latencyMs}ms` : '—'}
           </span>
         </div>
 
@@ -239,7 +239,7 @@ export function TelemetryStripBar({
               unlocked ? 'text-emerald-600 dark:text-[#34d399]' : 'text-slate-400 dark:text-white/40'
             }`}
           >
-            {unlocked ? '100%' : 'â€”'}
+            {unlocked ? '100%' : '—'}
           </span>
         </div>
       </button>
@@ -276,11 +276,11 @@ export function TelemetryStripBar({
         aria-label={
           unlocked
             ? `Plan ${planBadgeLabel}, quota ${formatQuotaCompact(quotaUsed)} of ${formatQuotaCompact(quotaLimit)}`
-            : 'Plan locked â€” subscribe to unlock quota'
+            : 'Plan locked — subscribe to unlock quota'
         }
         title={
           unlocked
-            ? `${planBadgeLabel} Â· ${formatQuotaCompact(quotaUsed)} / ${formatQuotaCompact(quotaLimit)} (${quotaPct}%)`
+            ? `${planBadgeLabel} · ${formatQuotaCompact(quotaUsed)} / ${formatQuotaCompact(quotaLimit)} (${quotaPct}%)`
             : 'Sign in and choose a plan to activate quota'
         }
         className="w-full flex flex-col items-center gap-0.5 px-1 py-1 rounded-xl bg-white dark:bg-[#1e2023] hover:bg-slate-50 dark:hover:bg-[#282a2d] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-white/90 transition cursor-pointer shadow-2xs text-center"
@@ -303,7 +303,7 @@ export function TelemetryStripBar({
         <div className="flex items-center justify-center gap-0.5 text-[7.5px] font-semibold tabular-nums leading-none tracking-tight w-full truncate">
           <Zap className="w-2.5 h-2.5 text-slate-500 dark:text-white/60 fill-current shrink-0" />
           <span className="truncate">
-            {unlocked ? `${formatQuotaCompact(quotaUsed)}/${formatQuotaCompact(quotaLimit)}` : 'â€” / â€”'}
+            {unlocked ? `${formatQuotaCompact(quotaUsed)}/${formatQuotaCompact(quotaLimit)}` : '— / —'}
           </span>
         </div>
       </button>

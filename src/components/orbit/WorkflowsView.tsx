@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Play, Pause, Loader2, Bot, Plus, Folder, X } from 'lucide-react';
 import type { Group, WorkflowItem, WorkflowStatus } from '../../types/agent';
 import { filterWorkflows } from '../../utils/orchestrator';
@@ -140,7 +140,7 @@ export function WorkflowsView({
                         )}
                       </div>
                       <p className="text-xs text-[#8E929C] mt-0.5">
-                        {wf.integrations} Â· {wf.runsCount} runs
+                        {wf.integrations} · {wf.runsCount} runs
                       </p>
                       <p className="text-xs text-slate-600 dark:text-[#c4c7c9] mt-1">
                         {wf.description}

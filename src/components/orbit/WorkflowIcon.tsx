@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Receipt, UserCheck, ShieldCheck, Calendar, Wallet, Sparkles } from 'lucide-react';
 import type { WorkflowIconKey } from '../../types/agent';
 

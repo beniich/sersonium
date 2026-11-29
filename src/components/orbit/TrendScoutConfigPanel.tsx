@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { SlidersHorizontal, RotateCcw, Plus, CheckCircle2, Filter, Activity } from 'lucide-react';
 import {
   AVAILABLE_TREND_NICHES,
@@ -154,7 +154,7 @@ export function TrendScoutConfigPanel({ config, onChange }: TrendScoutConfigPane
                 Z-Score Threshold (Spikes)
               </label>
               <span className="text-xs font-mono font-semibold text-[#D96B43] tabular-nums">
-                {config.zScoreThreshold.toFixed(1)}Ïƒ
+                {config.zScoreThreshold.toFixed(1)}σ
               </span>
             </div>
             <input
@@ -170,9 +170,9 @@ export function TrendScoutConfigPanel({ config, onChange }: TrendScoutConfigPane
               className="w-full accent-[#D96B43] cursor-pointer"
             />
             <div className="flex justify-between text-[10px] text-slate-400 mt-0.5 font-mono">
-              <span>1.0Ïƒ</span>
-              <span>2.5Ïƒ</span>
-              <span>4.5Ïƒ</span>
+              <span>1.0σ</span>
+              <span>2.5σ</span>
+              <span>4.5σ</span>
             </div>
           </div>
         </div>
@@ -351,7 +351,7 @@ export function TrendScoutConfigPanel({ config, onChange }: TrendScoutConfigPane
             <div className="p-2 rounded-xl bg-white dark:bg-[#1e2023] border border-slate-200/70 dark:border-white/[0.07]">
               <div className="text-[10px] text-slate-500 dark:text-slate-400">Peak Z-Score</div>
               <div className="text-sm font-semibold text-[#D96B43] tabular-nums">
-                {summary.maxZScore.toFixed(2)}Ïƒ
+                {summary.maxZScore.toFixed(2)}σ
               </div>
             </div>
           </div>
@@ -359,7 +359,7 @@ export function TrendScoutConfigPanel({ config, onChange }: TrendScoutConfigPane
           {/* Velocity vs Z-Score Quadrant Visualization */}
           <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
             <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1 px-1">
-              <span>Velocity (%) Ã— Z-Score (Ïƒ) Matrix</span>
+              <span>Velocity (%) × Z-Score (σ) Matrix</span>
               <span className="inline-flex items-center gap-2">
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-[#D96B43]" /> Validated
@@ -419,7 +419,7 @@ export function TrendScoutConfigPanel({ config, onChange }: TrendScoutConfigPane
 
               {/* Y labels */}
               <text x={padL - 5} y={padT + 4} textAnchor="end" fontSize="8" fill="#64748b">
-                5Ïƒ
+                5σ
               </text>
               <text x={padL - 5} y={threshY + 3} textAnchor="end" fontSize="8" fill="#f97316">
                 {config.zScoreThreshold.toFixed(1)}
@@ -471,7 +471,7 @@ export function TrendScoutConfigPanel({ config, onChange }: TrendScoutConfigPane
                       onMouseEnter={() => setHoveredSignalId(sig.id)}
                       onClick={() => setHoveredSignalId(sig.id)}
                     >
-                      <title>{`${sig.title} (+${sig.growthVelocityPct}%, ${sig.zScore}Ïƒ, Score ${sig.trendScore})`}</title>
+                      <title>{`${sig.title} (+${sig.growthVelocityPct}%, ${sig.zScore}σ, Score ${sig.trendScore})`}</title>
                     </circle>
                   </g>
                 );
@@ -483,13 +483,13 @@ export function TrendScoutConfigPanel({ config, onChange }: TrendScoutConfigPane
                 <div className="min-w-0">
                   <div className="text-slate-200 font-medium truncate">{inspectedSignal.title}</div>
                   <div className="text-slate-400 truncate">
-                    {inspectedSignal.niche} Â· {inspectedSignal.language.toUpperCase()} Â·{' '}
+                    {inspectedSignal.niche} · {inspectedSignal.language.toUpperCase()} ·{' '}
                     {inspectedSignal.volumeCurrent} videos
                   </div>
                 </div>
                 <div className="text-right shrink-0 font-mono">
                   <div className="text-[#fb923c] font-semibold">
-                    +{inspectedSignal.growthVelocityPct}% Â· {inspectedSignal.zScore}Ïƒ
+                    +{inspectedSignal.growthVelocityPct}% · {inspectedSignal.zScore}σ
                   </div>
                   <div
                     className={
@@ -539,7 +539,7 @@ export function TrendScoutConfigPanel({ config, onChange }: TrendScoutConfigPane
                         <span className="truncate">{sig.title}</span>
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                        {sig.niche} Â· {sig.audioHook} Â· {sig.volumeCurrent} videos
+                        {sig.niche} · {sig.audioHook} · {sig.volumeCurrent} videos
                       </div>
                     </div>
                     <div className="shrink-0 text-right font-mono">
@@ -547,7 +547,7 @@ export function TrendScoutConfigPanel({ config, onChange }: TrendScoutConfigPane
                         {sig.trendScore} pts
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                        +{sig.growthVelocityPct}% Â· {sig.zScore}Ïƒ
+                        +{sig.growthVelocityPct}% · {sig.zScore}σ
                       </div>
                     </div>
                   </div>

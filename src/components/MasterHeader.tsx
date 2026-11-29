@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Menu, Sun, Moon, Crown, UserPlus, Globe, Sparkles, LogOut } from 'lucide-react';
 import { useRbac } from '@/hooks/useRbac';
@@ -34,7 +34,7 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
   const [isGoogleLoggingIn, setIsGoogleLoggingIn] = useState(false);
   const [trialStatus, setTrialStatus] = useState<TrialStatus>(() => TrialService.getTrialStatus());
 
-  // â”€â”€â”€ Sync Firebase/Gmail identity â†’ RBAC context on login â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // â”€â”€─ Sync Firebase/Gmail identity → RBAC context on login â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€─
   const [firebaseUser, setFirebaseUser] = useState<{ displayName: string | null; email: string | null; photoURL: string | null } | null>(null);
 
   useEffect(() => {
@@ -106,7 +106,7 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
   return (
     <header className={`h-[46px] w-full bg-white/95 dark:bg-[#111317] border-b border-slate-200/80 dark:border-white/[0.08] flex items-center justify-between px-3 sm:px-4.5 sticky top-0 z-50 backdrop-blur-md transition-colors ${className}`}>
       
-      {/* ZONE 1 : macOS WINDOW CONTROLS & IDENTITÃ‰ SOUVERAINE */}
+      {/* ZONE 1 : macOS WINDOW CONTROLS & IDENTITÉ SOUVERAINE */}
       <div className="flex items-center gap-3">
         {/* macOS Window Traffic Lights */}
         <div className="flex items-center gap-2 pr-1" data-purpose="window-controls">
@@ -115,8 +115,8 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
             className="w-3 h-3 rounded-full bg-[#FF5F56] border border-[#E0443E]/40 cursor-pointer hover:opacity-80 transition" 
             title="Retour Portail Public SENSORIUM" 
           />
-          <div className="w-3 h-3 rounded-full bg-[#FFBD2E] border border-[#DEA123]/40 cursor-pointer hover:opacity-80 transition" title="RÃ©duire" />
-          <div className="w-3 h-3 rounded-full bg-[#27C93F] border border-[#1AAB29]/40 cursor-pointer hover:opacity-80 transition" title="Plein Ã©cran" />
+          <div className="w-3 h-3 rounded-full bg-[#FFBD2E] border border-[#DEA123]/40 cursor-pointer hover:opacity-80 transition" title="Réduire" />
+          <div className="w-3 h-3 rounded-full bg-[#27C93F] border border-[#1AAB29]/40 cursor-pointer hover:opacity-80 transition" title="Plein écran" />
         </div>
 
         <div className="h-4 w-[1px] bg-slate-300 dark:bg-white/10 hidden sm:block" />
@@ -152,12 +152,12 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
         >
           <span className="w-1.5 h-1.5 rounded-full bg-[#84cc16] dark:bg-[#E5FA52]" />
           <span className="text-[11px] text-slate-700 dark:text-slate-300 font-medium leading-none truncate max-w-[120px] sm:max-w-[180px] group-hover:text-slate-950 dark:group-hover:text-white transition-colors">
-            {currentTenant?.name ?? (effectiveName ? `${effectiveName} â€” Sovereign` : 'SENSORIUM â€” T0')}
+            {currentTenant?.name ?? (effectiveName ? `${effectiveName} — Sovereign` : 'SENSORIUM — T0')}
           </span>
         </div>
       </div>
 
-      {/* ZONE 2 : INDICATEURS VITAUX & TÃ‰LÃ‰MÃ‰TRIE (Tactile Capsule Pills au-dessus de la barre latÃ©rale) */}
+      {/* ZONE 2 : INDICATEURS VITAUX & TÉLÉMÉTRIE (Tactile Capsule Pills au-dessus de la barre latérale) */}
       <div className="hidden md:flex items-center gap-2 lg:gap-3">
         <div className="flex items-center gap-4 px-3 py-1 bg-slate-100 dark:bg-[#181A1F] rounded-full border border-slate-200/80 dark:border-white/[0.08] shadow-xs">
           <HealthMetric label="SLA" value={sla || "99.99%"} color="text-emerald-400" />
@@ -171,10 +171,10 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
               'text-indigo-400'
             }
             title={
-              aiCircuitState === 'OPEN' ? 'Circuit Breaker OPEN â€” Mode secours SRE actif' :
-              aiCircuitState === 'HALF_OPEN' ? 'Circuit Breaker HALF-OPEN â€” Sonde de test en cours' :
-              aiCircuitState === 'CLOSED' ? 'Circuit Breaker CLOSED â€” Gemini opÃ©rationnel' :
-              'Circuit Breaker â€” Statut en cours de chargement'
+              aiCircuitState === 'OPEN' ? 'Circuit Breaker OPEN — Mode secours SRE actif' :
+              aiCircuitState === 'HALF_OPEN' ? 'Circuit Breaker HALF-OPEN — Sonde de test en cours' :
+              aiCircuitState === 'CLOSED' ? 'Circuit Breaker CLOSED — Gemini opérationnel' :
+              'Circuit Breaker — Statut en cours de chargement'
             }
           />
           <HealthMetric label="LATENCY" value={latency || "42ms"} color="text-cyan-400" />
@@ -182,16 +182,16 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
             label="SECURITY" 
             value={zeroTrustStatus === 'ALERT' ? `ZT Alert (${zeroTrustScore}%)` : (zeroTrustStatus === 'NOMINAL' ? `ZT (${zeroTrustScore}%)` : `ZT ${zeroTrustScore}%`)} 
             color={zeroTrustStatus === 'ALERT' ? 'text-rose-400' : (zeroTrustStatus === 'NOMINAL' ? 'text-amber-400' : 'text-emerald-400')} 
-            title={`Architecture Zero-Trust : ${zeroTrustStatus} (${zeroTrustScore}/100) â€” Validation contextuelle continue`}
+            title={`Architecture Zero-Trust : ${zeroTrustStatus} (${zeroTrustScore}/100) — Validation contextuelle continue`}
           />
         </div>
 
-        {/* Pass DÃ©couverte Gratuit 10 Jours */}
+        {/* Pass Découverte Gratuit 10 Jours */}
         {trialStatus.isTrialActive ? (
           <div
             onClick={() => navigate('/pricing')}
             className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer shadow-xs hover:border-amber-400 transition-all select-none"
-            title="Pass DÃ©couverte 10 Jours Actif â€” Tous les services Enterprise sont 100% dÃ©bloquÃ©s"
+            title="Pass Découverte 10 Jours Actif — Tous les services Enterprise sont 100% débloqués"
           >
             <Sparkles size={11} className="text-amber-500 dark:text-amber-400 animate-pulse shrink-0" />
             <span className="font-bold">Pass 10 J :</span>
@@ -204,7 +204,7 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
               setTrialStatus(TrialService.getTrialStatus());
             }}
             className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-white dark:bg-white dark:text-[#111317] hover:bg-slate-800 dark:hover:bg-slate-200 text-xs font-bold cursor-pointer shadow-xs transition-all"
-            title="Activer un accÃ¨s gratuit de 10 jours Ã  tous les services"
+            title="Activer un accès gratuit de 10 jours à tous les services"
           >
             <Sparkles size={11} className="text-amber-400 shrink-0" />
             <span>Pass Gratuit 10 J</span>
@@ -219,7 +219,7 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
         />
       </div>
 
-      {/* ZONE 3 : THÃˆME, PROFIL, QUOTAS, ABONNEMENT & ACTIONS */}
+      {/* ZONE 3 : THÈME, PROFIL, QUOTAS, ABONNEMENT & ACTIONS */}
       <div className="flex items-center gap-1.5 sm:gap-2">
         {/* Bouton de bascule Vitrine & Documentation */}
         <button
@@ -235,7 +235,7 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
         <button
           onClick={() => navigate('/pricing')}
           className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 border-slate-200/80 text-slate-700 hover:text-slate-900 dark:bg-white/[0.05] dark:hover:bg-white/[0.1] dark:border-white/[0.08] dark:text-slate-300 dark:hover:text-white text-xs font-medium transition-all cursor-pointer shadow-xs active:scale-95"
-          title="Consulter les forfaits et gÃ©rer votre abonnement SENSORIUM"
+          title="Consulter les forfaits et gérer votre abonnement SENSORIUM"
         >
           <Crown size={12} className="text-amber-500 dark:text-amber-400" />
           <span className="hidden sm:inline">Abonnement</span>
@@ -250,7 +250,7 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
         >
           <GoogleLogoIcon size={13} />
           <span className="hidden sm:inline">
-            {isGoogleLoggingIn ? "Connexion..." : currentUser?.email?.includes("@") ? "Google ConnectÃ©" : "Connexion"}
+            {isGoogleLoggingIn ? "Connexion..." : currentUser?.email?.includes("@") ? "Google Connecté" : "Connexion"}
           </span>
         </button>
 
@@ -261,7 +261,7 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
             setIsAuthModalOpen(true);
           }}
           className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 border-slate-200/80 text-slate-700 hover:text-slate-900 dark:bg-white/[0.05] dark:hover:bg-white/[0.1] dark:border-white/[0.08] dark:text-slate-300 dark:hover:text-white text-xs font-medium transition-all cursor-pointer shadow-xs active:scale-95"
-          title="CrÃ©er un compte ou se connecter Ã  la plateforme SENSORIUM"
+          title="Créer un compte ou se connecter à la plateforme SENSORIUM"
         >
           <UserPlus size={12} className="text-slate-500 dark:text-slate-300" />
           <span className="hidden sm:inline">Inscription</span>
@@ -275,7 +275,7 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
           onClick={toggleTheme}
           className="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200/80 text-slate-600 hover:text-slate-900 dark:bg-white/[0.05] dark:hover:bg-white/[0.1] dark:border-white/[0.08] dark:text-slate-400 dark:hover:text-white transition-all shadow-xs flex items-center justify-center cursor-pointer"
           title={theme === "dark" ? "Passer en Mode Clair" : "Passer en Mode Sombre"}
-          aria-label="Basculer le thÃ¨me"
+          aria-label="Basculer le thème"
         >
           {theme === "dark" ? <Sun size={13} className="text-amber-400" /> : <Moon size={13} className="text-slate-600" />}
         </button>
@@ -287,7 +287,7 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
           title="Modifier votre profil et nom d'organisation"
         >
           <p className="text-[11px] font-semibold text-slate-900 dark:text-white leading-none truncate max-w-[110px] group-hover:text-amber-500 dark:group-hover:text-[#E5FA52] transition-colors">
-            {effectiveName ?? (isConnected ? currentUser?.name : 'â€” T0 Non connectÃ©')}
+            {effectiveName ?? (isConnected ? currentUser?.name : '— T0 Non connecté')}
           </p>
           <p className="text-[9px] text-[#8E929C] uppercase leading-none mt-0.5">
             {effectiveEmail ? effectiveEmail.split('@')[0] : (currentUser?.role ?? 'Souverain')}
@@ -298,7 +298,7 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
         <div 
           onClick={() => setIsProfileModalOpen(true)}
           className="w-7 h-7 rounded-full bg-[#1C1E22] border border-white/20 flex items-center justify-center cursor-pointer hover:border-[#E5FA52] transition-all shadow-xs overflow-hidden group"
-          title={isConnected ? `Profil connectÃ© : ${effectiveName}` : "Se connecter avec Gmail"}
+          title={isConnected ? `Profil connecté : ${effectiveName}` : "Se connecter avec Gmail"}
         >
           {effectivePhoto ? (
             <img 
@@ -317,8 +317,8 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
           <button
             onClick={handleLogout}
             className="p-1.5 rounded-full bg-white/[0.04] hover:bg-red-500/15 border border-white/[0.06] hover:border-red-500/40 text-slate-500 hover:text-red-400 transition-all shadow-xs flex items-center justify-center cursor-pointer"
-            title="Se dÃ©connecter"
-            aria-label="DÃ©connexion"
+            title="Se déconnecter"
+            aria-label="Déconnexion"
           >
             <LogOut size={12} />
           </button>

@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { TrendingUp, AlignJustify, LayoutGrid, ChevronRight } from 'lucide-react';
 import type {
   ApprovalItem,
@@ -137,13 +137,13 @@ export function RunsMatrixChart({
     const succeededRuns = filteredRuns.filter((r) => r.status === 'success').length;
     const failedCount = filteredRuns.filter((r) => r.status === 'error').length;
     const successRate =
-      totalRuns > 0 ? `${Math.round((succeededRuns / totalRuns) * 1000) / 10}%` : 'â€”';
+      totalRuns > 0 ? `${Math.round((succeededRuns / totalRuns) * 1000) / 10}%` : '—';
 
     const durations = filteredRuns
       .map((r) => r.durationMs)
       .filter((ms) => typeof ms === 'number' && Number.isFinite(ms) && ms > 0)
       .sort((a, b) => a - b);
-    let medianRun = 'â€”';
+    let medianRun = '—';
     if (durations.length > 0) {
       const mid = Math.floor(durations.length / 2);
       const medianMs =
@@ -175,7 +175,7 @@ export function RunsMatrixChart({
       subtitle:
         totalRuns > 0
           ? 'Live execution telemetry computed from persisted workspace runs.'
-          : 'No runs recorded yet â€” execute an agent or workflow to populate live metrics.',
+          : 'No runs recorded yet — execute an agent or workflow to populate live metrics.',
       columns,
       axisLabels,
       windowUpdatedAt: now,
@@ -223,8 +223,8 @@ export function RunsMatrixChart({
             {timeframe === 'today'
               ? 'Runs today'
               : timeframe === '7d'
-              ? 'Runs Â· 7 days'
-              : 'Runs Â· 30 days'}
+              ? 'Runs · 7 days'
+              : 'Runs · 30 days'}
           </span>
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#8E929C]">
             <span className="flex items-center gap-1.5 tabular-nums">
@@ -360,7 +360,7 @@ export function RunsMatrixChart({
                 <div className="w-1.5 h-1.5 rounded-full bg-black dark:bg-white -mt-1" />
                 <div className="absolute -top-5 text-[9px] font-mono bg-[#111317] dark:bg-white text-white dark:text-[#111317] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap shadow-sm">
                   {showCountInPill
-                    ? `${activeCol.time} Â· ${activeCol.runs} runs`
+                    ? `${activeCol.time} · ${activeCol.runs} runs`
                     : activeCol.time}
                 </div>
               </div>

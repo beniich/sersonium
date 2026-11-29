@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowUp,
@@ -538,7 +538,7 @@ export function OrbitCommandBar({
                     setTimeout(() => agentSearchRef.current?.focus(), 40);
                   }}
                   className="inline-flex items-center gap-1.5 truncate"
-                  title={`Linked to ${pinnedContext.agent.name} (${pinnedContext.group.title}) â€” click to switch`}
+                  title={`Linked to ${pinnedContext.agent.name} (${pinnedContext.group.title}) — click to switch`}
                 >
                   <AgentIcon icon={pinnedContext.agent.icon} highlighted />
                   <span className="truncate">{pinnedContext.agent.name}</span>

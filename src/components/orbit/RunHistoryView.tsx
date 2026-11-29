@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, XCircle, Trash2, ArrowLeft, Eye, Download } from 'lucide-react';
 import type { OrchestratorStats, RunRecord } from '../../types/agent';
 
@@ -71,13 +71,13 @@ export function RunHistoryView({
         <div className="bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.06] rounded-[18px] p-3.5 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.04)] dark:shadow-none">
           <p className="text-xs font-medium text-[#8E929C]">Success Rate</p>
           <p className="text-2xl font-semibold text-[#111317] dark:text-white mt-1 tabular-nums">
-            {stats.totalRuns > 0 ? `${stats.successRate}%` : 'â€”'}
+            {stats.totalRuns > 0 ? `${stats.successRate}%` : '—'}
           </p>
         </div>
         <div className="bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.06] rounded-[18px] p-3.5 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.04)] dark:shadow-none">
           <p className="text-xs font-medium text-[#8E929C]">Avg Duration</p>
           <p className="text-2xl font-semibold text-[#111317] dark:text-white mt-1 tabular-nums">
-            {stats.totalRuns > 0 ? `${(stats.avgDurationMs / 1000).toFixed(2)}s` : 'â€”'}
+            {stats.totalRuns > 0 ? `${(stats.avgDurationMs / 1000).toFixed(2)}s` : '—'}
           </p>
         </div>
       </div>

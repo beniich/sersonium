@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import type { AgentIconKey, Group } from '../../types/agent';
 import { AgentIcon } from './AgentIcon';

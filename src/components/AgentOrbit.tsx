@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Plus,
   History,
@@ -105,7 +105,7 @@ const FILTER_OPTIONS: { value: StatusFilter; label: string; dotClass: string }[]
 const VIEW_LABELS: Record<WorkspaceView, { crumb: string; title: string }> = {
   overview: { crumb: 'OVERVIEW', title: 'Overview' },
   orbit: { crumb: 'AGENT ORBIT', title: 'Agent Orbit' },
-  services: { crumb: 'SERVICES Â· 128', title: 'Services & Categories' },
+  services: { crumb: 'SERVICES · 128', title: 'Services & Categories' },
   workflows: { crumb: 'WORKFLOWS', title: 'Workflows' },
   approvals: { crumb: 'APPROVALS', title: 'Needs you' },
   history: { crumb: 'RUN HISTORY', title: 'Run history' },
@@ -515,7 +515,7 @@ export default function AgentOrbit({
     setActionBanner({
       tone: 'success',
       message: unlocked
-        ? `Account created for ${res.user.name} Â· Organization "${res.organization.name}" unlocked.`
+        ? `Account created for ${res.user.name} · Organization "${res.organization.name}" unlocked.`
         : `Account created for ${res.user.name}. Activate a plan or Discovery Pass to unlock workspace data.`,
     });
     if (!unlocked && topBarModal === 'signup') {
@@ -558,10 +558,10 @@ export default function AgentOrbit({
     setActionBanner({
       tone: 'success',
       message: res.trialActivatedNow
-        ? `Essai 24h activÃ© avec Gmail (${res.googleEmail}) Â· Espace de travail dÃ©verrouillÃ©.`
+        ? `Essai 24h activé avec Gmail (${res.googleEmail}) · Espace de travail déverrouillé.`
         : unlocked
-          ? `ConnectÃ© avec ${res.googleEmail} (${res.organization.name}).`
-          : `ConnectÃ© avec ${res.googleEmail}. L'essai 24h a dÃ©jÃ  Ã©tÃ© utilisÃ© ; choisissez un forfait pour dÃ©verrouiller.`,
+          ? `Connecté avec ${res.googleEmail} (${res.organization.name}).`
+          : `Connecté avec ${res.googleEmail}. L'essai 24h a déjà été utilisé ; choisissez un forfait pour déverrouiller.`,
     });
     if (res.trialAlreadyUsed && !unlocked) {
       setTopBarModal('subscription');
@@ -1121,7 +1121,7 @@ export default function AgentOrbit({
               ? { tone: 'success', message: `${parsed.agent.name} executed order successfully.` }
               : {
                   tone: 'error',
-                  message: `Execution halted on ${parsed.agent.name} â€” sign in or inspect side panel.`,
+                  message: `Execution halted on ${parsed.agent.name} — sign in or inspect side panel.`,
                 }
           );
           return;
@@ -1193,7 +1193,7 @@ export default function AgentOrbit({
         >
           <Search className="w-3.5 h-3.5 mr-2 shrink-0" />
           <span className="flex-1">Search...</span>
-          <span className="text-[10px] font-mono">âŒ˜K</span>
+          <span className="text-[10px] font-mono">⌘K</span>
         </button>
 
         {/* WORKSPACE Nav */}
@@ -1484,7 +1484,7 @@ export default function AgentOrbit({
             aria-expanded={isRubriquesExpanded}
             className="w-full flex items-center justify-between text-[10px] font-semibold tracking-wider text-[#8E929C]/80 uppercase px-2 mb-1.5 hover:text-[#111317] dark:hover:text-[#e2e2e6] transition-colors"
           >
-            <span>Services Â· {SENSORIUM_TOTAL_SERVICES}</span>
+            <span>Services · {SENSORIUM_TOTAL_SERVICES}</span>
             {isRubriquesExpanded ? (
               <ChevronDown className="w-3 h-3" />
             ) : (
@@ -1576,8 +1576,8 @@ export default function AgentOrbit({
             setIsCommandOpen(true);
             setIsMobileSidebarOpen(false);
           }}
-          aria-label="Search (âŒ˜K)"
-          title="Search (âŒ˜K)"
+          aria-label="Search (⌘K)"
+          title="Search (⌘K)"
           className="w-10 h-8 rounded-xl bg-[#E8EAEF]/70 dark:bg-[#282a2d] hover:bg-white dark:hover:bg-[#333538] text-[#8E929C] flex items-center justify-center border border-transparent dark:border-white/[0.06] transition"
         >
           <Search className="w-3.5 h-3.5" />
@@ -1658,7 +1658,7 @@ export default function AgentOrbit({
 
         <div
           className="text-[9px] font-semibold tracking-wider text-[#8E929C]/80 uppercase mb-0.5 shrink-0"
-          title={`Services Â· ${SENSORIUM_TOTAL_SERVICES}`}
+          title={`Services · ${SENSORIUM_TOTAL_SERVICES}`}
         >
           Services
         </div>
@@ -1677,7 +1677,7 @@ export default function AgentOrbit({
                 type="button"
                 onClick={() => handleSelectRubrique(rubrique.id)}
                 aria-label={`${rubrique.title} (${rubrique.count})`}
-                title={`${rubrique.title} Â· ${rubrique.count} services`}
+                title={`${rubrique.title} · ${rubrique.count} services`}
                 className={`w-10 h-8 shrink-0 rounded-xl flex items-center justify-center transition ${
                   isSelected
                     ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-xs border border-black/[0.04] dark:border-white/[0.08]'
@@ -1694,7 +1694,7 @@ export default function AgentOrbit({
       {/* Collapsed Footer */}
       <div className="pt-2 border-t border-slate-200/70 dark:border-white/[0.08] w-full flex flex-col items-center gap-1.5 shrink-0">
         <div
-          title={`${operatorProfile.name} Â· ${operatorProfile.role}`}
+          title={`${operatorProfile.name} · ${operatorProfile.role}`}
           className="w-8 h-8 rounded-full bg-[#DCE2EA] dark:bg-[#282a2d] border border-transparent dark:border-white/10 flex items-center justify-center text-[11px] font-semibold text-slate-700 dark:text-[#e2e2e6]"
         >
           {operatorProfile.initials}
@@ -1713,9 +1713,9 @@ export default function AgentOrbit({
   );
 
   return (
-    <div className="min-h-screen bg-[#E7E9ED] dark:bg-[#0c0e11] text-[#1B1D21] dark:text-[#e2e2e6] p-0 sm:p-2 flex items-stretch transition-colors duration-200">
+    <div className="min-h-screen bg-[#E7E9ED] dark:bg-[#0c0e11] text-[#1B1D21] dark:text-[#e2e2e6] p-0 md:p-2 flex items-stretch transition-colors duration-200">
       {/* Application Shell Frame */}
-      <div className="w-full min-h-screen sm:h-[calc(100vh-1rem)] lg:min-h-[640px] bg-[#E9EBEF] dark:bg-[#111317] rounded-none sm:rounded-[18px] p-1.5 sm:p-2.5 shadow-[0_18px_45px_-15px_rgba(0,0,0,0.12),0_0_0_1px_rgba(255,255,255,0.7)] dark:shadow-[0_18px_45px_-15px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.08)] flex flex-col overflow-visible relative border border-white/60 dark:border-white/[0.08] gap-2">
+      <div className="w-full min-h-screen md:h-[calc(100vh-1rem)] lg:min-h-[640px] bg-[#E9EBEF] dark:bg-[#111317] rounded-none md:rounded-[18px] p-1.5 sm:p-2.5 shadow-[0_18px_45px_-15px_rgba(0,0,0,0.12),0_0_0_1px_rgba(255,255,255,0.7)] dark:shadow-[0_18px_45px_-15px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.08)] flex flex-col overflow-visible relative border border-white/60 dark:border-white/[0.08] gap-2">
         {/* Integrated Top Navigation Bar */}
         <TopNavBar
           organizations={organizations}
@@ -1864,7 +1864,7 @@ export default function AgentOrbit({
             </div>
           </aside>
 
-          {/* Secondary Sidebar (Desktop Persistent â€” Expanded or Compact Icon Rail) */}
+          {/* Secondary Sidebar (Desktop Persistent — Expanded or Compact Icon Rail) */}
           {isWorkspaceUnlocked && (
             <aside
               className={`hidden lg:flex bg-[#F2F4F7]/95 dark:bg-[#1a1c1f] rounded-[20px] flex-col border border-white dark:border-white/[0.06] shadow-[0_12px_30px_-8px_rgba(0,0,0,0.04)] dark:shadow-[0_12px_30px_-8px_rgba(0,0,0,0.45)] shrink-0 transition-[width,padding] duration-200 ${
@@ -1921,7 +1921,11 @@ export default function AgentOrbit({
           )}
 
           {/* Main Content Area */}
-          <main className="flex-1 flex flex-col gap-3 overflow-y-auto px-0.5 pb-1.5 min-w-0">
+          <main
+            className={`flex-1 flex flex-col gap-3 md:overflow-y-auto px-0.5 min-w-0 ${
+              isWorkspaceUnlocked ? 'pb-20 md:pb-1.5' : 'pb-4 md:pb-1.5'
+            }`}
+          >
             {/* Feedback Banner for Auth / Subscription / Workflow / Approval Actions */}
             {actionBanner && (
               <div
@@ -1973,6 +1977,20 @@ export default function AgentOrbit({
                   onGmailTrial={handleGmailTrial}
                   onNotify={(tone, message) => setActionBanner({ tone, message })}
                 />
+                <div className="md:hidden pt-1">
+                  <TelemetryStripBar
+                    orientation="horizontal"
+                    activeOrg={activeOrg}
+                    isWorkspaceUnlocked={isWorkspaceUnlocked}
+                    latencyMs={latencyMs}
+                    hasDegradedServices={hasDegradedServices}
+                    onNavigateView={handleNavigateView}
+                    onOpenModal={(modal) => {
+                      setAuthPromptReason(null);
+                      setTopBarModal(modal);
+                    }}
+                  />
+                </div>
               </>
             ) : (
               <>
@@ -2004,10 +2022,10 @@ export default function AgentOrbit({
                         </h1>
                         <span className="text-xs text-[#8E929C] font-medium hidden sm:inline">
                           {activeView === 'orbit'
-                            ? 'Orchestrated by Sensorium AI Â· Click any agent to execute'
+                            ? 'Orchestrated by Sensorium AI · Click any agent to execute'
                             : activeView === 'services'
-                            ? `${activeOrg?.name ?? 'SENSORIUM'} Â· ${SENSORIUM_TOTAL_SERVICES} available services across 20 categories`
-                            : `${activeOrg?.name ?? 'SENSORIUM'} Â· Live workspace`}
+                            ? `${activeOrg?.name ?? 'SENSORIUM'} · ${SENSORIUM_TOTAL_SERVICES} available services across 20 categories`
+                            : `${activeOrg?.name ?? 'SENSORIUM'} · Live workspace`}
                         </span>
                       </div>
                     </div>
@@ -2438,6 +2456,55 @@ export default function AgentOrbit({
           setActionBanner({ tone, message });
         }}
       />
+
+      {/* Mobile Bottom Navigation Bar (< md) */}
+      {isWorkspaceUnlocked && (
+        <nav
+          aria-label="Mobile quick navigation"
+          className="md:hidden fixed bottom-2 left-2 right-2 z-40 bg-[#1C1E22]/95 dark:bg-[#1a1c1f]/95 backdrop-blur-md border border-white/10 rounded-2xl px-2 py-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.35)] flex items-center justify-around"
+        >
+          {[
+            { id: 'overview' as WorkspaceView, label: 'Overview', icon: Home },
+            { id: 'orbit' as WorkspaceView, label: 'Orbit', icon: Puzzle },
+            { id: 'workflows' as WorkspaceView, label: 'Workflows', icon: Zap },
+            {
+              id: 'approvals' as WorkspaceView,
+              label: 'Approvals',
+              icon: CheckCircle2,
+              badge: pendingApprovalsCount,
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            const isActive = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavigateView(item.id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium transition ${
+                  isActive
+                    ? 'bg-white/15 text-white'
+                    : 'text-white/60 hover:text-white'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span className="absolute top-0.5 right-2 w-2 h-2 rounded-full bg-[#E5FA52]" />
+                )}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setIsMobileSidebarOpen(true)}
+            className="flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium text-white/60 hover:text-white transition"
+          >
+            <Menu className="w-4 h-4" />
+            <span>Menu</span>
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

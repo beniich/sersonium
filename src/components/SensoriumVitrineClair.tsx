@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   Building2,
   Lock,
@@ -85,7 +85,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
     return null;
   });
 
-  // Profil effectif connectÃ© (prioritÃ© Ã  Firebase Auth, sinon compte enregistrÃ©)
+  // Profil effectif connecté (priorité à Firebase Auth, sinon compte enregistré)
   const effectiveUser = user ? {
     name: user.displayName || user.email?.split('@')[0] || 'Utilisateur',
     email: user.email || '',
@@ -116,7 +116,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
     }
   };
 
-  // Sas d'accÃ¨s au dashboard : si pas encore enregistrÃ© / connectÃ©, ouvrir la modale d'inscription
+  // Sas d'accès au dashboard : si pas encore enregistré / connecté, ouvrir la modale d'inscription
   const handleRequireAuthOrEnter = (tab: 'register' | 'login' | 'demo' = 'register') => {
     if (effectiveUser) {
       onEnterDashboard();
@@ -126,14 +126,14 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
     }
   };
 
-  // AccÃ¨s immÃ©diat et fluide au Dashboard DÃ©mo avec Pass 10 Jours Enterprise dÃ©bloquÃ©
+  // Accès immédiat et fluide au Dashboard Démo avec Pass 10 Jours Enterprise débloqué
   const handleLaunchDemo = () => {
     TrialService.activate10DayFreeTrial();
     authService.loginAsDemo();
     setRegisteredUser({
-      name: "Visiteur DÃ©mo (Pass 10 Jours)",
+      name: "Visiteur Démo (Pass 10 Jours)",
       email: "demo@sensorium.cloudindustrie.com",
-      company: "SENSORIUM DÃ©mo Corp",
+      company: "SENSORIUM Démo Corp",
       role: "Administrateur Enterprise (Essai 10 Jours)"
     });
     if (onEnterDemo) {
@@ -147,7 +147,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
     if (userData) {
       setRegisteredUser(userData);
     }
-    // L'utilisateur reste sur la vitrine avec son compte authentifiÃ©
+    // L'utilisateur reste sur la vitrine avec son compte authentifié
   };
 
   const handleUserLogout = async () => {
@@ -192,21 +192,21 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
   return (
     <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-white text-slate-900 font-['Inter',sans-serif] selection:bg-[#e0822d]/20 selection:text-[#e0822d] relative antialiased">
 
-      {/* â”€â”€ BANNIÃˆRE PASS DÃ‰COUVERTE 10 JOURS TOUS SERVICES â”€â”€ */}
+      {/* â”€â”€ BANNIÈRE PASS DÉCOUVERTE 10 JOURS TOUS SERVICES â”€â”€ */}
       <div className="w-full bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white px-3 py-2 text-center text-xs border-b border-orange-500/25 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
         <span className="flex items-center gap-1.5 font-medium">
           <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse shrink-0" />
-          <span>Offre SpÃ©ciale : <strong>10 Jours d'accÃ¨s gratuit</strong> Ã  TOUS les services (Cockpit 3D, 36 Agents IA, GMAO, TÃ©lÃ©mÃ©trie)</span>
+          <span>Offre Spéciale : <strong>10 Jours d'accès gratuit</strong> à TOUS les services (Cockpit 3D, 36 Agents IA, GMAO, Télémétrie)</span>
         </span>
         <button
           onClick={handleLaunchDemo}
           className="px-3 py-1 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 font-bold text-[11px] shadow-sm transition-all cursor-pointer whitespace-nowrap"
         >
-          Activer mon Pass 10 Jours â†’
+          Activer mon Pass 10 Jours →
         </button>
       </div>
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•═
           1. HEADER / NAVBAR
       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       <header className="sticky top-0 w-full z-50 bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-xs">
@@ -227,7 +227,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
             </div>
           </div>
 
-          {/* Navigation Links â€” desktop only (â‰¥ xl = 1280px) */}
+          {/* Navigation Links — desktop only (≥ xl = 1280px) */}
           <nav className="hidden xl:flex flex-1 items-center justify-center gap-3 2xl:gap-5 text-xs font-medium text-slate-600">
             <button onClick={() => navigateTo('accueil')} className={`whitespace-nowrap ${activePage === 'accueil' ? 'text-slate-900 font-semibold border-b-2 border-[#e0822d]' : 'hover:text-slate-900 transition-colors'} cursor-pointer pb-1`}>
               Accueil
@@ -236,19 +236,19 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
               Plateforme <ChevronDown className="w-3 h-3 text-slate-400 mt-0.5" />
             </button>
             <button onClick={() => navigateTo('fonctionnalites')} className={`whitespace-nowrap ${activePage === 'fonctionnalites' ? 'text-slate-900 font-semibold border-b-2 border-[#e0822d]' : 'hover:text-slate-900 transition-colors'} cursor-pointer pb-1`}>
-              FonctionnalitÃ©s
+              Fonctionnalités
             </button>
             <button onClick={() => navigateTo('securite')} className={`whitespace-nowrap flex items-center gap-1 ${activePage === 'securite' ? 'text-slate-900 font-semibold border-b-2 border-[#e0822d]' : 'hover:text-slate-900 transition-colors'} cursor-pointer pb-1`}>
-              SÃ©curitÃ© <ChevronDown className="w-3 h-3 text-slate-400 mt-0.5" />
+              Sécurité <ChevronDown className="w-3 h-3 text-slate-400 mt-0.5" />
             </button>
             <button onClick={() => navigateTo('conformite')} className={`whitespace-nowrap flex items-center gap-1 ${activePage === 'conformite' ? 'text-slate-900 font-semibold border-b-2 border-[#e0822d]' : 'hover:text-slate-900 transition-colors'} cursor-pointer pb-1`}>
-              ConformitÃ© <ChevronDown className="w-3 h-3 text-slate-400 mt-0.5" />
+              Conformité <ChevronDown className="w-3 h-3 text-slate-400 mt-0.5" />
             </button>
             <button onClick={() => navigateTo('cloud')} className={`whitespace-nowrap flex items-center gap-1 ${activePage === 'cloud' ? 'text-slate-900 font-semibold border-b-2 border-[#e0822d]' : 'hover:text-slate-900 transition-colors'} cursor-pointer pb-1`}>
               Cloud <ChevronDown className="w-3 h-3 text-slate-400 mt-0.5" />
             </button>
             <button onClick={() => navigateTo('apropos')} className={`whitespace-nowrap flex items-center gap-1 ${activePage === 'apropos' ? 'text-slate-900 font-semibold border-b-2 border-[#e0822d]' : 'hover:text-slate-900 transition-colors'} cursor-pointer pb-1`}>
-              Ã€ propos <ChevronDown className="w-3 h-3 text-slate-400 mt-0.5" />
+              À propos <ChevronDown className="w-3 h-3 text-slate-400 mt-0.5" />
             </button>
             <button onClick={() => navigateTo('contact')} className={`whitespace-nowrap ${activePage === 'contact' ? 'text-slate-900 font-semibold border-b-2 border-[#e0822d]' : 'hover:text-slate-900 transition-colors'} cursor-pointer pb-1`}>
               Contact
@@ -258,7 +258,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
           {/* Right Actions */}
           <div className="flex items-center gap-1.5 shrink-0">
 
-            {/* â”€â”€ Desktop actions (â‰¥ xl) â”€â”€ */}
+            {/* â”€â”€ Desktop actions (≥ xl) â”€â”€ */}
             {effectiveUser ? (
               <div className="relative hidden xl:flex items-center gap-2 shrink-0">
                 <button
@@ -280,7 +280,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                       <p className="text-xs font-bold text-slate-900 truncate">{effectiveUser.name}</p>
                       <p className="text-[10px] text-slate-500 font-mono truncate">{effectiveUser.email}</p>
                       <span className="inline-block mt-1 text-[9px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-                        âœ“ Compte VÃ©rifiÃ© &amp; ConnectÃ©
+                        ✓ Compte Vérifié &amp; Connecté
                       </span>
                     </div>
                     <button onClick={() => { setIsUserDropdownOpen(false); onEnterDashboard(); }}
@@ -297,7 +297,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                     <button onClick={handleUserLogout}
                       className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-rose-600 hover:bg-rose-50 transition cursor-pointer text-left">
                       <LogOut size={14} />
-                      <span>Se DÃ©connecter</span>
+                      <span>Se Déconnecter</span>
                     </button>
                   </div>
                 )}
@@ -318,24 +318,24 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                 </button>
                 <button onClick={onEnterDashboard}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-['Manrope'] font-bold text-xs shadow-sm hover:shadow-md transition-all cursor-pointer whitespace-nowrap"
-                  title="AccÃ©der au Dashboard opÃ©rationnel">
+                  title="Accéder au Dashboard opérationnel">
                   <LayoutDashboard className="w-3.5 h-3.5 text-orange-400 shrink-0" />
                   <span>Dashboard</span>
                 </button>
               </div>
             )}
 
-            {/* Bouton Pass 10 Jours Gratuit â€” desktop */}
+            {/* Bouton Pass 10 Jours Gratuit — desktop */}
             <button
               onClick={handleLaunchDemo}
               className="hidden xl:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-gradient-to-r from-[#e0822d] to-amber-500 hover:brightness-110 text-white font-['Manrope'] font-bold text-xs tracking-wide shadow-sm shadow-orange-500/25 hover:shadow-md transition-all cursor-pointer whitespace-nowrap"
-              title="Activer 10 jours d'accÃ¨s gratuit Ã  tous les services"
+              title="Activer 10 jours d'accès gratuit à tous les services"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-200" />
               <span>Pass 10 Jours Gratuit</span>
             </button>
 
-            {/* Language Switcher â€” desktop uniquement */}
+            {/* Language Switcher — desktop uniquement */}
             <div
               className="hidden xl:flex items-center gap-1 text-xs font-semibold text-slate-600 pl-1 cursor-pointer hover:text-slate-900 select-none whitespace-nowrap"
               onClick={() => setActiveLang(activeLang === 'FR' ? 'EN' : 'FR')}
@@ -344,7 +344,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             </div>
 
-            {/* â”€â”€ Mobile: icÃ´nes compactes + hamburger (< xl) â”€â”€ */}
+            {/* â”€â”€ Mobile: icônes compactes + hamburger (< xl) â”€â”€ */}
             <div className="flex xl:hidden items-center gap-1.5 shrink-0">
               {/* Bouton Pass 10 Jours compact */}
               <button
@@ -356,11 +356,11 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                 <span>Pass 10J</span>
               </button>
 
-              {/* Bouton Dashboard compact (icÃ´ne seule) */}
+              {/* Bouton Dashboard compact (icône seule) */}
               <button
                 onClick={onEnterDashboard}
                 className="p-2 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer"
-                title="AccÃ©der au Dashboard"
+                title="Accéder au Dashboard"
               >
                 <LayoutDashboard className="w-4 h-4 text-orange-400" />
               </button>
@@ -384,17 +384,17 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
           <div className="xl:hidden px-6 py-4 bg-white border-b border-slate-100 space-y-3 text-left animate-in slide-in-from-top-2 duration-150">
             {(['accueil', 'plateforme', 'fonctionnalites', 'securite', 'conformite', 'cloud', 'apropos', 'contact'] as VitrinePage[]).map((page) => (
               <button key={page} onClick={() => navigateTo(page)} className={`block text-sm w-full text-left py-1 capitalize ${activePage === page ? 'font-semibold text-orange-600' : 'text-slate-600'}`}>
-                {page === 'fonctionnalites' ? 'FonctionnalitÃ©s' : page === 'apropos' ? 'Ã€ propos' : page.charAt(0).toUpperCase() + page.slice(1)}
+                {page === 'fonctionnalites' ? 'Fonctionnalités' : page === 'apropos' ? 'À propos' : page.charAt(0).toUpperCase() + page.slice(1)}
               </button>
             ))}
             <div className="pt-3 border-t border-slate-100 space-y-2">
-              {/* AccÃ¨s Pass Gratuit 10 Jours en tÃªte de tiroir */}
+              {/* Accès Pass Gratuit 10 Jours en tête de tiroir */}
               <button
                 onClick={() => { setMobileMenuOpen(false); handleLaunchDemo(); }}
                 className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold text-xs shadow-md shadow-orange-500/20 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 text-amber-200" />
-                <span>ðŸŽ Activer le Pass Gratuit 10 Jours (Tous Services)</span>
+                <span>🎁 Activer le Pass Gratuit 10 Jours (Tous Services)</span>
               </button>
               {!effectiveUser ? (
                 <button
@@ -415,7 +415,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                     onClick={() => { setMobileMenuOpen(false); handleUserLogout(); }}
                     className="text-xs text-rose-600 font-semibold hover:underline"
                   >
-                    DÃ©connexion
+                    Déconnexion
                   </button>
                 </div>
               )}
@@ -424,7 +424,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                 className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-900 text-white font-bold text-xs shadow-md"
               >
                 <LayoutDashboard className="w-4 h-4 text-orange-400" />
-                <span>{effectiveUser ? `Mon Dashboard (${effectiveUser.name})` : 'AccÃ©der au Dashboard'}</span>
+                <span>{effectiveUser ? `Mon Dashboard (${effectiveUser.name})` : 'Accéder au Dashboard'}</span>
               </button>
               <div className="flex items-center justify-between pt-1">
                 <span className="text-xs text-slate-400">Langue</span>
@@ -452,13 +452,13 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
               <div className="max-w-4xl mx-auto px-4 sm:px-8 text-center space-y-6">
                 <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-orange-100/80 border border-orange-200 text-orange-700 text-xs font-bold uppercase tracking-wider">
                   <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
-                  Ã€ PROPOS DE SENSORIUM
+                  À PROPOS DE SENSORIUM
                 </div>
                 <h1 className="font-['Manrope'] font-extrabold text-4xl sm:text-5xl text-slate-900 tracking-tight leading-tight">
-                  Une plateforme pensÃ©e pour l'excellence opÃ©rationnelle
+                  Une plateforme pensée pour l'excellence opérationnelle
                 </h1>
                 <p className="text-slate-600 text-base sm:text-lg leading-relaxed max-w-2xl mx-auto">
-                  SENSORIUM CAFM PRO est nÃ© de la conviction que la gestion des infrastructures mÃ©rite une technologie de niveau enterprise â€” souveraine, traÃ§able et conforme aux normes les plus exigeantes.
+                  SENSORIUM CAFM PRO est né de la conviction que la gestion des infrastructures mérite une technologie de niveau enterprise — souveraine, traçable et conforme aux normes les plus exigeantes.
                 </p>
               </div>
             </section>
@@ -466,9 +466,9 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
               <div className="max-w-7xl mx-auto px-4 sm:px-8">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                   {[
-                    { icon: 'ðŸŽ¯', title: 'Notre Mission', desc: "Fournir aux gestionnaires d'infrastructures une plateforme unifiÃ©e, sÃ©curisÃ©e et conforme qui automatise les processus et garantit la traÃ§abilitÃ© totale." },
-                    { icon: 'ðŸ”¬', title: 'Notre Vision', desc: 'Devenir la rÃ©fÃ©rence europÃ©enne des solutions CAFM souveraines, en combinant IA prÃ©dictive, conformitÃ© DORA/RGPD et infrastructure cloud haute disponibilitÃ©.' },
-                    { icon: 'ðŸ’¡', title: 'Nos Valeurs', desc: 'Transparence, sÃ©curitÃ© by design, excellence opÃ©rationnelle et accompagnement personnalisÃ© de chaque client dans sa transformation numÃ©rique.' },
+                    { icon: '🎯', title: 'Notre Mission', desc: "Fournir aux gestionnaires d'infrastructures une plateforme unifiée, sécurisée et conforme qui automatise les processus et garantit la traçabilité totale." },
+                    { icon: '🔬', title: 'Notre Vision', desc: 'Devenir la référence européenne des solutions CAFM souveraines, en combinant IA prédictive, conformité DORA/RGPD et infrastructure cloud haute disponibilité.' },
+                    { icon: '💡', title: 'Nos Valeurs', desc: 'Transparence, sécurité by design, excellence opérationnelle et accompagnement personnalisé de chaque client dans sa transformation numérique.' },
                   ].map((v) => (
                     <div key={v.title} className="p-8 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-orange-300/50 hover:bg-orange-50/20 transition-all">
                       <div className="text-4xl mb-4">{v.icon}</div>
@@ -483,10 +483,10 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
               <div className="max-w-7xl mx-auto px-4 sm:px-8">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 text-center">
                   {[
-                    { val: '500+', label: 'BÃ¢timents & sites gÃ©rÃ©s' },
+                    { val: '500+', label: 'Bâtiments & sites gérés' },
                     { val: '99,99%', label: 'SLA garanti' },
-                    { val: '< 200ms', label: 'Temps de rÃ©ponse' },
-                    { val: '100%', label: 'SouverainetÃ© des donnÃ©es' },
+                    { val: '< 200ms', label: 'Temps de réponse' },
+                    { val: '100%', label: 'Souveraineté des données' },
                   ].map((s) => (
                     <div key={s.label}>
                       <div className="text-3xl font-black text-orange-400 mb-1">{s.val}</div>
@@ -499,9 +499,9 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
             <section className="py-16 bg-white border-t border-slate-100">
               <div className="max-w-2xl mx-auto px-4 text-center space-y-6">
                 <h2 className="font-['Manrope'] font-bold text-3xl text-slate-900">Rejoignez des centaines d'organisations qui nous font confiance</h2>
-                <p className="text-slate-500 text-sm">PrÃªt Ã  moderniser votre gestion opÃ©rationnelle ? Parlons-en.</p>
+                <p className="text-slate-500 text-sm">Prêt à moderniser votre gestion opérationnelle ? Parlons-en.</p>
                 <button onClick={() => setIsDemoModalOpen(true)} className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-gradient-to-r from-orange-500 to-orange-600 text-white font-bold shadow-xl shadow-orange-500/30 hover:brightness-105 transition-all">
-                  Demander une dÃ©mo â†’
+                  Demander une démo →
                 </button>
               </div>
             </section>
@@ -512,11 +512,11 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
         <main>
           <div className="min-h-[60vh] flex items-center justify-center bg-white">
             <div className="text-center space-y-6 max-w-md px-6">
-              <div className="text-6xl">ðŸ“§</div>
+              <div className="text-6xl">📧</div>
               <h2 className="text-3xl font-black text-slate-900">Contactez-nous</h2>
-              <p className="text-slate-500 text-sm">Notre Ã©quipe est disponible pour rÃ©pondre Ã  toutes vos questions sur SENSORIUM CAFM PRO.</p>
+              <p className="text-slate-500 text-sm">Notre équipe est disponible pour répondre à toutes vos questions sur SENSORIUM CAFM PRO.</p>
               <button onClick={() => setIsDemoModalOpen(true)} className="inline-flex items-center gap-2 bg-gradient-to-r from-orange-500 to-orange-600 text-white font-bold px-6 py-3.5 rounded-xl shadow-lg shadow-orange-500/30 transition hover:brightness-105">
-                Demander une dÃ©mo â†’
+                Demander une démo →
               </button>
             </div>
           </div>
@@ -525,7 +525,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
 
       {activePage === 'accueil' && (
         <main>
-          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•═
             2. HERO SECTION
         â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
           <section id="accueil" className="relative w-full overflow-hidden bg-gradient-to-b from-slate-50/70 via-white to-white pt-12 sm:pt-20 pb-20">
@@ -543,12 +543,12 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
 
                   {/* Main Headline */}
                   <h1 className="font-['Manrope'] font-extrabold text-3xl sm:text-4xl lg:text-[42px] leading-[1.15] text-slate-900 tracking-tight">
-                    La supervision opÃ©rationnelle au service de votre performance
+                    La supervision opérationnelle au service de votre performance
                   </h1>
 
                   {/* Subtitle */}
                   <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-lg font-normal">
-                    Une plateforme unifiÃ©e pour la gestion des infrastructures, la maintenance, la sÃ©curitÃ©, la conformitÃ© et la traÃ§abilitÃ©.
+                    Une plateforme unifiée pour la gestion des infrastructures, la maintenance, la sécurité, la conformité et la traçabilité.
                   </p>
 
                   {/* 4 Feature Pills in a row */}
@@ -559,11 +559,11 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                     </div>
                     <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-slate-700 shadow-2xs">
                       <Lock className="w-3.5 h-3.5 text-[#e0822d]" />
-                      <span>SÃ©curitÃ© &amp; AccÃ¨s</span>
+                      <span>Sécurité &amp; Accès</span>
                     </div>
                     <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-slate-700 shadow-2xs">
                       <FileCheck className="w-3.5 h-3.5 text-[#e0822d]" />
-                      <span>ConformitÃ© &amp; Audit</span>
+                      <span>Conformité &amp; Audit</span>
                     </div>
                     <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-slate-700 shadow-2xs">
                       <Cloud className="w-3.5 h-3.5 text-[#e0822d]" />
@@ -578,7 +578,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                       className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-['Manrope'] font-bold text-xs tracking-wide shadow-md shadow-orange-500/25 hover:shadow-lg transition-all cursor-pointer"
                     >
                       <Sparkles className="w-4 h-4 text-amber-200" />
-                      <span>AccÃ©der en DÃ©mo Directe</span>
+                      <span>Accéder en Démo Directe</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
 
@@ -589,7 +589,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                       <div className="w-5 h-5 rounded-full bg-orange-500 flex items-center justify-center text-white">
                         <LayoutDashboard className="w-3 h-3 group-hover:scale-110 transition-transform" />
                       </div>
-                      <span>{effectiveUser ? 'Ouvrir mon Dashboard' : 'AccÃ©der au Dashboard'}</span>
+                      <span>{effectiveUser ? 'Ouvrir mon Dashboard' : 'Accéder au Dashboard'}</span>
                     </button>
                   </div>
 
@@ -600,7 +600,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                   <div className="relative rounded-2xl overflow-hidden shadow-2xl border border-slate-200/80 bg-slate-900 group">
                     <img
                       src="/banners/banner-1.png"
-                      alt="SENSORIUM CAFM Pro â€” Architecture d'audit immuable et traÃ§abilitÃ©"
+                      alt="SENSORIUM CAFM Pro — Architecture d'audit immuable et traçabilité"
                       className="w-full h-[400px] sm:h-[480px] object-cover object-center filter contrast-[1.02] brightness-[0.98] group-hover:scale-101 transition-transform duration-700"
                       loading="eager"
                     />
@@ -613,7 +613,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
             </div>
           </section>
 
-          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•═
             3. SECTION "NOS MODULES" (Horizontal Split Layout)
         â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
           <section id="plateforme" className="py-20 bg-white border-t border-slate-100">
@@ -623,20 +623,20 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                 {/* Left Column: Headlines (4 cols) */}
                 <div className="lg:col-span-4 space-y-4 text-left lg:sticky lg:top-28">
                   <div className="text-xs font-mono font-bold tracking-wider text-[#e0822d] uppercase">
-                    âœ¦ NOS MODULES
+                    ✦ NOS MODULES
                   </div>
                   <h2 className="font-['Manrope'] font-bold text-3xl sm:text-4xl text-slate-900 tracking-tight leading-tight">
-                    Une plateforme complÃ¨te pour une gestion intelligente
+                    Une plateforme complète pour une gestion intelligente
                   </h2>
                   <p className="text-sm text-slate-600 leading-relaxed">
-                    SENSORIUM CAFM PRO centralise vos donnÃ©es et automatise vos processus pour une supervision en temps rÃ©el, fiable et sÃ©curisÃ©e.
+                    SENSORIUM CAFM PRO centralise vos données et automatise vos processus pour une supervision en temps réel, fiable et sécurisée.
                   </p>
                   <div className="pt-2">
                     <button
                       onClick={onEnterDashboard}
                       className="inline-flex items-center gap-2 text-xs font-bold text-[#e0822d] hover:text-[#c66e20] transition-colors cursor-pointer"
                     >
-                      <span>Explorer toutes les fonctionnalitÃ©s</span>
+                      <span>Explorer toutes les fonctionnalités</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -670,64 +670,64 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                         Maintenance (GMAO)
                       </h3>
                       <p className="text-xs text-slate-500 leading-relaxed">
-                        Planification, interventions, coÃ»ts
+                        Planification, interventions, coûts
                       </p>
                     </div>
                   </div>
 
-                  {/* Card 3: Gestion des accÃ¨s */}
+                  {/* Card 3: Gestion des accès */}
                   <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-md transition-all text-left flex flex-col justify-between group">
                     <div className="space-y-3">
                       <div className="w-11 h-11 rounded-2xl bg-orange-50 border border-orange-200/60 flex items-center justify-center text-[#e0822d] group-hover:scale-105 transition-transform">
                         <Lock className="w-5 h-5" />
                       </div>
                       <h3 className="font-['Manrope'] font-bold text-base text-slate-900">
-                        Gestion des accÃ¨s
+                        Gestion des accès
                       </h3>
                       <p className="text-xs text-slate-500 leading-relaxed">
-                        RBAC, SSO, identitÃ© numÃ©rique
+                        RBAC, SSO, identité numérique
                       </p>
                     </div>
                   </div>
 
-                  {/* Card 4: TraÃ§abilitÃ© & Audit */}
+                  {/* Card 4: Traçabilité & Audit */}
                   <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-md transition-all text-left flex flex-col justify-between group">
                     <div className="space-y-3">
                       <div className="w-11 h-11 rounded-2xl bg-orange-50 border border-orange-200/60 flex items-center justify-center text-[#e0822d] group-hover:scale-105 transition-transform">
                         <FileText className="w-5 h-5" />
                       </div>
                       <h3 className="font-['Manrope'] font-bold text-base text-slate-900">
-                        TraÃ§abilitÃ© &amp; Audit
+                        Traçabilité &amp; Audit
                       </h3>
                       <p className="text-xs text-slate-500 leading-relaxed">
-                        Registres immuables, preuves rÃ©glementaires
+                        Registres immuables, preuves réglementaires
                       </p>
                     </div>
                   </div>
 
-                  {/* Card 5: ConformitÃ© DORA */}
+                  {/* Card 5: Conformité DORA */}
                   <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-md transition-all text-left flex flex-col justify-between group">
                     <div className="space-y-3">
                       <div className="w-11 h-11 rounded-2xl bg-orange-50 border border-orange-200/60 flex items-center justify-center text-[#e0822d] group-hover:scale-105 transition-transform">
                         <Clock className="w-5 h-5" />
                       </div>
                       <h3 className="font-['Manrope'] font-bold text-base text-slate-900">
-                        ConformitÃ© DORA
+                        Conformité DORA
                       </h3>
                       <p className="text-xs text-slate-500 leading-relaxed">
-                        ContrÃ´les, rapports, continuitÃ© d'activitÃ©
+                        Contrôles, rapports, continuité d'activité
                       </p>
                     </div>
                   </div>
 
-                  {/* Card 6: Supervision temps rÃ©el */}
+                  {/* Card 6: Supervision temps réel */}
                   <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-md transition-all text-left flex flex-col justify-between group">
                     <div className="space-y-3">
                       <div className="w-11 h-11 rounded-2xl bg-orange-50 border border-orange-200/60 flex items-center justify-center text-[#e0822d] group-hover:scale-105 transition-transform">
                         <Radio className="w-5 h-5" />
                       </div>
                       <h3 className="font-['Manrope'] font-bold text-base text-slate-900">
-                        Supervision temps rÃ©el
+                        Supervision temps réel
                       </h3>
                       <p className="text-xs text-slate-500 leading-relaxed">
                         IoT, capteurs, tableaux de bord
@@ -741,8 +741,8 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
             </div>
           </section>
 
-          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-            4. SECTION "SÃ‰CURITÃ‰ & IDENTITÃ‰"
+          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•═
+            4. SECTION "SÉCURITÉ & IDENTITÉ"
         â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
           <section id="securite" className="py-20 bg-slate-50/60 border-t border-slate-100">
             <div className="max-w-7xl mx-auto px-4 sm:px-8">
@@ -753,7 +753,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                   <div className="relative rounded-2xl overflow-hidden shadow-xl border border-slate-200 bg-slate-900 group">
                     <img
                       src="/banners/banner-2.png"
-                      alt="SENSORIUM CAFM Pro â€” SÃ©curitÃ© intelligente et confiance totale"
+                      alt="SENSORIUM CAFM Pro — Sécurité intelligente et confiance totale"
                       className="w-full h-[380px] sm:h-[440px] object-cover object-center filter contrast-[1.02] brightness-[0.98]"
                       loading="lazy"
                     />
@@ -764,15 +764,15 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                 <div className="lg:col-span-5 space-y-6 text-left">
 
                   <div className="text-xs font-mono font-bold tracking-wider text-[#e0822d] uppercase">
-                    âœ¦ SÃ‰CURITÃ‰ &amp; IDENTITÃ‰
+                    ✦ SÉCURITÉ &amp; IDENTITÉ
                   </div>
 
                   <h2 className="font-['Manrope'] font-bold text-3xl sm:text-4xl text-slate-900 tracking-tight leading-tight">
-                    Une identitÃ© maÃ®trisÃ©e, une confiance renforcÃ©e
+                    Une identité maîtrisée, une confiance renforcée
                   </h2>
 
                   <p className="text-sm text-slate-600 leading-relaxed font-normal">
-                    ContrÃ´lez les accÃ¨s, protÃ©gez vos donnÃ©es et assurez une authentification continue avec des technologies de pointe (RBAC, SSO, mTLS, MFA).
+                    Contrôlez les accès, protégez vos données et assurez une authentification continue avec des technologies de pointe (RBAC, SSO, mTLS, MFA).
                   </p>
 
                   <ul className="space-y-3.5 pt-1 text-xs sm:text-sm text-slate-700">
@@ -792,13 +792,13 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                       <div className="w-5 h-5 rounded-full bg-[#e0822d] flex items-center justify-center text-white shrink-0 shadow-xs">
                         <Check className="w-3 h-3 stroke-[3]" />
                       </div>
-                      <span>TraÃ§abilitÃ© complÃ¨te des accÃ¨s</span>
+                      <span>Traçabilité complète des accès</span>
                     </li>
                     <li className="flex items-center gap-3">
                       <div className="w-5 h-5 rounded-full bg-[#e0822d] flex items-center justify-center text-white shrink-0 shadow-xs">
                         <Check className="w-3 h-3 stroke-[3]" />
                       </div>
-                      <span>DÃ©tection des anomalies et prÃ©vention des fraudes</span>
+                      <span>Détection des anomalies et prévention des fraudes</span>
                     </li>
                   </ul>
 
@@ -818,8 +818,8 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
             </div>
           </section>
 
-          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-            5. SECTION "CONFORMITÃ‰ DORA"
+          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•═
+            5. SECTION "CONFORMITÉ DORA"
         â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
           <section id="conformite" className="py-20 bg-white border-t border-slate-100">
             <div className="max-w-7xl mx-auto px-4 sm:px-8">
@@ -829,7 +829,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                 <div className="lg:col-span-6 space-y-6 text-left">
 
                   <div className="text-xs font-mono font-bold tracking-wider text-[#e0822d] uppercase">
-                    âœ¦ CONFORMITÃ‰
+                    ✦ CONFORMITÉ
                   </div>
 
                   <h2 className="font-['Manrope'] font-bold text-3xl sm:text-4xl text-slate-900 tracking-tight leading-tight">
@@ -837,7 +837,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                   </h2>
 
                   <p className="text-sm text-slate-600 leading-relaxed font-normal">
-                    Anticipez les rÃ©glementations et gardez une longueur d'avance avec une plateforme pensÃ©e dÃ¨s l'origine pour la conformitÃ©.
+                    Anticipez les réglementations et gardez une longueur d'avance avec une plateforme pensée dès l'origine pour la conformité.
                   </p>
 
                   <ul className="space-y-3.5 pt-1 text-xs sm:text-sm text-slate-700">
@@ -845,19 +845,19 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                       <div className="w-5 h-5 rounded-full bg-[#e0822d] flex items-center justify-center text-white shrink-0 shadow-xs">
                         <Check className="w-3 h-3 stroke-[3]" />
                       </div>
-                      <span>DORA Art. 24 â€“ Gestion des risques TIC</span>
+                      <span>DORA Art. 24 – Gestion des risques TIC</span>
                     </li>
                     <li className="flex items-center gap-3">
                       <div className="w-5 h-5 rounded-full bg-[#e0822d] flex items-center justify-center text-white shrink-0 shadow-xs">
                         <Check className="w-3 h-3 stroke-[3]" />
                       </div>
-                      <span>Audit et rapports automatisÃ©s</span>
+                      <span>Audit et rapports automatisés</span>
                     </li>
                     <li className="flex items-center gap-3">
                       <div className="w-5 h-5 rounded-full bg-[#e0822d] flex items-center justify-center text-white shrink-0 shadow-xs">
                         <Check className="w-3 h-3 stroke-[3]" />
                       </div>
-                      <span>Preuves immuables et horodatÃ©es</span>
+                      <span>Preuves immuables et horodatées</span>
                     </li>
                     <li className="flex items-center gap-3">
                       <div className="w-5 h-5 rounded-full bg-[#e0822d] flex items-center justify-center text-white shrink-0 shadow-xs">
@@ -872,7 +872,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                       onClick={() => { if (onNavigate) onNavigate('compliance'); else onEnterDashboard(); }}
                       className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-slate-300 hover:border-slate-400 bg-white text-slate-800 text-xs font-semibold shadow-2xs hover:shadow-xs transition-all cursor-pointer"
                     >
-                      <span>DÃ©couvrir la conformitÃ©</span>
+                      <span>Découvrir la conformité</span>
                       <ArrowRight className="w-3.5 h-3.5 text-[#e0822d]" />
                     </button>
                   </div>
@@ -924,7 +924,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
             </div>
           </section>
 
-          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•═
             6. BANDEAU DE STATISTIQUES (4 colonnes)
         â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
           <section id="apropos" className="py-12 bg-slate-50/80 border-y border-slate-200/80">
@@ -937,7 +937,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                   </div>
                   <div>
                     <div className="font-['Manrope'] text-2xl sm:text-3xl font-extrabold text-slate-900">500+</div>
-                    <div className="text-xs text-slate-500">BÃ¢timents &amp; sites gÃ©rÃ©s</div>
+                    <div className="text-xs text-slate-500">Bâtiments &amp; sites gérés</div>
                   </div>
                 </div>
 
@@ -947,7 +947,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                   </div>
                   <div>
                     <div className="font-['Manrope'] text-2xl sm:text-3xl font-extrabold text-slate-900">99,99%</div>
-                    <div className="text-xs text-slate-500">DisponibilitÃ© de la plateforme</div>
+                    <div className="text-xs text-slate-500">Disponibilité de la plateforme</div>
                   </div>
                 </div>
 
@@ -957,7 +957,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                   </div>
                   <div>
                     <div className="font-['Manrope'] text-2xl sm:text-3xl font-extrabold text-slate-900">&lt; 200 ms</div>
-                    <div className="text-xs text-slate-500">Temps de rÃ©ponse audit</div>
+                    <div className="text-xs text-slate-500">Temps de réponse audit</div>
                   </div>
                 </div>
 
@@ -967,7 +967,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                   </div>
                   <div>
                     <div className="font-['Manrope'] text-2xl sm:text-3xl font-extrabold text-slate-900">100%</div>
-                    <div className="text-xs text-slate-500">SouverainetÃ© des donnÃ©es</div>
+                    <div className="text-xs text-slate-500">Souveraineté des données</div>
                   </div>
                 </div>
 
@@ -975,8 +975,8 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
             </div>
           </section>
 
-          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-            7. CALL TO ACTION FINAL & BANNIÃˆRE PRE-FOOTER
+          {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•═
+            7. CALL TO ACTION FINAL & BANNIÈRE PRE-FOOTER
         â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
           <section id="contact" className="py-16 bg-[#121316] text-white relative overflow-hidden">
             <div
@@ -1004,7 +1004,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                     </div>
                   </div>
                   <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
-                    Plus qu'une plateforme, un Ã©cosystÃ¨me de confiance pour vos infrastructures.
+                    Plus qu'une plateforme, un écosystème de confiance pour vos infrastructures.
                   </p>
                 </div>
 
@@ -1012,10 +1012,10 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                 <div className="lg:col-span-8 p-8 sm:p-10 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md text-left flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                   <div className="space-y-2 max-w-md">
                     <h3 className="font-['Manrope'] font-bold text-2xl text-white tracking-tight">
-                      PrÃªt Ã  transformer votre gestion opÃ©rationnelle ?
+                      Prêt à transformer votre gestion opérationnelle ?
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Contactez notre Ã©quipe pour une dÃ©monstration personnalisÃ©e.
+                      Contactez notre équipe pour une démonstration personnalisée.
                     </p>
                   </div>
 
@@ -1024,7 +1024,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                       onClick={() => setIsDemoModalOpen(true)}
                       className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#e0822d] hover:bg-[#c66e20] text-white font-['Manrope'] font-semibold text-xs tracking-wide shadow-lg shadow-orange-500/25 transition-all cursor-pointer"
                     >
-                      <span>Demander une dÃ©mo</span>
+                      <span>Demander une démo</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
@@ -1036,10 +1036,10 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
               <div className="mt-10 pt-6 border-t border-white/10 flex flex-wrap items-center justify-end gap-6 text-xs text-slate-400">
                 <button onClick={() => navigateTo('accueil')} className="hover:text-white transition-colors cursor-pointer">Accueil</button>
                 <button onClick={() => navigateTo('plateforme')} className="hover:text-white transition-colors cursor-pointer">Plateforme</button>
-                <button onClick={() => navigateTo('securite')} className="hover:text-white transition-colors cursor-pointer">SÃ©curitÃ©</button>
-                <button onClick={() => navigateTo('conformite')} className="hover:text-white transition-colors cursor-pointer">ConformitÃ©</button>
+                <button onClick={() => navigateTo('securite')} className="hover:text-white transition-colors cursor-pointer">Sécurité</button>
+                <button onClick={() => navigateTo('conformite')} className="hover:text-white transition-colors cursor-pointer">Conformité</button>
                 <button onClick={() => navigateTo('cloud')} className="hover:text-white transition-colors cursor-pointer">Cloud</button>
-                <button onClick={() => navigateTo('apropos')} className="hover:text-white transition-colors cursor-pointer">Ã€ propos</button>
+                <button onClick={() => navigateTo('apropos')} className="hover:text-white transition-colors cursor-pointer">À propos</button>
                 <button onClick={() => navigateTo('contact')} className="hover:text-white transition-colors cursor-pointer">Contact</button>
               </div>
 
@@ -1048,7 +1048,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
         </main>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•═
           8. FOOTER
       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       <footer className="py-6 bg-white border-t border-slate-100 text-xs text-slate-500">
@@ -1065,12 +1065,12 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
           </div>
           {/* Links */}
           <div className="flex items-center gap-5">
-            <button onClick={() => { }} className="hover:text-slate-800 transition-colors cursor-pointer">Mentions lÃ©gales</button>
+            <button onClick={() => { }} className="hover:text-slate-800 transition-colors cursor-pointer">Mentions légales</button>
             <span>|</span>
-            <button onClick={() => { }} className="hover:text-slate-800 transition-colors cursor-pointer">Politique de confidentialitÃ©</button>
+            <button onClick={() => { }} className="hover:text-slate-800 transition-colors cursor-pointer">Politique de confidentialité</button>
             <span>|</span>
             <span className="text-slate-700 font-medium cursor-pointer" onClick={() => setActiveLang(activeLang === 'FR' ? 'EN' : 'FR')}>
-              {activeLang === 'FR' ? 'FranÃ§ais' : 'English'} â–¾
+              {activeLang === 'FR' ? 'Français' : 'English'} ▾
             </span>
           </div>
           {/* Social Icons */}
@@ -1087,12 +1087,12 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
           </div>
         </div>
         <div className="max-w-7xl mx-auto px-4 sm:px-8 mt-3 text-center text-[11px] text-slate-400">
-          Â© 2025 SENSORIUM CAFM PRO. Tous droits rÃ©servÃ©s.
+          © 2025 SENSORIUM CAFM PRO. Tous droits réservés.
         </div>
       </footer>
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-          9. MODAL : DEMANDER UNE DÃ‰MO
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•═
+          9. MODAL : DEMANDER UNE DÉMO
       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       {isDemoModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -1110,18 +1110,18 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                   <Send className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-['Manrope'] font-bold text-xl text-slate-900">Demander une dÃ©monstration</h3>
-                  <p className="text-xs text-slate-500">DÃ©couvrez SENSORIUM CAFM PRO avec un expert produit</p>
+                  <h3 className="font-['Manrope'] font-bold text-xl text-slate-900">Demander une démonstration</h3>
+                  <p className="text-xs text-slate-500">Découvrez SENSORIUM CAFM PRO avec un expert produit</p>
                 </div>
               </div>
 
-              {/* AccÃ¨s DÃ©mo ImmÃ©diat en 1 clic */}
+              {/* Accès Démo Immédiat en 1 clic */}
               <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-orange-50 via-amber-50 to-orange-50/60 border border-orange-200 shadow-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-orange-600" />
-                      AccÃ¨s DÃ©mo ImmÃ©diat
+                      Accès Démo Immédiat
                     </p>
                     <p className="text-[11px] text-slate-600 mt-0.5">
                       Explorez le Dashboard complet en direct sans attente (Cockpit 3D, Agent Orbit, GMAO).
@@ -1132,7 +1132,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                     type="button"
                     className="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-bold text-xs shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
                   >
-                    <span>Lancer la DÃ©mo</span>
+                    <span>Lancer la Démo</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -1140,7 +1140,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
 
               <div className="relative flex items-center justify-center my-4">
                 <div className="border-t border-slate-200 w-full" />
-                <span className="bg-white px-2 text-[10px] uppercase font-semibold text-slate-400 absolute">ou Ã©changer avec un expert</span>
+                <span className="bg-white px-2 text-[10px] uppercase font-semibold text-slate-400 absolute">ou échanger avec un expert</span>
               </div>
 
               {demoSubmitted ? (
@@ -1148,7 +1148,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                   <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
-                  <h4 className="font-bold text-slate-900 text-base">Demande enregistrÃ©e avec succÃ¨s !</h4>
+                  <h4 className="font-bold text-slate-900 text-base">Demande enregistrée avec succès !</h4>
                   <p className="text-xs text-slate-600">Un conseiller technique vous recontactera sous 24 heures.</p>
                 </div>
               ) : (
@@ -1177,7 +1177,7 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-700 font-semibold mb-1">TÃ©lÃ©phone</label>
+                      <label className="block text-slate-700 font-semibold mb-1">Téléphone</label>
                       <input
                         type="tel"
                         value={demoForm.phone}
@@ -1194,17 +1194,17 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
                       required
                       value={demoForm.company}
                       onChange={e => setDemoForm({ ...demoForm, company: e.target.value })}
-                      placeholder="Ex : Airbus, Caisse des DÃ©pÃ´ts, TotalEnergies"
+                      placeholder="Ex : Airbus, Caisse des Dépôts, TotalEnergies"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 outline-none focus:border-orange-500 transition-colors"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Message ou besoins spÃ©cifiques</label>
+                    <label className="block text-slate-700 font-semibold mb-1">Message ou besoins spécifiques</label>
                     <textarea
                       rows={3}
                       value={demoForm.message}
                       onChange={e => setDemoForm({ ...demoForm, message: e.target.value })}
-                      placeholder="PrÃ©cisez votre parc immobilier ou vos objectifs (DORA, GMAO, supervision...)"
+                      placeholder="Précisez votre parc immobilier ou vos objectifs (DORA, GMAO, supervision...)"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 outline-none focus:border-orange-500 transition-colors resize-none"
                     />
                   </div>
@@ -1238,19 +1238,19 @@ export const SensoriumVitrineClair: React.FC<SensoriumVitrineClairProps> = ({
         defaultTab={authModalTab}
       />
 
-      {/* Bouton d'accÃ¨s rapide flottant au Dashboard */}
+      {/* Bouton d'accès rapide flottant au Dashboard */}
       <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 max-w-[calc(100vw-2rem)]">
         <button
           onClick={onEnterDashboard}
           className="flex items-center gap-2 sm:gap-2.5 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-full bg-slate-900/95 hover:bg-slate-900 text-white text-xs font-bold shadow-2xl border border-slate-700/80 backdrop-blur-md hover:scale-105 transition-all group cursor-pointer whitespace-nowrap"
-          title="Basculer vers le Dashboard exÃ©cutif"
+          title="Basculer vers le Dashboard exécutif"
         >
           <div className="relative shrink-0">
             <LayoutDashboard className="w-4 h-4 text-orange-400 group-hover:rotate-6 transition-transform" />
             <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
             <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-500" />
           </div>
-          <span className="hidden xs:inline sm:inline">{effectiveUser ? 'Mon Dashboard Live' : 'AccÃ©der au Dashboard'}</span>
+          <span className="hidden xs:inline sm:inline">{effectiveUser ? 'Mon Dashboard Live' : 'Accéder au Dashboard'}</span>
           <span className="xs:hidden sm:hidden">Dashboard</span>
           <ArrowRight className="w-3.5 h-3.5 text-orange-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
         </button>

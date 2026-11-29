@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Lock, ChevronRight, Loader2 } from 'lucide-react';
 import type {
   ApprovalItem,
@@ -336,7 +336,7 @@ export function FieldnoteOverview({
                 >
                   Approve
                 </button>
-                <span>Â·</span>
+                <span>·</span>
                 <button
                   type="button"
                   onClick={() => onBatchDecideApprovals('declined')}

@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   ChevronDown,
   Search,
@@ -137,24 +137,24 @@ export function TopNavBar({
             }}
             aria-expanded={isLauncherOpen}
             aria-haspopup="menu"
-            aria-label="SENSORIUM CAFM PRO â€” Workspace launcher"
-            title="SENSORIUM CAFM PRO â€” Switch workspace module"
+            aria-label="SENSORIUM CAFM PRO — Workspace launcher"
+            title="SENSORIUM CAFM PRO — Switch workspace module"
             className="h-8 rounded-xl px-1.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center justify-center transition cursor-pointer"
           >
             {/* Compact Lockup on extra-small screens */}
             <span className="sm:hidden w-[88px] h-6 overflow-hidden flex items-center justify-center shrink-0">
               <img
-                src="/assets/aistudio/sersonium_logo_af344a89.png"
+                src="/logo-cafm-pro.png"
                 alt="SENSORIUM CAFM PRO"
-                className="w-[100px] h-[100px] max-w-none shrink-0 object-contain dark:invert dark:brightness-110"
+                className="w-[100px] h-[100px] max-w-none shrink-0 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:brightness-110"
               />
             </span>
             {/* Full Main Logo on sm+ screens */}
             <span className="hidden sm:flex w-[124px] h-7 overflow-hidden items-center justify-center shrink-0">
               <img
-                src="/assets/aistudio/sersonium_logo_af344a89.png"
+                src="/logo-cafm-pro.png"
                 alt="SENSORIUM CAFM PRO"
-                className="w-[142px] h-[142px] max-w-none shrink-0 object-contain dark:invert dark:brightness-110"
+                className="w-[142px] h-[142px] max-w-none shrink-0 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:brightness-110"
               />
             </span>
           </button>
@@ -474,10 +474,10 @@ export function TopNavBar({
         <button
           type="button"
           onClick={() => onOpenModal('subscription')}
-          className="hidden sm:flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full bg-white dark:bg-[#1e2023] hover:bg-slate-50 dark:hover:bg-[#282a2d] border border-slate-200 dark:border-white/[0.06] text-slate-700 dark:text-white/80 hover:text-slate-950 dark:hover:text-white text-[11px] transition whitespace-nowrap shrink-0"
+          className="flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full bg-white dark:bg-[#1e2023] hover:bg-slate-50 dark:hover:bg-[#282a2d] border border-slate-200 dark:border-white/[0.06] text-slate-700 dark:text-white/80 hover:text-slate-950 dark:hover:text-white text-[11px] transition whitespace-nowrap shrink-0"
         >
           <Crown className="w-3.5 h-3.5 text-slate-500 dark:text-white/60 shrink-0" />
-          <span>Billing</span>
+          <span className="hidden xs:inline sm:inline">Billing</span>
         </button>
 
         {isWorkspaceUnlocked && (
@@ -523,12 +523,12 @@ export function TopNavBar({
           type="button"
           onClick={() => onOpenModal('signup')}
           data-testid="topbar-auth-button"
-          className="hidden md:flex items-center gap-1.5 px-2 2xl:px-2.5 py-1 rounded-full bg-white dark:bg-[#1e2023] hover:bg-slate-50 dark:hover:bg-[#282a2d] border border-slate-200 dark:border-white/[0.06] text-slate-700 dark:text-white/80 hover:text-slate-950 dark:hover:text-white text-[11px] transition whitespace-nowrap shrink-0"
+          className="flex items-center gap-1.5 px-2 2xl:px-2.5 py-1 rounded-full bg-white dark:bg-[#1e2023] hover:bg-slate-50 dark:hover:bg-[#282a2d] border border-slate-200 dark:border-white/[0.06] text-slate-700 dark:text-white/80 hover:text-slate-950 dark:hover:text-white text-[11px] transition whitespace-nowrap shrink-0"
         >
           {authUser ? (
             <>
               <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-[#4edea3] shrink-0" />
-              <span className="font-semibold max-w-[96px] truncate">{authUser.name}</span>
+              <span className="font-semibold max-w-[72px] sm:max-w-[96px] truncate">{authUser.name}</span>
             </>
           ) : (
             <>
