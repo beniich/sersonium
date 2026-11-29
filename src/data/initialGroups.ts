@@ -11,8 +11,7 @@ export const initialGroups: Group[] = [
         name: 'Trend Scout',
         icon: 'tiktok',
         platform: 'TikTok',
-        description:
-          'Detects emerging trends, viral audio hooks, and fast-rising video formats on TikTok.',
+        description: 'Detects emerging trends, viral audio hooks, and fast-rising video formats on TikTok.',
         status: 'active',
       },
       {
@@ -21,8 +20,7 @@ export const initialGroups: Group[] = [
         icon: 'reddit',
         platform: 'Reddit',
         highlighted: true,
-        description:
-          'Monitors relevant Reddit communities to identify recurring pain points, frustrations, and audience needs.',
+        description: 'Monitors relevant Reddit communities to identify recurring pain points, frustrations, and audience needs.',
         status: 'active',
       },
       {
@@ -30,8 +28,7 @@ export const initialGroups: Group[] = [
         name: 'Comment Miner',
         icon: 'instagram',
         platform: 'Instagram',
-        description:
-          'Analyzes Instagram comment threads to extract high-intent buying questions and objections.',
+        description: 'Analyzes Instagram comment threads to extract high-intent buying questions and objections.',
         status: 'idle',
       },
       {
@@ -39,8 +36,7 @@ export const initialGroups: Group[] = [
         name: 'Competitor Watch',
         icon: 'youtube',
         platform: 'YouTube',
-        description:
-          'Tracks competitor publishing cadence, retention hooks, and untapped content gaps.',
+        description: 'Tracks competitor publishing cadence, retention hooks, and untapped content gaps.',
         status: 'idle',
       },
       {
@@ -48,8 +44,7 @@ export const initialGroups: Group[] = [
         name: 'Post Writer',
         icon: 'flower',
         platform: 'Claude',
-        description:
-          'Synthesizes research insights into structured, conversion-focused post drafts.',
+        description: 'Synthesizes research insights into structured, conversion-focused post drafts.',
         status: 'active',
       },
       {
@@ -57,8 +52,7 @@ export const initialGroups: Group[] = [
         name: 'Email Writer',
         icon: 'mail',
         platform: 'Gmail',
-        description:
-          'Writes segmented email sequences grounded in real audience insights.',
+        description: 'Writes segmented email sequences grounded in real audience insights.',
         status: 'idle',
       },
     ],
@@ -74,8 +68,7 @@ export const initialGroups: Group[] = [
         icon: 'figma',
         platform: 'Figma',
         highlighted: true,
-        description:
-          'Creates on-brand visual templates, thumbnails, and social graphics.',
+        description: 'Creates on-brand visual templates, thumbnails, and social graphics.',
         status: 'active',
       },
       {
@@ -83,8 +76,7 @@ export const initialGroups: Group[] = [
         name: 'Carousel Builder',
         icon: 'spark',
         platform: 'Studio',
-        description:
-          'Builds multi-slide educational carousels optimized for saves and shares.',
+        description: 'Builds multi-slide educational carousels optimized for saves and shares.',
         status: 'active',
       },
       {
@@ -92,8 +84,7 @@ export const initialGroups: Group[] = [
         name: 'Voiceover',
         icon: 'mic',
         platform: 'Audio',
-        description:
-          'Produces clear, well-paced voiceover tracks synchronized with the script.',
+        description: 'Produces clear, well-paced voiceover tracks synchronized with the script.',
         status: 'idle',
       },
       {
@@ -101,8 +92,7 @@ export const initialGroups: Group[] = [
         name: 'Video Editor',
         icon: 'activity',
         platform: 'Timeline',
-        description:
-          'Edits video timelines with B-roll cuts, pacing adjustments, and dynamic captions.',
+        description: 'Edits video timelines with B-roll cuts, pacing adjustments, and dynamic captions.',
         status: 'idle',
       },
       {
@@ -110,8 +100,7 @@ export const initialGroups: Group[] = [
         name: 'Brand Check',
         icon: 'shield',
         platform: 'Guidelines',
-        description:
-          'Audits copy, tone of voice, and visual assets against brand and compliance guidelines.',
+        description: 'Audits copy, tone of voice, and visual assets against brand and compliance guidelines.',
         status: 'active',
       },
       {
@@ -119,8 +108,7 @@ export const initialGroups: Group[] = [
         name: 'Approval Desk',
         icon: 'doc',
         platform: 'Review',
-        description:
-          'Packages final deliverables for human sign-off before entering the publishing queue.',
+        description: 'Packages final deliverables for human sign-off before entering the publishing queue.',
         status: 'idle',
       },
     ],
@@ -135,8 +123,7 @@ export const initialGroups: Group[] = [
         name: 'Post Analyst',
         icon: 'chart',
         platform: 'Analytics',
-        description:
-          'Evaluates hook performance, watch time, and share velocity across published posts.',
+        description: 'Evaluates hook performance, watch time, and share velocity across published posts.',
         status: 'active',
       },
       {
@@ -145,8 +132,7 @@ export const initialGroups: Group[] = [
         icon: 'stripe',
         platform: 'Stripe',
         highlighted: true,
-        description:
-          'Attributes each piece of content to generated revenue and MRR impact.',
+        description: 'Attributes each piece of content to generated revenue and MRR impact.',
         status: 'active',
       },
       {
@@ -154,8 +140,7 @@ export const initialGroups: Group[] = [
         name: 'Call Tracker',
         icon: 'zoom',
         platform: 'Calls',
-        description:
-          'Archives call transcripts and identifies topics that convert into booked meetings.',
+        description: 'Archives call transcripts and identifies topics that convert into booked meetings.',
         status: 'idle',
       },
       {
@@ -163,8 +148,7 @@ export const initialGroups: Group[] = [
         name: 'Email Analyst',
         icon: 'mail',
         platform: 'Email',
-        description:
-          'Analyzes open rates, replies, and click attribution across email sequences.',
+        description: 'Analyzes open rates, replies, and click attribution across email sequences.',
         status: 'idle',
       },
       {
@@ -172,8 +156,7 @@ export const initialGroups: Group[] = [
         name: 'Weekly Report',
         icon: 'doc',
         platform: 'Digest',
-        description:
-          'Compiles an executive weekly digest on top-performing content and pipeline impact.',
+        description: 'Compiles an executive weekly digest on top-performing content and pipeline impact.',
         status: 'active',
       },
       {
@@ -181,8 +164,7 @@ export const initialGroups: Group[] = [
         name: 'Loop Feeder',
         icon: 'workflow',
         platform: 'Feedback',
-        description:
-          'Feeds winning angles and revenue signals back into the Research pillar.',
+        description: 'Feeds winning angles and revenue signals back into the Research pillar.',
         status: 'idle',
       },
     ],
@@ -197,8 +179,7 @@ export const initialGroups: Group[] = [
         name: 'Scheduler',
         icon: 'calendar',
         platform: 'Queue',
-        description:
-          'Selects optimal posting windows and balances publishing volume across channels.',
+        description: 'Selects optimal posting windows and balances publishing volume across channels.',
         status: 'active',
       },
       {
@@ -207,8 +188,7 @@ export const initialGroups: Group[] = [
         icon: 'tiktok',
         platform: 'TikTok',
         highlighted: true,
-        description:
-          'Publishes vertical videos with native captions, hashtags, and optimized metadata.',
+        description: 'Publishes vertical videos with native captions, hashtags, and optimized metadata.',
         status: 'active',
       },
       {
@@ -216,8 +196,7 @@ export const initialGroups: Group[] = [
         name: 'Reels Poster',
         icon: 'instagram',
         platform: 'Instagram',
-        description:
-          'Publishes Instagram Reels with custom covers and first-comment CTAs.',
+        description: 'Publishes Instagram Reels with custom covers and first-comment CTAs.',
         status: 'idle',
       },
       {
@@ -225,8 +204,7 @@ export const initialGroups: Group[] = [
         name: 'Shorts Poster',
         icon: 'youtube',
         platform: 'YouTube',
-        description:
-          'Uploads YouTube Shorts and links them to related long-form videos.',
+        description: 'Uploads YouTube Shorts and links them to related long-form videos.',
         status: 'idle',
       },
       {
@@ -234,8 +212,7 @@ export const initialGroups: Group[] = [
         name: 'X Poster',
         icon: 'x',
         platform: 'X (Twitter)',
-        description:
-          'Schedules threads and standalone posts tailored for feed engagement.',
+        description: 'Schedules threads and standalone posts tailored for feed engagement.',
         status: 'active',
       },
       {
@@ -243,8 +220,7 @@ export const initialGroups: Group[] = [
         name: 'Newsletter',
         icon: 'newsletter',
         platform: 'Newsletter',
-        description:
-          'Delivers curated weekly editions to active newsletter subscribers.',
+        description: 'Delivers curated weekly editions to active newsletter subscribers.',
         status: 'idle',
       },
     ],
@@ -259,8 +235,7 @@ export const initialGroups: Group[] = [
         name: 'Lead Scorer',
         icon: 'database',
         platform: 'CRM',
-        description:
-          'Scores leads by engagement depth, company fit, and buying intent signals.',
+        description: 'Scores leads by engagement depth, company fit, and buying intent signals.',
         status: 'active',
       },
       {
@@ -269,8 +244,7 @@ export const initialGroups: Group[] = [
         icon: 'calendar',
         platform: 'Booking',
         highlighted: true,
-        description:
-          'Qualifies interested leads and immediately sends a calendar booking link.',
+        description: 'Qualifies interested leads and immediately sends a calendar booking link.',
         status: 'active',
       },
       {
@@ -278,8 +252,7 @@ export const initialGroups: Group[] = [
         name: 'Reminder',
         icon: 'activity',
         platform: 'Alerts',
-        description:
-          'Sends pre-call SMS and email reminders to minimize meeting no-shows.',
+        description: 'Sends pre-call SMS and email reminders to minimize meeting no-shows.',
         status: 'idle',
       },
       {
@@ -287,8 +260,7 @@ export const initialGroups: Group[] = [
         name: 'Follow-up',
         icon: 'mail',
         platform: 'Outreach',
-        description:
-          'Automates post-call follow-ups and context-aware nurture sequences.',
+        description: 'Automates post-call follow-ups and context-aware nurture sequences.',
         status: 'idle',
       },
       {
@@ -296,8 +268,7 @@ export const initialGroups: Group[] = [
         name: 'Payment Link',
         icon: 'dollar',
         platform: 'Billing',
-        description:
-          'Generates custom checkout links and tracks invoice settlement status.',
+        description: 'Generates custom checkout links and tracks invoice settlement status.',
         status: 'active',
       },
       {
@@ -305,8 +276,7 @@ export const initialGroups: Group[] = [
         name: 'CRM Sync',
         icon: 'hubspot',
         platform: 'HubSpot',
-        description:
-          'Synchronizes deal stages, call notes, and revenue events across systems.',
+        description: 'Synchronizes deal stages, call notes, and revenue events across systems.',
         status: 'idle',
       },
     ],
@@ -322,8 +292,7 @@ export const initialGroups: Group[] = [
         icon: 'message',
         platform: 'Replies',
         highlighted: true,
-        description:
-          'Drafts and posts fast, on-brand replies across public comment sections.',
+        description: 'Drafts and posts fast, on-brand replies across public comment sections.',
         status: 'active',
       },
       {
@@ -331,8 +300,7 @@ export const initialGroups: Group[] = [
         name: 'DM Agent',
         icon: 'message',
         platform: 'Messages',
-        description:
-          'Handles direct messages and routes qualified prospects to call booking.',
+        description: 'Handles direct messages and routes qualified prospects to call booking.',
         status: 'active',
       },
       {
@@ -340,8 +308,7 @@ export const initialGroups: Group[] = [
         name: 'FAQ Builder',
         icon: 'doc',
         platform: 'Knowledge',
-        description:
-          'Turns recurring community questions into an up-to-date FAQ knowledge base.',
+        description: 'Turns recurring community questions into an up-to-date FAQ knowledge base.',
         status: 'idle',
       },
       {
@@ -349,8 +316,7 @@ export const initialGroups: Group[] = [
         name: 'Review Asker',
         icon: 'spark',
         platform: 'Reviews',
-        description:
-          'Requests reviews and testimonials at peak customer satisfaction moments.',
+        description: 'Requests reviews and testimonials at peak customer satisfaction moments.',
         status: 'idle',
       },
       {
@@ -358,8 +324,7 @@ export const initialGroups: Group[] = [
         name: 'Lead Catcher',
         icon: 'bot',
         platform: 'Capture',
-        description:
-          'Detects buying intent inside discussions and routes contacts to Sales.',
+        description: 'Detects buying intent inside discussions and routes contacts to Sales.',
         status: 'active',
       },
       {
@@ -367,8 +332,7 @@ export const initialGroups: Group[] = [
         name: 'Escalation',
         icon: 'shield',
         platform: 'Support',
-        description:
-          'Flags sensitive cases and escalates urgent requests to a human operator.',
+        description: 'Flags sensitive cases and escalates urgent requests to a human operator.',
         status: 'idle',
       },
     ],

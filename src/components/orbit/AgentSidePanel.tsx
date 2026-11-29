@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Play,
@@ -169,7 +169,7 @@ export function AgentSidePanel({
                   <span>{group.title}</span>
                   {agent.platform && (
                     <>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true">Â·</span>
                       <span>{agent.platform}</span>
                     </>
                   )}
@@ -720,7 +720,7 @@ export function AgentSidePanel({
               )}
             </div>
 
-            {/* Panel Footer — Remove Agent */}
+            {/* Panel Footer â€” Remove Agent */}
             {!isEditing && (
               <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                 {confirmDelete ? (

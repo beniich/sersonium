@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -82,7 +82,7 @@ export function AgentResultModal({ run, onClose, onOpenPreview }: AgentResultMod
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                     {run.groupTitle}
                   </span>
-                  <span className="text-slate-300 dark:text-slate-700">·</span>
+                  <span className="text-slate-300 dark:text-slate-700">Â·</span>
                   <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300">
                     <Sparkles className="w-3 h-3 text-[#D96B43]" />
                     {run.model || 'gemini-3.5-flash-lite'}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   Building2,
@@ -15,6 +15,11 @@ import {
   CreditCard,
   Receipt,
   Lock,
+  Clock,
+  AlertTriangle,
+  Mail,
+  CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
 import type { OrgMember, OrgPlan, Organization } from '../../data/organizations';
 import {
@@ -31,12 +36,14 @@ import {
   iamApi,
   paypalApi,
 } from '../../services/orbitApiClient';
+import { signInWithGoogleForGmailTrial } from '../../services/googleAuth';
 import { formatQuotaCompact } from '../../utils/organizations';
+import { GoogleTrialButton } from './GoogleTrialButton';
 import type { TopBarModalType } from './TopNavBar';
 
 interface TopBarModalsProps {
   activeModal: TopBarModalType;
-  activeOrg: Organization;
+  activeOrg: Organization | null;
   members: OrgMember[];
   authUser: OrgMember | null;
   authPromptReason: string | null;
@@ -50,6 +57,7 @@ interface TopBarModalsProps {
     password: string;
     organizationName: string;
     invitationToken?: string;
+    requireSubscription?: boolean;
   }) => Promise<void>;
   onLoginUser: (params: { email: string; password: string }) => Promise<void>;
   onLogoutUser: () => Promise<void>;
@@ -57,6 +65,10 @@ interface TopBarModalsProps {
   onSyncOrganization: (org: Organization) => void;
   onSyncMembers: (members: OrgMember[]) => void;
   onToggleGoogleConnection: () => Promise<void>;
+  onGmailTrial: (params: {
+    googleAccessToken?: string;
+    firebaseIdToken: string;
+  }) => Promise<void>;
   onNotify: (tone: 'success' | 'error', message: string) => void;
 }
 
@@ -77,6 +89,7 @@ export function TopBarModals({
   onSyncOrganization,
   onSyncMembers,
   onToggleGoogleConnection,
+  onGmailTrial,
   onNotify,
 }: TopBarModalsProps) {
   // Create Org state
@@ -115,12 +128,17 @@ export function TopBarModals({
     planCode: PlanCode;
     amountEur: number;
     cycle: BillingCycle;
+    mode?: string;
+    requiresApproval?: boolean;
+    approveUrl?: string | null;
   } | null>(null);
   const [subError, setSubError] = useState<string | null>(null);
   const [subBusy, setSubBusy] = useState(false);
+  const [gmailBusy, setGmailBusy] = useState(false);
+  const [confirmCancelSub, setConfirmCancelSub] = useState(false);
 
   // Org security policy state
-  const [onboardingName, setOnboardingName] = useState(activeOrg.name);
+  const [onboardingName, setOnboardingName] = useState(activeOrg?.name ?? '');
   const [settingsBusy, setSettingsBusy] = useState(false);
 
   const onSyncMembersRef = React.useRef(onSyncMembers);
@@ -148,10 +166,12 @@ export function TopBarModals({
       if (Array.isArray(catalog.plans) && catalog.plans.length > 0) {
         setPlans(catalog.plans);
       }
-      if (authUser) {
+      if (authUser && (authUser.role === 'Owner' || authUser.role === 'Admin')) {
         const summary = await paypalApi.getBillingSummary();
         onSyncOrganizationRef.current(summary.organization);
         setInvoices(summary.invoices);
+      } else {
+        setInvoices([]);
       }
     } catch {
       // keep catalog defaults
@@ -165,7 +185,8 @@ export function TopBarModals({
     setSubError(null);
     setLatestInviteToken(null);
     setPendingOrder(null);
-    setOnboardingName(activeOrg.name);
+    setConfirmCancelSub(false);
+    setOnboardingName(activeOrg?.name ?? '');
     // Only reset modal transient state when the modal type itself opens/changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeModal]);
@@ -190,7 +211,8 @@ export function TopBarModals({
 
   if (!activeModal) return null;
 
-  const currentPlanCode = normalizePlanCode(activeOrg.planCode ?? activeOrg.plan);
+  const currentPlanCode = activeOrg ? normalizePlanCode(activeOrg.planCode ?? activeOrg.plan) : null;
+  const currentSubStatus = activeOrg?.subscriptionStatus ?? 'pending';
   const isOwnerOrAdmin = authUser?.role === 'Owner' || authUser?.role === 'Admin';
 
   const handleCreateOrgSubmit = async (e: React.FormEvent) => {
@@ -290,6 +312,7 @@ export function TopBarModals({
           password: authPassword,
           organizationName: authOrgName.trim(),
           invitationToken: authInviteToken.trim() || undefined,
+          requireSubscription: true,
         });
       } else {
         if (!authEmail.trim() || !authPassword) {
@@ -329,13 +352,88 @@ export function TopBarModals({
     }
   };
 
+  const handleGmailTrialAction = async () => {
+    setGmailBusy(true);
+    setSubError(null);
+    setAuthError(null);
+    try {
+      const googleAuthResult = await signInWithGoogleForGmailTrial();
+      if (!authUser) {
+        await onGmailTrial({
+          googleAccessToken: googleAuthResult.googleAccessToken,
+          firebaseIdToken: googleAuthResult.firebaseIdToken,
+        });
+        onClose();
+      } else {
+        const res = await bridgeApi.activateGmailTrial({
+          googleAccessToken: googleAuthResult.googleAccessToken,
+          firebaseIdToken: googleAuthResult.firebaseIdToken,
+        });
+        onSyncOrganization(res.organization);
+        await loadBillingState();
+        onNotify(
+          'success',
+          `Essai 24h activÃ© avec Gmail (${res.googleEmail}). Espace de travail dÃ©verrouillÃ©.`
+        );
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Impossible dâ€™activer lâ€™essai 24h avec Gmail.';
+      setSubError(message);
+      setAuthError(message);
+    } finally {
+      setGmailBusy(false);
+    }
+  };
+
+  const handleCancelSubscription = async () => {
+    if (!authUser) {
+      onSwitchToModal('signup');
+      return;
+    }
+    setSubBusy(true);
+    setSubError(null);
+    try {
+      const res = await bridgeApi.cancelSubscription();
+      onSyncOrganization(res.organization);
+      setConfirmCancelSub(false);
+      await loadBillingState();
+      onNotify(
+        'success',
+        'Abonnement annulÃ©. Lâ€™espace de travail est dÃ©sormais verrouillÃ© jusquâ€™Ã  rÃ©activation.'
+      );
+    } catch (err) {
+      setSubError(err instanceof Error ? err.message : 'Impossible dâ€™annuler lâ€™abonnement.');
+    } finally {
+      setSubBusy(false);
+    }
+  };
+
+  const handleActivateFree = async () => {
+    if (!authUser) {
+      onSwitchToModal('signup');
+      return;
+    }
+    setSubBusy(true);
+    setSubError(null);
+    try {
+      const res = await bridgeApi.activateFree();
+      onSyncOrganization(res.organization);
+      onNotify('success', 'Free Starter subscription activated. Workspace unlocked.');
+    } catch (err) {
+      setSubError(err instanceof Error ? err.message : 'Unable to activate Free Starter.');
+    } finally {
+      setSubBusy(false);
+    }
+  };
+
   const handleStartPayPalCheckout = async (planCode: PlanCode) => {
     if (!authUser) {
       onSwitchToModal('signup');
       return;
     }
     if (planCode === 'FREE') {
-      setSubError('The FREE plan is included by default without PayPal checkout.');
+      await handleActivateFree();
       return;
     }
     setSubBusy(true);
@@ -350,6 +448,9 @@ export function TopBarModals({
         planCode: order.planCode,
         amountEur: order.amountEur,
         cycle: order.cycle,
+        mode: order.mode,
+        requiresApproval: order.requiresApproval,
+        approveUrl: order.approveUrl,
       });
     } catch (err) {
       setSubError(err instanceof Error ? err.message : 'Unable to create PayPal order.');
@@ -369,7 +470,7 @@ export function TopBarModals({
       await loadBillingState();
       onNotify(
         'success',
-        `PayPal payment confirmed (€${pendingOrder.amountEur}). ${captured.organization.plan} plan activated.`
+        `PayPal payment confirmed (â‚¬${pendingOrder.amountEur}). ${captured.organization.plan} plan activated.`
       );
     } catch (err) {
       setSubError(err instanceof Error ? err.message : 'PayPal capture failed.');
@@ -515,7 +616,7 @@ export function TopBarModals({
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-bold">
-                  Workspace Settings · {activeOrg.name}
+                  Workspace Settings Â· {activeOrg?.name ?? 'Workspace'}
                 </h2>
                 <p className="text-[11px] text-[#8E929C]">
                   Security, SLA, and persisted quotas for your organization.
@@ -554,14 +655,14 @@ export function TopBarModals({
                   Active Plan
                 </div>
                 <div className="font-semibold">
-                  {activeOrg.plan} ({activeOrg.subscriptionStatus ?? 'active'})
+                  {activeOrg?.plan ?? 'None'} ({currentSubStatus})
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#282a2d] border border-slate-200/80 dark:border-white/[0.06]">
                 <div className="text-[10px] uppercase tracking-wider text-[#8E929C] mb-1">
                   Members
                 </div>
-                <div className="font-semibold tabular-nums">{activeOrg.membersCount} members</div>
+                <div className="font-semibold tabular-nums">{activeOrg?.membersCount ?? members.length} members</div>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#282a2d] border border-slate-200/80 dark:border-white/[0.06]">
                 <div className="text-[10px] uppercase tracking-wider text-[#8E929C] mb-1">
@@ -576,8 +677,8 @@ export function TopBarModals({
                   Monthly quota
                 </div>
                 <div className="font-semibold tabular-nums">
-                  {formatQuotaCompact(activeOrg.quotaUsed)} /{' '}
-                  {formatQuotaCompact(activeOrg.quotaLimit)}
+                  {formatQuotaCompact(activeOrg?.quotaUsed ?? 0)} /{' '}
+                  {formatQuotaCompact(activeOrg?.quotaLimit ?? 0)}
                 </div>
               </div>
             </div>
@@ -611,9 +712,9 @@ export function TopBarModals({
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#8E929C]" />
                 <div>
-                  <h2 className="text-sm font-bold">Members &amp; Roles · {activeOrg.name}</h2>
+                  <h2 className="text-sm font-bold">Members &amp; Roles Â· {activeOrg?.name ?? 'Workspace'}</h2>
                   <p className="text-[11px] text-[#8E929C]">
-                    {members.length} / {maxUsersLimit} seats used ({currentPlanCode})
+                    {members.length} / {maxUsersLimit} seats used ({currentPlanCode ?? 'LOCKED'})
                   </p>
                 </div>
               </div>
@@ -704,7 +805,7 @@ export function TopBarModals({
                     className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-100/70 dark:bg-white/[0.04] text-[11px]"
                   >
                     <span className="truncate">
-                      {inv.name} · <span className="text-[#8E929C]">{inv.email}</span>
+                      {inv.name} Â· <span className="text-[#8E929C]">{inv.email}</span>
                     </span>
                     <span className="font-mono text-[10px] text-amber-600 dark:text-amber-300">
                       {inv.role}
@@ -795,9 +896,13 @@ export function TopBarModals({
                   <Crown className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold">Subscription, 10-Day Pass &amp; PayPal</h2>
+                  <h2 className="text-sm font-bold">
+                    Gestion des abonnements Â· Essai 24h Gmail
+                  </h2>
                   <p className="text-[11px] text-[#8E929C]">
-                    {activeOrg.name} · {activeOrg.plan} Plan ({activeOrg.subscriptionStatus ?? 'active'})
+                    {activeOrg
+                      ? `${activeOrg.name} Â· Plan ${activeOrg.plan} (${currentSubStatus})`
+                      : 'Connectez-vous ou dÃ©marrez un essai 24h avec Gmail'}
                   </p>
                 </div>
               </div>
@@ -817,26 +922,160 @@ export function TopBarModals({
               </div>
             )}
 
+            {/* Current Subscription Overview Card */}
+            {activeOrg && (
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#282a2d] border border-slate-200 dark:border-white/10 space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {activeOrg.plan}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                        currentSubStatus === 'active'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#4edea3]'
+                          : currentSubStatus === 'trialing'
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : currentSubStatus === 'canceled'
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                              : 'bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-white/75'
+                      }`}
+                    >
+                      {currentSubStatus === 'active'
+                        ? 'Actif'
+                        : currentSubStatus === 'trialing'
+                          ? activeOrg.trialType === 'gmail_24h'
+                            ? 'Essai 24h Gmail'
+                            : 'Pass 10J'
+                          : currentSubStatus === 'canceled'
+                            ? 'AnnulÃ©'
+                            : 'En attente'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[#8E929C] flex items-center gap-1 tabular-nums">
+                    <Clock className="w-3.5 h-3.5" />
+                    {currentSubStatus === 'trialing' ? (
+                      <span>
+                        {activeOrg.trialType === 'gmail_24h' || (activeOrg.passDaysLeft ?? 0) === 0
+                          ? `${activeOrg.passHoursLeft ?? 0}h restantes`
+                          : `${activeOrg.passDaysLeft ?? 0}j ${activeOrg.passHoursLeft ?? 0}h restants`}
+                      </span>
+                    ) : activeOrg.subscriptionExpiresAt ? (
+                      <span>
+                        Expire le {new Date(activeOrg.subscriptionExpiresAt).toLocaleDateString()}
+                      </span>
+                    ) : (
+                      <span>AccÃ¨s {currentSubStatus === 'active' ? 'illimitÃ© (cycle)' : 'verrouillÃ©'}</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Quota bar */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-[#8E929C]">Quota d&apos;exÃ©cutions</span>
+                    <span className="font-semibold tabular-nums">
+                      {formatQuotaCompact(activeOrg.quotaUsed)} /{' '}
+                      {formatQuotaCompact(activeOrg.quotaLimit)}
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-200 dark:bg-black/30 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-emerald-500 dark:bg-[#4edea3] transition-all"
+                      style={{
+                        width: `${
+                          activeOrg.quotaLimit > 0
+                            ? Math.min(100, Math.round((activeOrg.quotaUsed / activeOrg.quotaLimit) * 100))
+                            : 0
+                        }%`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E929C] pt-0.5">
+                  <span className="flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5" />
+                    <span>
+                      {activeOrg.membersCount ?? members.length} /{' '}
+                      {plans.find((p) => p.code === currentPlanCode)?.maxUsers ?? maxUsersLimit}{' '}
+                      utilisateurs
+                    </span>
+                  </span>
+                  {(activeOrg.gmailTrialEmail || connectedEmail) && (
+                    <span className="flex items-center gap-1 text-emerald-700 dark:text-[#4edea3]">
+                      <Mail className="w-3 h-3" />
+                      <span>{activeOrg.gmailTrialEmail || connectedEmail}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Essai 24h avec Gmail */}
+            <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-[#4edea3]/10 border border-emerald-200 dark:border-[#4edea3]/25 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-emerald-600 dark:text-[#4edea3] shrink-0" />
+                  <div>
+                    <div className="font-semibold text-emerald-950 dark:text-[#4edea3]">
+                      Essai gratuit 24h avec compte Gmail
+                    </div>
+                    <div className="text-[11px] text-emerald-800/80 dark:text-[#c4c7c9]">
+                      DÃ©bloquez tous les agents et 100k exÃ©cutions PRO pendant 24 heures via Google Sign-In.
+                    </div>
+                  </div>
+                </div>
+              </div>
+              {activeOrg?.gmailTrialUsedAt ? (
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-black/20 text-[11px] font-medium text-emerald-800 dark:text-[#4edea3]">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    Essai 24h Gmail dÃ©jÃ  utilisÃ© (
+                    {activeOrg.gmailTrialEmail ?? connectedEmail ?? 'compte Google'})
+                  </span>
+                </div>
+              ) : (
+                <GoogleTrialButton
+                  busy={gmailBusy}
+                  disabled={subBusy || Boolean(authUser && !isOwnerOrAdmin)}
+                  onClick={() => void handleGmailTrialAction()}
+                  label="Essai 24h avec Gmail"
+                  sublabel={
+                    authUser
+                      ? 'Lier votre Gmail et dÃ©marrer 24h dâ€™accÃ¨s PRO'
+                      : 'Connexion Gmail instantanÃ©e Â· 24h dâ€™essai'
+                  }
+                />
+              )}
+            </div>
+
+            {authUser && !isOwnerOrAdmin && (
+              <div className="p-3 rounded-xl bg-slate-100 dark:bg-[#282a2d] border border-slate-200 dark:border-white/10 text-[11px] text-slate-700 dark:text-[#c4c7c9]">
+                RÃ´le actuel : <span className="font-semibold">{authUser.role}</span>. Seuls les administrateurs (<span className="font-semibold">Owner</span> ou <span className="font-semibold">Admin</span>) peuvent souscrire, changer de forfait ou rÃ©silier l&apos;abonnement.
+              </div>
+            )}
+
             {/* 10-Day Discovery Pass banner */}
             <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300/60 dark:border-amber-400/30 flex items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
                 <div>
                   <div className="font-semibold text-amber-900 dark:text-amber-200">
-                    {activeOrg.trialUsedAt
-                      ? `Discovery Pass active · Quota ${formatQuotaCompact(activeOrg.quotaUsed)} / ${formatQuotaCompact(activeOrg.quotaLimit)}`
+                    {activeOrg?.trialUsedAt
+                      ? `Pass DÃ©couverte utilisÃ© Â· Quota ${formatQuotaCompact(activeOrg.quotaUsed)} / ${formatQuotaCompact(activeOrg.quotaLimit)}`
                       : `10-Day Discovery Pass (100k PRO executions)`}
                   </div>
                   <div className="text-[11px] text-amber-700 dark:text-amber-300/80 tabular-nums">
-                    Current usage: {formatQuotaCompact(activeOrg.quotaUsed)} /{' '}
-                    {formatQuotaCompact(activeOrg.quotaLimit)} runs
+                    Current usage: {formatQuotaCompact(activeOrg?.quotaUsed ?? 0)} /{' '}
+                    {formatQuotaCompact(activeOrg?.quotaLimit ?? 0)} runs
                   </div>
                 </div>
               </div>
-              {!activeOrg.trialUsedAt && (
+              {!activeOrg?.trialUsedAt && (
                 <button
                   type="button"
-                  disabled={subBusy}
+                  disabled={subBusy || Boolean(authUser && !isOwnerOrAdmin)}
                   onClick={() => void handleActivateTrial()}
                   className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold shrink-0 disabled:opacity-50"
                 >
@@ -879,9 +1118,13 @@ export function TopBarModals({
             {/* Unified Plan Catalog */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {plans.map((tier) => {
-                const isSelected = currentPlanCode === tier.code;
+                const isSelected =
+                  currentPlanCode === tier.code &&
+                  (currentSubStatus === 'active' || currentSubStatus === 'trialing');
                 const price =
-                  billingCycle === 'yearly' ? tier.priceYearlyEur : tier.priceMonthlyEur;
+                  billingCycle === 'yearly'
+                    ? (tier.priceYearlyEur ?? tier.priceAnnual)
+                    : (tier.priceMonthlyEur ?? tier.priceMonthly);
                 return (
                   <div
                     key={tier.code}
@@ -893,27 +1136,40 @@ export function TopBarModals({
                   >
                     <div>
                       <div className="flex items-center justify-between text-xs font-bold">
-                        <span>{tier.displayName}</span>
+                        <span>{tier.displayName ?? tier.name}</span>
                         {isSelected && <Check className="w-3.5 h-3.5" />}
                       </div>
                       <div className="text-sm font-semibold mt-1 tabular-nums">
                         {price === 0
-                          ? '€0/mo'
-                          : `€${price}/${billingCycle === 'yearly' ? 'yr' : 'mo'}`}
+                          ? 'â‚¬0/mo'
+                          : `â‚¬${price}/${billingCycle === 'yearly' ? 'yr' : 'mo'}`}
                       </div>
                       <div
                         className={`text-[10px] mt-1 ${
                           isSelected ? 'opacity-80' : 'text-[#8E929C]'
                         }`}
                       >
-                        {formatQuotaCompact(tier.quotaLimit)} runs · {tier.maxUsers} max users
+                        {formatQuotaCompact(tier.quotaLimit)} runs Â· {tier.maxUsers} max users
                       </div>
                     </div>
 
-                    {tier.code !== 'FREE' && (
+                    {tier.code === 'FREE' ? (
                       <button
                         type="button"
-                        disabled={subBusy}
+                        disabled={subBusy || isSelected || Boolean(authUser && !isOwnerOrAdmin)}
+                        onClick={() => void handleActivateFree()}
+                        className={`w-full mt-1 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-60 ${
+                          isSelected
+                            ? 'bg-white/15 dark:bg-slate-900/15'
+                            : 'bg-slate-900 dark:bg-white text-white dark:text-[#111317] hover:opacity-90'
+                        }`}
+                      >
+                        <span>{isSelected ? 'Active Free Starter' : 'Activate Free Starter'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={subBusy || Boolean(authUser && !isOwnerOrAdmin)}
                         onClick={() => void handleStartPayPalCheckout(tier.code)}
                         className={`w-full mt-1 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50 ${
                           isSelected
@@ -932,39 +1188,110 @@ export function TopBarModals({
 
             {/* PayPal Capture Confirmation Step */}
             {pendingOrder && (
-              <div className="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sky-900 dark:text-sky-200">
-                    PayPal order ready · {pendingOrder.planCode}
-                  </span>
+              <div className="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sky-900 dark:text-sky-200">
+                      Commande PayPal Â· {pendingOrder.planCode}
+                    </span>
+                    {!pendingOrder.requiresApproval && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-200/70 dark:bg-sky-800/60 text-sky-900 dark:text-sky-200 text-[10px] font-semibold">
+                        AperÃ§u Sandbox
+                      </span>
+                    )}
+                  </div>
                   <span className="font-mono font-bold text-sky-800 dark:text-sky-300">
-                    €{pendingOrder.amountEur.toFixed(2)}
+                    â‚¬{pendingOrder.amountEur.toFixed(2)}
                   </span>
                 </div>
                 <div className="text-[11px] text-sky-700 dark:text-sky-300/80 font-mono">
                   Order ID: {pendingOrder.orderId}
                 </div>
-                <div className="flex justify-end gap-2">
+                {pendingOrder.requiresApproval && pendingOrder.approveUrl && (
+                  <div className="text-[11px] text-sky-800 dark:text-sky-200">
+                    1. Cliquez sur <strong>Approuver sur PayPal</strong>, validez le paiement, puis cliquez sur <strong>Confirmer &amp; capturer</strong>.
+                  </div>
+                )}
+                <div className="flex flex-wrap justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setPendingOrder(null)}
                     className="px-3 py-1.5 rounded-lg text-[11px] text-[#8E929C]"
                   >
-                    Cancel
+                    Annuler
                   </button>
+                  {pendingOrder.requiresApproval && pendingOrder.approveUrl && (
+                    <a
+                      href={pendingOrder.approveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <span>Approuver sur PayPal</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
                   <button
                     type="button"
                     disabled={subBusy}
                     onClick={() => void handleCapturePayPalOrder()}
                     className="px-3.5 py-1.5 rounded-lg bg-[#0070BA] text-white text-[11px] font-semibold disabled:opacity-50"
                   >
-                    {subBusy ? 'Validating...' : 'Confirm & capture payment'}
+                    {subBusy ? 'Validation...' : 'Confirmer & capturer'}
                   </button>
                 </div>
               </div>
             )}
 
             {subError && <p className="text-[11px] text-rose-500">{subError}</p>}
+
+            {/* Inline Subscription Cancellation */}
+            {authUser &&
+              isOwnerOrAdmin &&
+              (currentSubStatus === 'active' || currentSubStatus === 'trialing') && (
+                <div className="pt-2 border-t border-slate-100 dark:border-white/[0.08]">
+                  {!confirmCancelSub ? (
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[11px] text-[#8E929C]">
+                        Besoin d&apos;interrompre votre abonnement ?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCancelSub(true)}
+                        className="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-500/40 text-rose-600 dark:text-rose-300 text-[11px] font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
+                      >
+                        RÃ©silier l&apos;abonnement
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 space-y-2 text-xs">
+                      <div className="flex items-start gap-2 text-rose-800 dark:text-rose-200">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>
+                          Confirmer l&apos;annulation immÃ©diate ? L&apos;accÃ¨s aux donnÃ©es et aux agents sera verrouillÃ© jusqu&apos;Ã  la rÃ©activation d&apos;un forfait.
+                        </span>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmCancelSub(false)}
+                          className="px-3 py-1 rounded-lg text-[11px] font-medium text-[#8E929C]"
+                        >
+                          Annuler
+                        </button>
+                        <button
+                          type="button"
+                          disabled={subBusy}
+                          onClick={() => void handleCancelSubscription()}
+                          className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold disabled:opacity-50"
+                        >
+                          {subBusy ? 'Annulation...' : "Confirmer l'annulation"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
             {/* Recent Invoices */}
             {invoices.length > 0 && (
@@ -980,10 +1307,10 @@ export function TopBarModals({
                       className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#282a2d] text-[11px]"
                     >
                       <span className="font-mono">
-                        {inv.id} · {inv.planCode} ({inv.cycle})
+                        {inv.id} Â· {inv.planCode} ({inv.cycle})
                       </span>
                       <span className="font-semibold text-emerald-600 dark:text-[#4edea3] tabular-nums">
-                        €{inv.amountEur.toFixed(2)} · {inv.status}
+                        â‚¬{inv.amountEur.toFixed(2)} Â· {inv.status}
                       </span>
                     </div>
                   ))}
@@ -1070,29 +1397,29 @@ export function TopBarModals({
                       <div className="text-xs font-bold truncate">{authUser.name}</div>
                       <div className="text-[11px] text-[#8E929C] truncate">{authUser.email}</div>
                       <div className="text-[10px] text-emerald-600 dark:text-[#4edea3] font-mono mt-0.5">
-                        {authUser.role} · {activeOrg.name}
+                        {authUser.role} Â· {activeOrg?.name ?? 'Workspace'}
                       </div>
                     </div>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-white/[0.08]">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onSwitchToModal('members')}
-                      className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#282a2d] text-xs font-medium"
-                    >
-                      Members ({activeOrg.membersCount})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onSwitchToModal('subscription')}
-                      className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#282a2d] text-xs font-medium"
-                    >
-                      Billing ({activeOrg.plan})
-                    </button>
-                  </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onSwitchToModal('members')}
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#282a2d] text-xs font-medium"
+                      >
+                        Members ({activeOrg?.membersCount ?? members.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSwitchToModal('subscription')}
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#282a2d] text-xs font-medium"
+                      >
+                        Billing ({activeOrg?.plan ?? 'Pending'})
+                      </button>
+                    </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -1107,8 +1434,23 @@ export function TopBarModals({
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleAuthSubmit} className="space-y-3">
-                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#282a2d]">
+              <div className="space-y-3">
+                <GoogleTrialButton
+                  busy={gmailBusy}
+                  disabled={authBusy}
+                  onClick={() => void handleGmailTrialAction()}
+                  label="Essai 24h avec Gmail"
+                  sublabel="Connexion Google instantanÃ©e Â· 24h d'essai"
+                />
+
+                <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-[#8E929C]">
+                  <span className="flex-1 h-px bg-slate-200 dark:bg-white/10" />
+                  <span>ou par email</span>
+                  <span className="flex-1 h-px bg-slate-200 dark:bg-white/10" />
+                </div>
+
+                <form onSubmit={handleAuthSubmit} className="space-y-3">
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#282a2d]">
                   <button
                     type="button"
                     onClick={() => {
@@ -1225,7 +1567,7 @@ export function TopBarModals({
                     type="password"
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                     className="w-full bg-slate-50 dark:bg-[#282a2d] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs"
                   />
                 </div>
@@ -1253,6 +1595,7 @@ export function TopBarModals({
                   </button>
                 </div>
               </form>
+              </div>
             )}
           </div>
         )}

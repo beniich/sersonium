@@ -1,9 +1,4 @@
-// src/components/AgentOrbit.tsx
-// SENSORIUM AI — Nouveau Dashboard Fieldnote & Agent Orbit 36
-// Intégration complète fidèle à new26_11 (TopNavBar, Dock, Sidebar, Multi-vues, Zero-Trust ZT 100%, Services 128)
-
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useTheme } from '../App';
+﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Plus,
   History,
@@ -33,8 +28,6 @@ import {
   PanelLeftOpen,
   Users,
 } from 'lucide-react';
-import { initialGroups } from '../data/initialGroups';
-import { initialApprovals, initialWorkflows } from '../data/fieldnoteSeed';
 import {
   SENSORIUM_RUBRIQUES,
   SENSORIUM_TOTAL_SERVICES,
@@ -57,7 +50,7 @@ import {
   filterGroups,
   updateAgentInGroups,
 } from '../utils/orchestrator';
-import { buildStatusSummary, parseOrbitOrder } from '../utils/commandParser';
+import { buildStatusSummary, parseOrbitOrder, resolveLiveOrderTarget } from '../utils/commandParser';
 import { OrbitDiagram } from './orbit/OrbitDiagram';
 import { OrbitCommandBar, type CommandFeedbackState } from './orbit/OrbitCommandBar';
 import { AgentSidePanel } from './orbit/AgentSidePanel';
@@ -73,15 +66,11 @@ import { ServicesCatalogView } from './orbit/ServicesCatalogView';
 import { RubriqueIcon } from './orbit/RubriqueIcon';
 import { CommandPaletteModal } from './orbit/CommandPaletteModal';
 import { TopNavBar, type TopBarModalType } from './orbit/TopNavBar';
+import { TelemetryStripBar } from './orbit/TelemetryStripBar';
 import { TopBarModals } from './orbit/TopBarModals';
 import { MultiUsersView } from './orbit/MultiUsersView';
-import {
-  INITIAL_MEMBERS,
-  INITIAL_ORGANIZATIONS,
-  type OrgMember,
-  type OrgPlan,
-  type Organization,
-} from '../data/organizations';
+import { WorkspaceAccessGate } from './orbit/WorkspaceAccessGate';
+import type { OrgMember, OrgPlan, Organization } from '../data/organizations';
 import {
   type AuthSessionSnapshot,
   authApi,
@@ -90,8 +79,18 @@ import {
   secureFetch,
   subscribeAuth,
   syncSessionOrganization,
+  workspaceApi,
 } from '../services/orbitApiClient';
+import { signOutGoogle } from '../services/googleAuth';
+import { useTheme } from '../App';
 import { authService } from '../services/auth.service';
+
+export interface AgentOrbitProps {
+  isDark?: boolean;
+  onToggleTheme?: () => void;
+  onNavigateToERP?: () => void;
+  user?: any;
+}
 
 const FILTER_OPTIONS: { value: StatusFilter; label: string; dotClass: string }[] = [
   { value: 'all', label: 'All Agents', dotClass: 'bg-slate-400' },
@@ -106,19 +105,12 @@ const FILTER_OPTIONS: { value: StatusFilter; label: string; dotClass: string }[]
 const VIEW_LABELS: Record<WorkspaceView, { crumb: string; title: string }> = {
   overview: { crumb: 'OVERVIEW', title: 'Overview' },
   orbit: { crumb: 'AGENT ORBIT', title: 'Agent Orbit' },
-  services: { crumb: 'SERVICES · 128', title: 'Services & Categories' },
+  services: { crumb: 'SERVICES Â· 128', title: 'Services & Categories' },
   workflows: { crumb: 'WORKFLOWS', title: 'Workflows' },
   approvals: { crumb: 'APPROVALS', title: 'Needs you' },
   history: { crumb: 'RUN HISTORY', title: 'Run history' },
   users: { crumb: 'MULTI-USERS', title: 'Multi-User Manager' },
 };
-
-export interface AgentOrbitProps {
-  isDark?: boolean;
-  onToggleTheme?: () => void;
-  onNavigateToERP?: () => void;
-  user?: any;
-}
 
 export default function AgentOrbit({
   isDark: isDarkProp,
@@ -126,22 +118,17 @@ export default function AgentOrbit({
   onNavigateToERP,
   user,
 }: AgentOrbitProps) {
-  // Synchronisation utilisateur connecté Firebase / SENSORIUM
+  const themeContext = useTheme();
   const effectiveUser = useMemo(() => {
     if (user) return user;
     return authService.getSession().user;
   }, [user]);
 
-  // Synchronisation avec le ThemeContext global de SENSORIUM
-  const themeContext = useTheme();
-
   const [localIsDark, setLocalIsDark] = useState<boolean>(() => {
     if (isDarkProp !== undefined) return isDarkProp;
     try {
       const saved = localStorage.getItem('theme') || localStorage.getItem('cafm_theme');
-      if (saved === 'dark') return true;
-      if (saved === 'light') return false;
-      return true;
+      return saved === 'dark';
     } catch {
       return true;
     }
@@ -151,15 +138,11 @@ export default function AgentOrbit({
     ? isDarkProp
     : (themeContext?.isDark !== undefined ? themeContext.isDark : localIsDark);
 
-  const handleToggleTheme = useCallback(() => {
-    if (onToggleTheme) {
-      onToggleTheme();
-    } else if (themeContext?.toggleTheme) {
-      themeContext.toggleTheme();
-    } else {
-      setLocalIsDark((d) => !d);
-    }
-  }, [onToggleTheme, themeContext]);
+  const handleToggleTheme = () => {
+    if (onToggleTheme) onToggleTheme();
+    else if (themeContext?.toggleTheme) themeContext.toggleTheme();
+    else setLocalIsDark(d => !d);
+  };
 
   const [activeView, setActiveView] = useState<WorkspaceView>('overview');
   const [timeframe, setTimeframe] = useState<TimeframeOption>('today');
@@ -178,12 +161,9 @@ export default function AgentOrbit({
   const [selectedRubriqueId, setSelectedRubriqueId] = useState<string | null>(null);
   const [selectedPillar, setSelectedPillar] = useState<SensoriumRubrique['pillar'] | null>(null);
 
-  // ── Gate Auth+Abonnement ── Les données ne sont chargées qu'après connexion réussie
-  const isAuthenticated = !!(authService.getSession().isAuthenticated || effectiveUser);
-
-  const [groups, setGroups] = useState<Group[]>(isAuthenticated ? initialGroups : []);
-  const [workflows, setWorkflows] = useState<WorkflowItem[]>(isAuthenticated ? initialWorkflows : []);
-  const [approvals, setApprovals] = useState<ApprovalItem[]>(isAuthenticated ? initialApprovals : []);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [workflows, setWorkflows] = useState<WorkflowItem[]>([]);
+  const [approvals, setApprovals] = useState<ApprovalItem[]>([]);
   const [runHistory, setRunHistory] = useState<RunRecord[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -210,41 +190,27 @@ export default function AgentOrbit({
   const [commandHistory, setCommandHistory] = useState<string[]>([]);
   const [commandFeedback, setCommandFeedback] = useState<CommandFeedbackState | null>(null);
   const [isProcessingCommand, setIsProcessingCommand] = useState(false);
+  const [commandDraft, setCommandDraft] = useState('');
+  const [pinnedAgentId, setPinnedAgentId] = useState<string | null>(null);
+  const liveTarget = useMemo(
+    () => resolveLiveOrderTarget(commandDraft, groups, workflows, pinnedAgentId),
+    [commandDraft, groups, workflows, pinnedAgentId]
+  );
 
-  const [organizations, setOrganizations] = useState<Organization[]>(INITIAL_ORGANIZATIONS);
-  const [activeOrgId, setActiveOrgId] = useState<string>(INITIAL_ORGANIZATIONS[0].id);
-  const [members, setMembers] = useState<OrgMember[]>(INITIAL_MEMBERS);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [activeOrgId, setActiveOrgId] = useState<string>('');
+  const [members, setMembers] = useState<OrgMember[]>([]);
   const [topBarModal, setTopBarModal] = useState<TopBarModalType>(null);
   const [authPromptReason, setAuthPromptReason] = useState<string | null>(null);
   const [authSession, setAuthSession] = useState<AuthSessionSnapshot>(() => getAuthSnapshot());
-  const [isGoogleConnected, setIsGoogleConnected] = useState<boolean>(() => Boolean(effectiveUser));
-  const [connectedEmail, setConnectedEmail] = useState<string | null>(() => effectiveUser?.email || 'beniich.contact@gmail.com');
+  const [isGoogleConnected, setIsGoogleConnected] = useState<boolean>(false);
+  const [connectedEmail, setConnectedEmail] = useState<string | null>(null);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [operatorProfile, setOperatorProfile] = useState<{
     name: string;
     initials: string;
     role: string;
-  }>(() => {
-    if (effectiveUser) {
-      const name = effectiveUser.displayName || effectiveUser.email?.split('@')[0] || 'Opérateur';
-      const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
-      const initials = parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
-      return { name, initials, role: effectiveUser.role || 'Operator' };
-    }
-    return { name: 'Dana Kim', initials: 'DK', role: 'Operations' };
-  });
-
-  // Mise à jour de l'identité lorsque effectiveUser change
-  useEffect(() => {
-    if (effectiveUser) {
-      const name = effectiveUser.displayName || effectiveUser.email?.split('@')[0] || 'Opérateur';
-      const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
-      const initials = parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
-      setOperatorProfile({ name, initials, role: effectiveUser.role || 'Operator' });
-      setConnectedEmail(effectiveUser.email || null);
-      setIsGoogleConnected(true);
-    }
-  }, [effectiveUser]);
+  }>({ name: 'Guest', initials: '?', role: 'Locked' });
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -259,7 +225,8 @@ export default function AgentOrbit({
           initials: snap.user.initials,
           role: snap.user.role,
         });
-        setConnectedEmail(snap.user.email);
+      } else {
+        setOperatorProfile({ name: 'Guest', initials: '?', role: 'Locked' });
       }
       if (snap.organization) {
         const syncedOrg = snap.organization;
@@ -276,70 +243,139 @@ export default function AgentOrbit({
 
   useEffect(() => {
     const root = document.documentElement;
-    const body = document.body;
-    const themeName = isDark ? 'dark' : 'light';
     if (isDark) {
       root.classList.add('dark');
-      body.classList.add('dark');
+      try {
+        localStorage.setItem('theme', 'dark');
+      } catch {
+        // ignore storage restrictions
+      }
     } else {
       root.classList.remove('dark');
-      body.classList.remove('dark');
+      try {
+        localStorage.setItem('theme', 'light');
+      } catch {
+        // ignore storage restrictions
+      }
     }
-    root.setAttribute('data-theme', themeName);
-    body.setAttribute('data-theme', themeName);
-    try {
-      localStorage.setItem('theme', themeName);
-      localStorage.setItem('cafm_theme', themeName);
-    } catch {}
   }, [isDark]);
 
   useEffect(() => {
     try {
       localStorage.setItem('fieldnote_sidebar_collapsed', String(isSidebarCollapsed));
-    } catch {}
+    } catch {
+      // ignore storage restrictions
+    }
   }, [isSidebarCollapsed]);
 
-  // Global Cmd+K / Ctrl+K shortcut for Command Palette
+  const activeOrg = useMemo(
+    () => organizations.find((o) => o.id === activeOrgId) ?? organizations[0] ?? null,
+    [organizations, activeOrgId]
+  );
+
+  const isWorkspaceUnlocked = useMemo(
+    () =>
+      Boolean(
+        authSession.isAuthenticated &&
+          authSession.user &&
+          activeOrg &&
+          (activeOrg.subscriptionStatus === 'active' ||
+            activeOrg.subscriptionStatus === 'trialing')
+      ),
+    [authSession.isAuthenticated, authSession.user, activeOrg]
+  );
+
+  // Global Cmd+K / Ctrl+K shortcut for Command Palette (only when unlocked)
   useEffect(() => {
     const handleGlobalKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (!isWorkspaceUnlocked) return;
         e.preventDefault();
         setIsCommandOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleGlobalKey);
     return () => window.removeEventListener('keydown', handleGlobalKey);
-  }, []);
+  }, [isWorkspaceUnlocked]);
+
+  const applyOrgSnapshot = (org: Organization | null | undefined) => {
+    if (!org) return;
+    setOrganizations((prev) => {
+      const exists = prev.some((o) => o.id === org.id);
+      return exists ? prev.map((o) => (o.id === org.id ? org : o)) : [org, ...prev];
+    });
+    syncSessionOrganization(org);
+  };
+
+  const handleProtectedHttpFailure = (status: number, message: string): boolean => {
+    if (status === 401) {
+      setAuthPromptReason(
+        message || 'Sign in or create an account to execute and modify the workspace.'
+      );
+      setTopBarModal('signup');
+      setActionBanner({ tone: 'error', message });
+      return true;
+    }
+    if (status === 402) {
+      setAuthPromptReason(message);
+      setTopBarModal('subscription');
+      setActionBanner({ tone: 'error', message });
+      return true;
+    }
+    return false;
+  };
 
   const hydrateState = async (measureLatency = false) => {
+    if (!isWorkspaceUnlocked) {
+      return;
+    }
     setIsRefreshing(true);
     const start = performance.now();
     try {
-      const res = await fetch('/api/state');
-      if (!res.ok) return;
+      const data = await workspaceApi.getState();
       if (measureLatency) {
         setLatencyMs(Math.max(1, Math.round(performance.now() - start)));
       }
-      const data = (await res.json()) as {
-        groups?: Group[];
-        runHistory?: RunRecord[];
-        workflows?: WorkflowItem[];
-        approvals?: ApprovalItem[];
-      };
       if (Array.isArray(data.groups)) setGroups(data.groups);
       if (Array.isArray(data.runHistory)) setRunHistory(data.runHistory);
       if (Array.isArray(data.workflows)) setWorkflows(data.workflows);
       if (Array.isArray(data.approvals)) setApprovals(data.approvals);
-    } catch {
-      // retain current state if offline
+      if (Array.isArray(data.organizations) && data.organizations.length > 0) {
+        setOrganizations(data.organizations);
+        if (!data.organizations.some((o) => o.id === activeOrgId)) {
+          setActiveOrgId(data.organization?.id ?? data.organizations[0].id);
+        }
+      } else if (data.organization) {
+        applyOrgSnapshot(data.organization);
+      }
+      if (Array.isArray(data.members)) setMembers(data.members);
+      setIsGoogleConnected(Boolean(data.googleConnected));
+      setConnectedEmail(data.googleEmail ?? null);
+    } catch (err) {
+      const errObj = err as { status?: number; message?: string };
+      if (errObj?.status === 401 || errObj?.status === 402) {
+        setGroups([]);
+        setWorkflows([]);
+        setApprovals([]);
+        setRunHistory([]);
+        handleProtectedHttpFailure(errObj.status, errObj.message || 'Workspace access locked.');
+      }
     } finally {
       setIsRefreshing(false);
     }
   };
 
   useEffect(() => {
-    void hydrateState();
-  }, []);
+    if (isWorkspaceUnlocked) {
+      void hydrateState();
+    } else {
+      setGroups([]);
+      setWorkflows([]);
+      setApprovals([]);
+      setRunHistory([]);
+      setSelectedAgentId(null);
+    }
+  }, [isWorkspaceUnlocked, activeOrgId]);
 
   useEffect(() => {
     if (!actionBanner) return;
@@ -392,11 +428,6 @@ export default function AgentOrbit({
   const pendingApprovalsCount = useMemo(
     () => approvals.filter((a) => a.status === 'pending').length,
     [approvals]
-  );
-
-  const activeOrg = useMemo(
-    () => organizations.find((o) => o.id === activeOrgId) ?? organizations[0],
-    [organizations, activeOrgId]
   );
 
   const hasDegradedServices = useMemo(
@@ -462,31 +493,99 @@ export default function AgentOrbit({
     setRunError(null);
   };
 
-  const applyOrgSnapshot = (org: Organization | null | undefined) => {
-    if (!org) return;
-    setOrganizations((prev) => {
-      const exists = prev.some((o) => o.id === org.id);
-      return exists ? prev.map((o) => (o.id === org.id ? org : o)) : [org, ...prev];
+  const handleRegisterUser = async (params: {
+    name: string;
+    email: string;
+    password: string;
+    organizationName: string;
+    invitationToken?: string;
+    requireSubscription?: boolean;
+  }) => {
+    const res = await authApi.register({
+      ...params,
+      requireSubscription: params.requireSubscription ?? true,
     });
-    syncSessionOrganization(org);
+    setMembers([res.user]);
+    setIsGoogleConnected(false);
+    setConnectedEmail(null);
+    setAuthPromptReason(null);
+    const unlocked =
+      res.organization.subscriptionStatus === 'active' ||
+      res.organization.subscriptionStatus === 'trialing';
+    setActionBanner({
+      tone: 'success',
+      message: unlocked
+        ? `Account created for ${res.user.name} Â· Organization "${res.organization.name}" unlocked.`
+        : `Account created for ${res.user.name}. Activate a plan or Discovery Pass to unlock workspace data.`,
+    });
+    if (!unlocked && topBarModal === 'signup') {
+      setTopBarModal('subscription');
+    }
   };
 
-  const handleProtectedHttpFailure = (status: number, message: string): boolean => {
-    if (status === 401) {
-      setAuthPromptReason(
-        message || 'Sign in or create an account to execute and modify the workspace.'
-      );
-      setTopBarModal('signup');
-      setActionBanner({ tone: 'error', message });
-      return true;
-    }
-    if (status === 402) {
-      setAuthPromptReason(message);
+  const handleLoginUser = async (params: { email: string; password: string }) => {
+    const res = await authApi.login(params);
+    setMembers([res.user]);
+    setIsGoogleConnected(res.googleConnected);
+    setConnectedEmail(res.googleEmail);
+    setAuthPromptReason(null);
+    const unlocked =
+      res.organization.subscriptionStatus === 'active' ||
+      res.organization.subscriptionStatus === 'trialing';
+    setActionBanner({
+      tone: 'success',
+      message: unlocked
+        ? `Welcome ${res.user.name} (${res.organization.name}).`
+        : `Welcome ${res.user.name}. Activate a plan or Discovery Pass to unlock workspace data.`,
+    });
+    if (!unlocked && topBarModal === 'signup') {
       setTopBarModal('subscription');
-      setActionBanner({ tone: 'error', message });
-      return true;
     }
-    return false;
+  };
+
+  const handleGmailTrial = async (params: {
+    googleAccessToken?: string;
+    firebaseIdToken: string;
+  }) => {
+    const res = await authApi.gmailTrial(params);
+    setMembers([res.user]);
+    setIsGoogleConnected(res.googleConnected);
+    setConnectedEmail(res.googleEmail);
+    setAuthPromptReason(null);
+    const unlocked =
+      res.organization.subscriptionStatus === 'active' ||
+      res.organization.subscriptionStatus === 'trialing';
+    setActionBanner({
+      tone: 'success',
+      message: res.trialActivatedNow
+        ? `Essai 24h activÃ© avec Gmail (${res.googleEmail}) Â· Espace de travail dÃ©verrouillÃ©.`
+        : unlocked
+          ? `ConnectÃ© avec ${res.googleEmail} (${res.organization.name}).`
+          : `ConnectÃ© avec ${res.googleEmail}. L'essai 24h a dÃ©jÃ  Ã©tÃ© utilisÃ© ; choisissez un forfait pour dÃ©verrouiller.`,
+    });
+    if (res.trialAlreadyUsed && !unlocked) {
+      setTopBarModal('subscription');
+    }
+  };
+
+  const handleLogoutUser = async () => {
+    await Promise.all([authApi.logout(), signOutGoogle()]);
+    setOrganizations([]);
+    setActiveOrgId('');
+    setMembers([]);
+    setGroups([]);
+    setWorkflows([]);
+    setApprovals([]);
+    setRunHistory([]);
+    setSelectedAgentId(null);
+    setIsGoogleConnected(false);
+    setConnectedEmail(null);
+    setLatencyMs(null);
+    setOperatorProfile({ name: 'Guest', initials: '?', role: 'Locked' });
+    setActionBanner({
+      tone: 'success',
+      message: 'Signed out cleanly. Workspace locked.',
+    });
   };
 
   const executeAgentById = async (agent: Agent, prompt: string) => {
@@ -877,6 +976,11 @@ export default function AgentOrbit({
   };
 
   const handleOpenFreePreview = () => {
+    if (!isWorkspaceUnlocked || !activeOrg) {
+      setAuthPromptReason('Sign in and activate a subscription to open workspace previews.');
+      setTopBarModal(authSession.user ? 'subscription' : 'signup');
+      return;
+    }
     if (lastRun) {
       setSelectedRunForPreview(lastRun);
       return;
@@ -1017,7 +1121,7 @@ export default function AgentOrbit({
               ? { tone: 'success', message: `${parsed.agent.name} executed order successfully.` }
               : {
                   tone: 'error',
-                  message: `Execution halted on ${parsed.agent.name} — sign in or inspect side panel.`,
+                  message: `Execution halted on ${parsed.agent.name} â€” sign in or inspect side panel.`,
                 }
           );
           return;
@@ -1050,7 +1154,7 @@ export default function AgentOrbit({
                 Fieldnote
               </div>
               <div className="text-[10px] text-[#8E929C] truncate max-w-[96px]">
-                {activeOrg.name}
+                {activeOrg?.name ?? 'Locked'}
               </div>
             </div>
           </div>
@@ -1089,7 +1193,7 @@ export default function AgentOrbit({
         >
           <Search className="w-3.5 h-3.5 mr-2 shrink-0" />
           <span className="flex-1">Search...</span>
-          <span className="text-[10px] font-mono">⌘K</span>
+          <span className="text-[10px] font-mono">âŒ˜K</span>
         </button>
 
         {/* WORKSPACE Nav */}
@@ -1380,7 +1484,7 @@ export default function AgentOrbit({
             aria-expanded={isRubriquesExpanded}
             className="w-full flex items-center justify-between text-[10px] font-semibold tracking-wider text-[#8E929C]/80 uppercase px-2 mb-1.5 hover:text-[#111317] dark:hover:text-[#e2e2e6] transition-colors"
           >
-            <span>Services · {SENSORIUM_TOTAL_SERVICES}</span>
+            <span>Services Â· {SENSORIUM_TOTAL_SERVICES}</span>
             {isRubriquesExpanded ? (
               <ChevronDown className="w-3 h-3" />
             ) : (
@@ -1393,66 +1497,7 @@ export default function AgentOrbit({
               {SENSORIUM_RUBRIQUES.map((rubrique) => {
                 const isSelected =
                   activeView === 'services' && selectedRubriqueId === rubrique.id;
-                // ── Écran T0 — Utilisateur non connecté ──
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
-        <div className="max-w-md w-full text-center space-y-6">
-          {/* Logo */}
-          <div className="flex justify-center mb-2">
-            <img
-              src="/logo-cafm-pro.png"
-              alt="SENSORIUM CAFM PRO"
-              className="h-14 w-auto object-contain invert"
-              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
-            />
-          </div>
-
-          {/* Icône agente */}
-          <div className="flex justify-center">
-            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
-              <Bot className="w-10 h-10 text-amber-400" />
-            </div>
-          </div>
-
-          {/* Message principal */}
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight">
-              Accédez à vos 36 Agents IA
-            </h1>
-            <p className="text-neutral-400 text-sm leading-relaxed">
-              Connectez-vous ou créez un compte pour accéder à vos workflows,
-              approbations et à l'orchestrateur SENSORIUM.
-            </p>
-          </div>
-
-          {/* CTAs */}
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
-              type="button"
-              onClick={() => setTopBarModal('signup')}
-              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
-            >
-              Créer un compte
-            </button>
-            <button
-              type="button"
-              onClick={() => setTopBarModal('login')}
-              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
-            >
-              Se connecter
-            </button>
-          </div>
-
-          <p className="text-neutral-600 text-xs">
-            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
+                return (
                   <button
                     key={rubrique.id}
                     type="button"
@@ -1500,7 +1545,7 @@ export default function AgentOrbit({
 
         <button
           type="button"
-          onClick={handleToggleTheme}
+          onClick={() => handleToggleTheme()}
           aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
           title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
           className="p-1.5 rounded-lg text-[#8E929C] hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition"
@@ -1531,8 +1576,8 @@ export default function AgentOrbit({
             setIsCommandOpen(true);
             setIsMobileSidebarOpen(false);
           }}
-          aria-label="Search (⌘K)"
-          title="Search (⌘K)"
+          aria-label="Search (âŒ˜K)"
+          title="Search (âŒ˜K)"
           className="w-10 h-8 rounded-xl bg-[#E8EAEF]/70 dark:bg-[#282a2d] hover:bg-white dark:hover:bg-[#333538] text-[#8E929C] flex items-center justify-center border border-transparent dark:border-white/[0.06] transition"
         >
           <Search className="w-3.5 h-3.5" />
@@ -1584,66 +1629,7 @@ export default function AgentOrbit({
               item.id === 'services'
                 ? activeView === 'services' && !selectedRubriqueId
                 : activeView === item.id;
-            // ── Écran T0 — Utilisateur non connecté ──
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
-        <div className="max-w-md w-full text-center space-y-6">
-          {/* Logo */}
-          <div className="flex justify-center mb-2">
-            <img
-              src="/logo-cafm-pro.png"
-              alt="SENSORIUM CAFM PRO"
-              className="h-14 w-auto object-contain invert"
-              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
-            />
-          </div>
-
-          {/* Icône agente */}
-          <div className="flex justify-center">
-            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
-              <Bot className="w-10 h-10 text-amber-400" />
-            </div>
-          </div>
-
-          {/* Message principal */}
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight">
-              Accédez à vos 36 Agents IA
-            </h1>
-            <p className="text-neutral-400 text-sm leading-relaxed">
-              Connectez-vous ou créez un compte pour accéder à vos workflows,
-              approbations et à l'orchestrateur SENSORIUM.
-            </p>
-          </div>
-
-          {/* CTAs */}
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
-              type="button"
-              onClick={() => setTopBarModal('signup')}
-              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
-            >
-              Créer un compte
-            </button>
-            <button
-              type="button"
-              onClick={() => setTopBarModal('login')}
-              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
-            >
-              Se connecter
-            </button>
-          </div>
-
-          <p className="text-neutral-600 text-xs">
-            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
+            return (
               <button
                 key={item.id}
                 type="button"
@@ -1672,7 +1658,7 @@ export default function AgentOrbit({
 
         <div
           className="text-[9px] font-semibold tracking-wider text-[#8E929C]/80 uppercase mb-0.5 shrink-0"
-          title={`Services · ${SENSORIUM_TOTAL_SERVICES}`}
+          title={`Services Â· ${SENSORIUM_TOTAL_SERVICES}`}
         >
           Services
         </div>
@@ -1685,72 +1671,13 @@ export default function AgentOrbit({
           {SENSORIUM_RUBRIQUES.map((rubrique) => {
             const isSelected =
               activeView === 'services' && selectedRubriqueId === rubrique.id;
-            // ── Écran T0 — Utilisateur non connecté ──
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
-        <div className="max-w-md w-full text-center space-y-6">
-          {/* Logo */}
-          <div className="flex justify-center mb-2">
-            <img
-              src="/logo-cafm-pro.png"
-              alt="SENSORIUM CAFM PRO"
-              className="h-14 w-auto object-contain invert"
-              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
-            />
-          </div>
-
-          {/* Icône agente */}
-          <div className="flex justify-center">
-            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
-              <Bot className="w-10 h-10 text-amber-400" />
-            </div>
-          </div>
-
-          {/* Message principal */}
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight">
-              Accédez à vos 36 Agents IA
-            </h1>
-            <p className="text-neutral-400 text-sm leading-relaxed">
-              Connectez-vous ou créez un compte pour accéder à vos workflows,
-              approbations et à l'orchestrateur SENSORIUM.
-            </p>
-          </div>
-
-          {/* CTAs */}
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
-              type="button"
-              onClick={() => setTopBarModal('signup')}
-              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
-            >
-              Créer un compte
-            </button>
-            <button
-              type="button"
-              onClick={() => setTopBarModal('login')}
-              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
-            >
-              Se connecter
-            </button>
-          </div>
-
-          <p className="text-neutral-600 text-xs">
-            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
+            return (
               <button
                 key={rubrique.id}
                 type="button"
                 onClick={() => handleSelectRubrique(rubrique.id)}
                 aria-label={`${rubrique.title} (${rubrique.count})`}
-                title={`${rubrique.title} · ${rubrique.count} services`}
+                title={`${rubrique.title} Â· ${rubrique.count} services`}
                 className={`w-10 h-8 shrink-0 rounded-xl flex items-center justify-center transition ${
                   isSelected
                     ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-xs border border-black/[0.04] dark:border-white/[0.08]'
@@ -1767,14 +1694,14 @@ export default function AgentOrbit({
       {/* Collapsed Footer */}
       <div className="pt-2 border-t border-slate-200/70 dark:border-white/[0.08] w-full flex flex-col items-center gap-1.5 shrink-0">
         <div
-          title={`${operatorProfile.name} · ${operatorProfile.role}`}
+          title={`${operatorProfile.name} Â· ${operatorProfile.role}`}
           className="w-8 h-8 rounded-full bg-[#DCE2EA] dark:bg-[#282a2d] border border-transparent dark:border-white/10 flex items-center justify-center text-[11px] font-semibold text-slate-700 dark:text-[#e2e2e6]"
         >
           {operatorProfile.initials}
         </div>
         <button
           type="button"
-          onClick={handleToggleTheme}
+          onClick={() => handleToggleTheme()}
           aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
           title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
           className="w-8 h-8 rounded-lg flex items-center justify-center text-[#8E929C] hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition"
@@ -1785,65 +1712,6 @@ export default function AgentOrbit({
     </div>
   );
 
-  // ── Écran T0 — Utilisateur non connecté ──
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
-        <div className="max-w-md w-full text-center space-y-6">
-          {/* Logo */}
-          <div className="flex justify-center mb-2">
-            <img
-              src="/logo-cafm-pro.png"
-              alt="SENSORIUM CAFM PRO"
-              className="h-14 w-auto object-contain invert"
-              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
-            />
-          </div>
-
-          {/* Icône agente */}
-          <div className="flex justify-center">
-            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
-              <Bot className="w-10 h-10 text-amber-400" />
-            </div>
-          </div>
-
-          {/* Message principal */}
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight">
-              Accédez à vos 36 Agents IA
-            </h1>
-            <p className="text-neutral-400 text-sm leading-relaxed">
-              Connectez-vous ou créez un compte pour accéder à vos workflows,
-              approbations et à l'orchestrateur SENSORIUM.
-            </p>
-          </div>
-
-          {/* CTAs */}
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
-              type="button"
-              onClick={() => setTopBarModal('signup')}
-              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
-            >
-              Créer un compte
-            </button>
-            <button
-              type="button"
-              onClick={() => setTopBarModal('login')}
-              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
-            >
-              Se connecter
-            </button>
-          </div>
-
-          <p className="text-neutral-600 text-xs">
-            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-[#E7E9ED] dark:bg-[#0c0e11] text-[#1B1D21] dark:text-[#e2e2e6] p-0 sm:p-2 flex items-stretch transition-colors duration-200">
       {/* Application Shell Frame */}
@@ -1852,6 +1720,7 @@ export default function AgentOrbit({
         <TopNavBar
           organizations={organizations}
           activeOrg={activeOrg}
+          isWorkspaceUnlocked={isWorkspaceUnlocked}
           onSelectOrg={(orgId) => {
             setActiveOrgId(orgId);
             const found = organizations.find((o) => o.id === orgId);
@@ -1867,6 +1736,10 @@ export default function AgentOrbit({
             setTopBarModal(modal);
           }}
           onOpenVitrine={() => {
+            if (!isWorkspaceUnlocked) {
+              setTopBarModal(authSession.user ? 'subscription' : 'signup');
+              return;
+            }
             setSelectedRubriqueId(null);
             setSelectedPillar('Showcase & Solutions');
             setActiveView('services');
@@ -1875,8 +1748,6 @@ export default function AgentOrbit({
           activeView={activeView}
           isGoogleConnected={isGoogleConnected}
           connectedEmail={connectedEmail}
-          latencyMs={latencyMs}
-          hasDegradedServices={hasDegradedServices}
           totalAgents={stats.totalAgents}
           totalServices={SENSORIUM_TOTAL_SERVICES}
           workflowsCount={workflows.length}
@@ -1884,32 +1755,27 @@ export default function AgentOrbit({
           membersCount={members.length}
           onOpenPreview={handleOpenFreePreview}
           authUser={authSession.user}
-          onNavigateToERP={onNavigateToERP}
         />
 
         {/* Main Workspace Container */}
         <div className="flex-1 flex gap-2 overflow-hidden p-0.5">
           {/* Leftmost Icon Dock (Desktop/Tablet) */}
           <aside
-            className="hidden md:flex w-12 flex-col justify-between items-center py-1 shrink-0"
+            className="hidden md:flex w-16 flex-col justify-between items-center py-0.5 gap-1.5 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shrink-0"
             aria-label="Primary icon dock"
           >
-            <div className="w-11 bg-[#1C1E22] dark:bg-[#1a1c1f] rounded-full py-3 flex flex-col items-center gap-4 shadow-[0_16px_30px_-10px_rgba(0,0,0,0.35)] border border-white/10">
+            <div className="w-10 bg-[#1C1E22] dark:bg-[#1a1c1f] rounded-full py-2 flex flex-col items-center gap-1.5 shadow-[0_16px_30px_-10px_rgba(0,0,0,0.35)] border border-white/10 shrink-0">
               {/* Uploaded Brand Logo Mark */}
               <button
                 type="button"
                 onClick={() => handleNavigateView('overview')}
                 aria-label="Fieldnote Home"
-                className="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center p-1 bg-white/10 hover:bg-white/20 transition"
+                className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center p-1 bg-white/10 hover:bg-white/20 transition"
               >
                 <img
-                  src="/assets/aistudio/ico_sensorium_1813a14b.png"
+                  src="/logo-cafm-pro.png"
                   alt="Fieldnote Brand Mark"
                   className="w-full h-full object-contain invert opacity-95"
-                  onError={(e) => {
-                    // Fallback to nouveau logo CAFM PRO
-                    (e.target as HTMLImageElement).src = '/logo-cafm-pro.png';
-                  }}
                 />
               </button>
 
@@ -1925,82 +1791,27 @@ export default function AgentOrbit({
                 { id: 'history' as WorkspaceView, label: 'Run History', icon: BarChart3 },
               ].map((dockItem) => {
                 const Icon = dockItem.icon;
-                const isActive = activeView === dockItem.id;
-                // ── Écran T0 — Utilisateur non connecté ──
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
-        <div className="max-w-md w-full text-center space-y-6">
-          {/* Logo */}
-          <div className="flex justify-center mb-2">
-            <img
-              src="/logo-cafm-pro.png"
-              alt="SENSORIUM CAFM PRO"
-              className="h-14 w-auto object-contain invert"
-              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
-            />
-          </div>
-
-          {/* Icône agente */}
-          <div className="flex justify-center">
-            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
-              <Bot className="w-10 h-10 text-amber-400" />
-            </div>
-          </div>
-
-          {/* Message principal */}
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight">
-              Accédez à vos 36 Agents IA
-            </h1>
-            <p className="text-neutral-400 text-sm leading-relaxed">
-              Connectez-vous ou créez un compte pour accéder à vos workflows,
-              approbations et à l'orchestrateur SENSORIUM.
-            </p>
-          </div>
-
-          {/* CTAs */}
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
-              type="button"
-              onClick={() => setTopBarModal('signup')}
-              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
-            >
-              Créer un compte
-            </button>
-            <button
-              type="button"
-              onClick={() => setTopBarModal('login')}
-              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
-            >
-              Se connecter
-            </button>
-          </div>
-
-          <p className="text-neutral-600 text-xs">
-            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
+                const isActive = isWorkspaceUnlocked && activeView === dockItem.id;
+                return (
                   <button
                     key={dockItem.id}
                     type="button"
-                    onClick={() => handleNavigateView(dockItem.id)}
+                    onClick={() =>
+                      isWorkspaceUnlocked
+                        ? handleNavigateView(dockItem.id)
+                        : setTopBarModal(authSession.user ? 'subscription' : 'signup')
+                    }
                     aria-label={dockItem.label}
-                    title={dockItem.label}
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center transition relative ${
+                    title={isWorkspaceUnlocked ? dockItem.label : 'Authenticate & subscribe to unlock'}
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center transition relative ${
                       isActive
                         ? 'bg-white/20 text-white'
                         : 'text-white/55 hover:bg-white/10 hover:text-white'
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
+                    <Icon className="w-3.5 h-3.5" />
                     {isActive && (
-                      <span className="absolute -left-1 top-2 w-1.5 h-1.5 rounded-full bg-[#E5FA52]" />
+                      <span className="absolute -left-1 top-1.5 w-1.5 h-1.5 rounded-full bg-[#E5FA52]" />
                     )}
                   </button>
                 );
@@ -2008,62 +1819,75 @@ export default function AgentOrbit({
 
               <button
                 type="button"
-                onClick={handleToggleTheme}
+                onClick={() => handleToggleTheme()}
                 aria-label="Toggle theme"
                 title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="w-8 h-8 rounded-xl text-white/55 hover:bg-white/10 hover:text-white flex items-center justify-center transition"
+                className="w-7 h-7 rounded-lg text-white/55 hover:bg-white/10 hover:text-white flex items-center justify-center transition"
               >
-                {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
+                <Settings className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {/* Decorative Track Bar */}
-            <div
-              className="w-1.5 h-32 bg-black/10 dark:bg-white/10 rounded-full my-auto relative flex items-center justify-center"
-              aria-hidden="true"
-            >
-              <div className="w-3 h-8 bg-white dark:bg-[#282a2d] rounded-full shadow-xs border border-black/10 dark:border-white/15" />
+            {/* Bottom Vertical Telemetry, Pass & Quota Stack + Approval Avatar */}
+            <div className="mt-auto flex flex-col items-center gap-1.5 w-full shrink-0">
+              <TelemetryStripBar
+                orientation="vertical"
+                activeOrg={activeOrg}
+                isWorkspaceUnlocked={isWorkspaceUnlocked}
+                latencyMs={latencyMs}
+                hasDegradedServices={hasDegradedServices}
+                onNavigateView={handleNavigateView}
+                onOpenModal={(modal) => {
+                  setAuthPromptReason(null);
+                  setTopBarModal(modal);
+                }}
+              />
+
+              <button
+                type="button"
+                onClick={() =>
+                  isWorkspaceUnlocked
+                    ? handleNavigateView('approvals')
+                    : setTopBarModal(authSession.user ? 'subscription' : 'signup')
+                }
+                aria-label="Open approval queue"
+                title="Open approval queue"
+                className="w-8 h-8 rounded-full bg-[#1C1E22] dark:bg-[#1a1c1f] text-white dark:text-[#e2e2e6] flex items-center justify-center shadow-lg border border-white/10 hover:opacity-90 transition relative shrink-0"
+              >
+                <span className="text-[10px] font-semibold">FN</span>
+                {isWorkspaceUnlocked && pendingApprovalsCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#E5FA52] text-[#111317] text-[9px] font-bold flex items-center justify-center">
+                    {pendingApprovalsCount}
+                  </span>
+                )}
+              </button>
             </div>
+          </aside>
 
-            {/* Bottom Avatar Action */}
-            <button
-              type="button"
-              onClick={() => handleNavigateView('approvals')}
-              aria-label="Open approval queue"
-              title="Open approval queue"
-              className="w-10 h-10 rounded-full bg-[#1C1E22] dark:bg-[#1a1c1f] text-white dark:text-[#e2e2e6] flex items-center justify-center shadow-lg border border-white/10 hover:opacity-90 transition relative"
+          {/* Secondary Sidebar (Desktop Persistent â€” Expanded or Compact Icon Rail) */}
+          {isWorkspaceUnlocked && (
+            <aside
+              className={`hidden lg:flex bg-[#F2F4F7]/95 dark:bg-[#1a1c1f] rounded-[20px] flex-col border border-white dark:border-white/[0.06] shadow-[0_12px_30px_-8px_rgba(0,0,0,0.04)] dark:shadow-[0_12px_30px_-8px_rgba(0,0,0,0.45)] shrink-0 transition-[width,padding] duration-200 ${
+                isSidebarCollapsed ? 'w-[60px] p-2' : 'w-60 p-3'
+              }`}
+              aria-label="Workspace sidebar"
             >
-              <span className="text-xs font-semibold">FN</span>
-              {pendingApprovalsCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#E5FA52] text-[#111317] text-[9px] font-bold flex items-center justify-center">
-                  {pendingApprovalsCount}
-                </span>
-              )}
-            </button>
-          </aside>
-
-          {/* Secondary Sidebar (Desktop Persistent — Expanded or Compact Icon Rail) */}
-          <aside
-            className={`hidden lg:flex bg-[#F2F4F7]/95 dark:bg-[#1a1c1f] rounded-[20px] flex-col border border-white dark:border-white/[0.06] shadow-[0_12px_30px_-8px_rgba(0,0,0,0.04)] dark:shadow-[0_12px_30px_-8px_rgba(0,0,0,0.45)] shrink-0 transition-[width,padding] duration-200 ${
-              isSidebarCollapsed ? 'w-[60px] p-2' : 'w-60 p-3'
-            }`}
-            aria-label="Workspace sidebar"
-          >
-            {isSidebarCollapsed
-              ? renderCollapsedSidebarContent()
-              : renderSidebarContent(true)}
-          </aside>
+              {isSidebarCollapsed
+                ? renderCollapsedSidebarContent()
+                : renderSidebarContent(true)}
+            </aside>
+          )}
 
           {/* Mobile Sidebar Drawer */}
-          {isMobileSidebarOpen && (
+          {isMobileSidebarOpen && isWorkspaceUnlocked && (
             <div className="fixed inset-0 z-50 lg:hidden flex">
               <div
                 onClick={() => setIsMobileSidebarOpen(false)}
                 className="fixed inset-0 bg-black/40"
                 aria-hidden="true"
               />
-              <aside className="relative w-72 max-w-[85vw] h-full bg-[#F2F4F7] dark:bg-[#1a1c1f] p-4 z-10 shadow-2xl border-r border-white/40 dark:border-white/[0.08]">
-                <div className="flex justify-end mb-2">
+              <aside className="relative w-72 max-w-[85vw] h-full bg-[#F2F4F7] dark:bg-[#1a1c1f] p-4 z-10 shadow-2xl border-r border-white/40 dark:border-white/[0.08] flex flex-col gap-2">
+                <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => setIsMobileSidebarOpen(false)}
@@ -2073,285 +1897,32 @@ export default function AgentOrbit({
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <div className="h-[calc(100%-2.5rem)]">{renderSidebarContent(false)}</div>
+                <div className="flex-1 min-h-0">{renderSidebarContent(false)}</div>
+                <div className="pt-2 border-t border-slate-200/70 dark:border-white/[0.08]">
+                  <TelemetryStripBar
+                    orientation="horizontal"
+                    activeOrg={activeOrg}
+                    isWorkspaceUnlocked={isWorkspaceUnlocked}
+                    latencyMs={latencyMs}
+                    hasDegradedServices={hasDegradedServices}
+                    onNavigateView={(v) => {
+                      handleNavigateView(v);
+                      setIsMobileSidebarOpen(false);
+                    }}
+                    onOpenModal={(modal) => {
+                      setAuthPromptReason(null);
+                      setTopBarModal(modal);
+                      setIsMobileSidebarOpen(false);
+                    }}
+                  />
+                </div>
               </aside>
             </div>
           )}
 
           {/* Main Content Area */}
           <main className="flex-1 flex flex-col gap-3 overflow-y-auto px-0.5 pb-1.5 min-w-0">
-            {/* Header Navigation & View Actions */}
-            <header className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setIsMobileSidebarOpen(true)}
-                  aria-label="Open workspace navigation"
-                  className="lg:hidden w-9 h-9 rounded-full bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.08] flex items-center justify-center text-slate-700 dark:text-white shadow-xs"
-                >
-                  <Menu className="w-4 h-4" />
-                </button>
-
-                <div>
-                  <div className="text-[10px] tracking-widest font-semibold uppercase text-[#8E929C] flex items-center gap-1.5">
-                    <span>FIELDNOTE</span>
-                    <span>/</span>
-                    <span className="text-slate-700 dark:text-[#c4c7c9]">
-                      {currentHeader.crumb}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-baseline gap-3 mt-0.5">
-                    <h1 className="text-2xl font-bold tracking-tight text-[#111317] dark:text-white">
-                      {activeView === 'orbit'
-                        ? `${stats.totalAgents} AI Agents`
-                        : currentHeader.title}
-                    </h1>
-                    <span className="text-xs text-[#8E929C] font-medium hidden sm:inline">
-                      {activeView === 'orbit'
-                        ? 'Orchestrated by Sensorium AI · Click any agent to execute'
-                        : activeView === 'services'
-                        ? `SENSORIUM Demo Corp · ${SENSORIUM_TOTAL_SERVICES} available services across 20 categories`
-                        : 'Wednesday, 18 November · 11:02'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Contextual Controls */}
-              <div className="flex flex-wrap items-center gap-2">
-                {activeView === 'overview' && (
-                  <div
-                    role="group"
-                    aria-label="Timeframe"
-                    className="bg-[#E2E4E9] dark:bg-[#1e2023] p-1 rounded-full flex items-center text-xs font-medium shadow-inner border border-transparent dark:border-white/[0.06]"
-                  >
-                    {([
-                      { key: 'today', label: 'Today' },
-                      { key: '7d', label: '7 days' },
-                      { key: '30d', label: '30 days' },
-                    ] as const).map((tf) => (
-                      <button
-                        key={tf.key}
-                        type="button"
-                        onClick={() => setTimeframe(tf.key)}
-                        className={`px-3 py-1 rounded-full transition ${
-                          timeframe === tf.key
-                            ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-xs border border-transparent dark:border-white/[0.08]'
-                            : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6]'
-                        }`}
-                      >
-                        {tf.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {activeView === 'orbit' && (
-                  <>
-                    <div ref={filterContainerRef} className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setIsFilterOpen((open) => !open)}
-                        aria-expanded={isFilterOpen}
-                        aria-haspopup="menu"
-                        aria-label={
-                          statusFilter === 'all'
-                            ? 'Filter agents by status'
-                            : `Filter agents: ${activeFilterOption.label}`
-                        }
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors whitespace-nowrap tabular-nums ${
-                          statusFilter !== 'all'
-                            ? 'bg-[#FDF0EA] dark:bg-orange-500/20 border-[#D96B43]/60 text-[#B84A24] dark:text-orange-200'
-                            : 'bg-white dark:bg-[#1e2023] border-white dark:border-white/[0.08] text-slate-700 dark:text-[#e2e2e6]'
-                        }`}
-                      >
-                        <Filter className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          {statusFilter === 'all'
-                            ? 'Filter'
-                            : `${activeFilterOption.label} (${filterResult.matchingAgentIds.size})`}
-                        </span>
-                      </button>
-
-                      {isFilterOpen && (
-                        <div
-                          role="menu"
-                          aria-label="Filter agents by status"
-                          className="absolute right-0 mt-1.5 w-52 rounded-xl bg-white dark:bg-[#1e2023] border border-slate-200 dark:border-white/[0.1] shadow-xl py-1.5 z-30"
-                        >
-                          <div className="px-3 py-1 flex items-center justify-between">
-                            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8E929C]">
-                              Status Filter
-                            </span>
-                            {statusFilter !== 'all' && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setStatusFilter('all');
-                                  setIsFilterOpen(false);
-                                }}
-                                className="text-[11px] font-medium text-[#D96B43] hover:underline"
-                              >
-                                Reset
-                              </button>
-                            )}
-                          </div>
-                          {FILTER_OPTIONS.map((option) => {
-                            const isSelected = statusFilter === option.value;
-                            const count = statusCounts[option.value];
-                            // ── Écran T0 — Utilisateur non connecté ──
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#0c0e11] text-white flex items-center justify-center p-6">
-        <div className="max-w-md w-full text-center space-y-6">
-          {/* Logo */}
-          <div className="flex justify-center mb-2">
-            <img
-              src="/logo-cafm-pro.png"
-              alt="SENSORIUM CAFM PRO"
-              className="h-14 w-auto object-contain invert"
-              onError={(e) => { (e.target as HTMLImageElement).src = '/logo-icon.png'; }}
-            />
-          </div>
-
-          {/* Icône agente */}
-          <div className="flex justify-center">
-            <div className="w-20 h-20 rounded-2xl bg-[#1a1c1f] border border-white/10 flex items-center justify-center shadow-xl">
-              <Bot className="w-10 h-10 text-amber-400" />
-            </div>
-          </div>
-
-          {/* Message principal */}
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight">
-              Accédez à vos 36 Agents IA
-            </h1>
-            <p className="text-neutral-400 text-sm leading-relaxed">
-              Connectez-vous ou créez un compte pour accéder à vos workflows,
-              approbations et à l'orchestrateur SENSORIUM.
-            </p>
-          </div>
-
-          {/* CTAs */}
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
-              type="button"
-              onClick={() => setTopBarModal('signup')}
-              className="flex-1 px-5 py-3 rounded-xl bg-amber-400 text-black font-semibold text-sm hover:bg-amber-300 transition-colors"
-            >
-              Créer un compte
-            </button>
-            <button
-              type="button"
-              onClick={() => setTopBarModal('login')}
-              className="flex-1 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold text-sm border border-white/20 hover:bg-white/20 transition-colors"
-            >
-              Se connecter
-            </button>
-          </div>
-
-          <p className="text-neutral-600 text-xs">
-            Architecture Zero-Trust · ZT 100% · SENSORIUM CAFM PRO
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-                              <button
-                                key={option.value}
-                                type="button"
-                                role="menuitemradio"
-                                aria-checked={isSelected}
-                                onClick={() => {
-                                  setStatusFilter(option.value);
-                                  setIsFilterOpen(false);
-                                }}
-                                className={`w-full px-3 py-1.5 flex items-center justify-between text-xs transition-colors ${
-                                  isSelected
-                                    ? 'bg-[#FDF0EA] dark:bg-orange-500/15 text-slate-950 dark:text-white font-semibold'
-                                    : 'text-slate-600 dark:text-[#c4c7c9] hover:bg-slate-100/80 dark:hover:bg-[#282a2d]'
-                                }`}
-                              >
-                                <span className="flex items-center gap-2">
-                                  <span
-                                    className={`w-2 h-2 rounded-full ${option.dotClass}`}
-                                    aria-hidden="true"
-                                  />
-                                  <span>{option.label}</span>
-                                </span>
-                                <span className="flex items-center gap-1.5 tabular-nums text-[11px] text-[#8E929C]">
-                                  <span>{count}</span>
-                                  {isSelected && (
-                                    <Check className="w-3.5 h-3.5 text-[#D96B43]" />
-                                  )}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleNavigateView('history')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.08] text-xs font-medium text-slate-700 dark:text-[#e2e2e6] hover:opacity-90 transition tabular-nums"
-                    >
-                      <History className="w-3.5 h-3.5" />
-                      <span>History{runHistory.length > 0 ? ` (${runHistory.length})` : ''}</span>
-                    </button>
-                  </>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => void hydrateState(true)}
-                  aria-label="Refresh workspace state"
-                  title="Refresh workspace state"
-                  className="w-9 h-9 rounded-full bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.08] shadow-xs flex items-center justify-center text-[#8E929C] hover:text-black dark:hover:text-white transition"
-                >
-                  <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleToggleTheme}
-                  aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                  title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                  className="w-9 h-9 rounded-full bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.08] shadow-xs flex items-center justify-center text-[#8E929C] hover:text-black dark:hover:text-white transition"
-                >
-                  {isDark ? (
-                    <Sun className="w-4 h-4 text-amber-300" />
-                  ) : (
-                    <Moon className="w-4 h-4" />
-                  )}
-                </button>
-
-                {activeView === 'orbit' ? (
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateAgentOpen(true)}
-                    className="px-4 py-2 bg-[#141518] dark:bg-white hover:opacity-90 text-white dark:text-[#111317] text-xs font-semibold rounded-full inline-flex items-center gap-1.5 shadow-md transition active:scale-[0.98]"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>New agent</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateWorkflowOpen(true)}
-                    className="px-4 py-2 bg-[#141518] dark:bg-white hover:opacity-90 text-white dark:text-[#111317] text-xs font-semibold rounded-full inline-flex items-center gap-1.5 shadow-md transition active:scale-[0.98]"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>New workflow</span>
-                  </button>
-                )}
-              </div>
-            </header>
-
-            {/* Feedback Banner for Workflow / Approval Actions */}
+            {/* Feedback Banner for Auth / Subscription / Workflow / Approval Actions */}
             {actionBanner && (
               <div
                 role="status"
@@ -2373,119 +1944,372 @@ export default function AgentOrbit({
               </div>
             )}
 
-            {/* Active Workspace View */}
-            {activeView === 'overview' && (
-              <FieldnoteOverview
-                timeframe={timeframe}
-                workflows={workflows}
-                approvals={approvals}
-                stats={stats}
-                runningWorkflowId={runningWorkflowId}
-                decidingApprovalId={decidingApprovalId}
-                onOpenRunLog={() => handleNavigateView('history')}
-                onOpenAllWorkflows={() => handleNavigateView('workflows')}
-                onOpenApprovalsQueue={() => handleNavigateView('approvals')}
-                onRunWorkflow={handleRunWorkflow}
-                onDecideApproval={handleDecideApproval}
-                onBatchDecideApprovals={handleBatchDecideApprovals}
-              />
-            )}
-
-            {activeView === 'orbit' && (
-              <div className="pt-0.5 pb-6 space-y-4">
-                <OrbitDiagram
-                  groups={groups}
-                  selectedAgentId={selectedAgentId}
-                  matchingAgentIds={filterResult.matchingAgentIds}
-                  hasActiveFilter={filterResult.hasActiveFilter}
-                  onSelectAgent={handleSelectAgent}
+            {!isWorkspaceUnlocked ? (
+              <>
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="text-[10px] tracking-widest font-semibold uppercase text-[#8E929C]">
+                    SENSORIUM / ACCESS GATE
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleTheme()}
+                    aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                    className="w-9 h-9 rounded-full bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.08] shadow-xs flex items-center justify-center text-[#8E929C] hover:text-black dark:hover:text-white transition"
+                  >
+                    {isDark ? (
+                      <Sun className="w-4 h-4 text-amber-300" />
+                    ) : (
+                      <Moon className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+                <WorkspaceAccessGate
+                  authUser={authSession.user}
+                  activeOrg={activeOrg}
+                  onRegisterUser={handleRegisterUser}
+                  onLoginUser={handleLoginUser}
+                  onSyncOrganization={(org) => applyOrgSnapshot(org)}
+                  onLogoutUser={handleLogoutUser}
+                  onGmailTrial={handleGmailTrial}
+                  onNotify={(tone, message) => setActionBanner({ tone, message })}
                 />
-                <OrbitCommandBar
-                  groups={groups}
-                  isBusy={isProcessingCommand || isRunning || Boolean(runningWorkflowId)}
-                  feedback={commandFeedback}
-                  commandHistory={commandHistory}
-                  onDismissFeedback={() => setCommandFeedback(null)}
-                  onSubmitOrder={handleSubmitOrbitOrder}
-                />
-              </div>
-            )}
+              </>
+            ) : (
+              <>
+                {/* Header Navigation & View Actions */}
+                <header className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsMobileSidebarOpen(true)}
+                      aria-label="Open workspace navigation"
+                      className="lg:hidden w-9 h-9 rounded-full bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.08] flex items-center justify-center text-slate-700 dark:text-white shadow-xs"
+                    >
+                      <Menu className="w-4 h-4" />
+                    </button>
 
-            {activeView === 'services' && (
-              <ServicesCatalogView
-                groups={groups}
-                selectedRubriqueId={selectedRubriqueId}
-                selectedPillar={selectedPillar}
-                onSelectRubrique={setSelectedRubriqueId}
-                onSelectPillar={setSelectedPillar}
-                onOpenOrbit={() => handleNavigateView('orbit')}
-                onInspectAgent={handleInspectAgentById}
-              />
-            )}
+                    <div>
+                      <div className="text-[10px] tracking-widest font-semibold uppercase text-[#8E929C] flex items-center gap-1.5">
+                        <span>FIELDNOTE</span>
+                        <span>/</span>
+                        <span className="text-slate-700 dark:text-[#c4c7c9]">
+                          {currentHeader.crumb}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-baseline gap-3 mt-0.5">
+                        <h1 className="text-2xl font-bold tracking-tight text-[#111317] dark:text-white">
+                          {activeView === 'orbit'
+                            ? `${stats.totalAgents} AI Agents`
+                            : currentHeader.title}
+                        </h1>
+                        <span className="text-xs text-[#8E929C] font-medium hidden sm:inline">
+                          {activeView === 'orbit'
+                            ? 'Orchestrated by Sensorium AI Â· Click any agent to execute'
+                            : activeView === 'services'
+                            ? `${activeOrg?.name ?? 'SENSORIUM'} Â· ${SENSORIUM_TOTAL_SERVICES} available services across 20 categories`
+                            : `${activeOrg?.name ?? 'SENSORIUM'} Â· Live workspace`}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
 
-            {activeView === 'workflows' && (
-              <WorkflowsView
-                workflows={workflows}
-                groups={groups}
-                selectedFolder={selectedFolder}
-                selectedSubfolder={selectedSubfolder}
-                runningWorkflowId={runningWorkflowId}
-                onClearFolderFilter={() => {
-                  setSelectedFolder(null);
-                  setSelectedSubfolder(null);
-                }}
-                onRunWorkflow={handleRunWorkflow}
-                onToggleWorkflowStatus={handleToggleWorkflowStatus}
-                onInspectAgent={handleInspectAgentById}
-                onOpenNewWorkflow={() => setIsCreateWorkflowOpen(true)}
-              />
-            )}
+                  {/* Right Contextual Controls */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeView === 'overview' && (
+                      <div
+                        role="group"
+                        aria-label="Timeframe"
+                        className="bg-[#E2E4E9] dark:bg-[#1e2023] p-1 rounded-full flex items-center text-xs font-medium shadow-inner border border-transparent dark:border-white/[0.06]"
+                      >
+                        {([
+                          { key: 'today', label: 'Today' },
+                          { key: '7d', label: '7 days' },
+                          { key: '30d', label: '30 days' },
+                        ] as const).map((tf) => (
+                          <button
+                            key={tf.key}
+                            type="button"
+                            onClick={() => setTimeframe(tf.key)}
+                            className={`px-3 py-1 rounded-full transition ${
+                              timeframe === tf.key
+                                ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-xs border border-transparent dark:border-white/[0.08]'
+                                : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6]'
+                            }`}
+                          >
+                            {tf.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
-            {activeView === 'approvals' && (
-              <ApprovalsView
-                approvals={approvals}
-                decidingApprovalId={decidingApprovalId}
-                onDecideApproval={handleDecideApproval}
-                onBatchDecideApprovals={handleBatchDecideApprovals}
-              />
-            )}
+                    {activeView === 'orbit' && (
+                      <>
+                        <div ref={filterContainerRef} className="relative">
+                          <button
+                            type="button"
+                            onClick={() => setIsFilterOpen((open) => !open)}
+                            aria-expanded={isFilterOpen}
+                            aria-haspopup="menu"
+                            aria-label={
+                              statusFilter === 'all'
+                                ? 'Filter agents by status'
+                                : `Filter agents: ${activeFilterOption.label}`
+                            }
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors whitespace-nowrap tabular-nums ${
+                              statusFilter !== 'all'
+                                ? 'bg-[#FDF0EA] dark:bg-orange-500/20 border-[#D96B43]/60 text-[#B84A24] dark:text-orange-200'
+                                : 'bg-white dark:bg-[#1e2023] border-white dark:border-white/[0.08] text-slate-700 dark:text-[#e2e2e6]'
+                            }`}
+                          >
+                            <Filter className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {statusFilter === 'all'
+                                ? 'Filter'
+                                : `${activeFilterOption.label} (${filterResult.matchingAgentIds.size})`}
+                            </span>
+                          </button>
 
-            {activeView === 'history' && (
-              <RunHistoryView
-                runs={runHistory}
-                stats={stats}
-                onClearHistory={handleClearHistory}
-                onBackToOrbit={() => handleNavigateView('orbit')}
-                onSelectRun={(run) => setSelectedRunForConclusion(run)}
-                onPreviewRun={(run) => setSelectedRunForPreview(run)}
-              />
-            )}
+                          {isFilterOpen && (
+                            <div
+                              role="menu"
+                              aria-label="Filter agents by status"
+                              className="absolute right-0 mt-1.5 w-52 rounded-xl bg-white dark:bg-[#1e2023] border border-slate-200 dark:border-white/[0.1] shadow-xl py-1.5 z-30"
+                            >
+                              <div className="px-3 py-1 flex items-center justify-between">
+                                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8E929C]">
+                                  Status Filter
+                                </span>
+                                {statusFilter !== 'all' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setStatusFilter('all');
+                                      setIsFilterOpen(false);
+                                    }}
+                                    className="text-[11px] font-medium text-[#D96B43] hover:underline"
+                                  >
+                                    Reset
+                                  </button>
+                                )}
+                              </div>
+                              {FILTER_OPTIONS.map((option) => {
+                                const isSelected = statusFilter === option.value;
+                                const count = statusCounts[option.value];
+                                return (
+                                  <button
+                                    key={option.value}
+                                    type="button"
+                                    role="menuitemradio"
+                                    aria-checked={isSelected}
+                                    onClick={() => {
+                                      setStatusFilter(option.value);
+                                      setIsFilterOpen(false);
+                                    }}
+                                    className={`w-full px-3 py-1.5 flex items-center justify-between text-xs transition-colors ${
+                                      isSelected
+                                        ? 'bg-[#FDF0EA] dark:bg-orange-500/15 text-slate-950 dark:text-white font-semibold'
+                                        : 'text-slate-600 dark:text-[#c4c7c9] hover:bg-slate-100/80 dark:hover:bg-[#282a2d]'
+                                    }`}
+                                  >
+                                    <span className="flex items-center gap-2">
+                                      <span
+                                        className={`w-2 h-2 rounded-full ${option.dotClass}`}
+                                        aria-hidden="true"
+                                      />
+                                      <span>{option.label}</span>
+                                    </span>
+                                    <span className="flex items-center gap-1.5 tabular-nums text-[11px] text-[#8E929C]">
+                                      <span>{count}</span>
+                                      {isSelected && (
+                                        <Check className="w-3.5 h-3.5 text-[#D96B43]" />
+                                      )}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
 
-            {activeView === 'users' && (
-              <MultiUsersView
-                organizations={organizations}
-                activeOrg={activeOrg}
-                members={members}
-                authUser={authSession.user}
-                onSelectOrg={(orgId) => {
-                  setActiveOrgId(orgId);
-                  const found = organizations.find((o) => o.id === orgId);
-                  if (found) {
-                    setActionBanner({
-                      tone: 'success',
-                      message: `Workspace switched to "${found.name}" (${found.plan}).`,
-                    });
-                  }
-                }}
-                onSyncMembers={setMembers}
-                onOpenAuth={() => {
-                  setAuthPromptReason(null);
-                  setTopBarModal('signup');
-                }}
-                onOpenSubscription={() => setTopBarModal('subscription')}
-                onOpenCreateOrg={() => setTopBarModal('create-org')}
-                onNotify={(tone, message) => setActionBanner({ tone, message })}
-              />
+                        <button
+                          type="button"
+                          onClick={() => handleNavigateView('history')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.08] text-xs font-medium text-slate-700 dark:text-[#e2e2e6] hover:opacity-90 transition tabular-nums"
+                        >
+                          <History className="w-3.5 h-3.5" />
+                          <span>History{runHistory.length > 0 ? ` (${runHistory.length})` : ''}</span>
+                        </button>
+                      </>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => void hydrateState(true)}
+                      aria-label="Refresh workspace state"
+                      title="Refresh workspace state"
+                      className="w-9 h-9 rounded-full bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.08] shadow-xs flex items-center justify-center text-[#8E929C] hover:text-black dark:hover:text-white transition"
+                    >
+                      <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTheme()}
+                      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                      className="w-9 h-9 rounded-full bg-white dark:bg-[#1e2023] border border-white dark:border-white/[0.08] shadow-xs flex items-center justify-center text-[#8E929C] hover:text-black dark:hover:text-white transition"
+                    >
+                      {isDark ? (
+                        <Sun className="w-4 h-4 text-amber-300" />
+                      ) : (
+                        <Moon className="w-4 h-4" />
+                      )}
+                    </button>
+
+                    {activeView === 'orbit' ? (
+                      <button
+                        type="button"
+                        onClick={() => setIsCreateAgentOpen(true)}
+                        className="px-4 py-2 bg-[#141518] dark:bg-white hover:opacity-90 text-white dark:text-[#111317] text-xs font-semibold rounded-full inline-flex items-center gap-1.5 shadow-md transition active:scale-[0.98]"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>New agent</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setIsCreateWorkflowOpen(true)}
+                        className="px-4 py-2 bg-[#141518] dark:bg-white hover:opacity-90 text-white dark:text-[#111317] text-xs font-semibold rounded-full inline-flex items-center gap-1.5 shadow-md transition active:scale-[0.98]"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>New workflow</span>
+                      </button>
+                    )}
+                  </div>
+                </header>
+
+                {/* Active Workspace View */}
+                {activeView === 'overview' && (
+                  <FieldnoteOverview
+                    timeframe={timeframe}
+                    runHistory={runHistory}
+                    workflows={workflows}
+                    approvals={approvals}
+                    stats={stats}
+                    runningWorkflowId={runningWorkflowId}
+                    decidingApprovalId={decidingApprovalId}
+                    onOpenRunLog={() => handleNavigateView('history')}
+                    onOpenAllWorkflows={() => handleNavigateView('workflows')}
+                    onOpenApprovalsQueue={() => handleNavigateView('approvals')}
+                    onRunWorkflow={handleRunWorkflow}
+                    onDecideApproval={handleDecideApproval}
+                    onBatchDecideApprovals={handleBatchDecideApprovals}
+                  />
+                )}
+
+                {activeView === 'orbit' && (
+                  <div className="pt-0.5 pb-1 space-y-2.5">
+                    <OrbitDiagram
+                      groups={groups}
+                      selectedAgentId={selectedAgentId}
+                      matchingAgentIds={filterResult.matchingAgentIds}
+                      targetedAgentIds={new Set(liveTarget.agentIds)}
+                      hasActiveFilter={filterResult.hasActiveFilter}
+                      onSelectAgent={handleSelectAgent}
+                    />
+                    <OrbitCommandBar
+                      groups={groups}
+                      commandDraft={commandDraft}
+                      onChangeDraft={setCommandDraft}
+                      pinnedAgentId={pinnedAgentId}
+                      onSelectPinnedAgent={setPinnedAgentId}
+                      liveTarget={liveTarget}
+                      isBusy={isProcessingCommand || isRunning || Boolean(runningWorkflowId)}
+                      feedback={commandFeedback}
+                      commandHistory={commandHistory}
+                      onDismissFeedback={() => setCommandFeedback(null)}
+                      onSubmitOrder={handleSubmitOrbitOrder}
+                    />
+                  </div>
+                )}
+
+                {activeView === 'services' && (
+                  <ServicesCatalogView
+                    groups={groups}
+                    organizationName={activeOrg?.name}
+                    selectedRubriqueId={selectedRubriqueId}
+                    selectedPillar={selectedPillar}
+                    onSelectRubrique={setSelectedRubriqueId}
+                    onSelectPillar={setSelectedPillar}
+                    onOpenOrbit={() => handleNavigateView('orbit')}
+                    onInspectAgent={handleInspectAgentById}
+                  />
+                )}
+
+                {activeView === 'workflows' && (
+                  <WorkflowsView
+                    workflows={workflows}
+                    groups={groups}
+                    selectedFolder={selectedFolder}
+                    selectedSubfolder={selectedSubfolder}
+                    runningWorkflowId={runningWorkflowId}
+                    onClearFolderFilter={() => {
+                      setSelectedFolder(null);
+                      setSelectedSubfolder(null);
+                    }}
+                    onRunWorkflow={handleRunWorkflow}
+                    onToggleWorkflowStatus={handleToggleWorkflowStatus}
+                    onInspectAgent={handleInspectAgentById}
+                    onOpenNewWorkflow={() => setIsCreateWorkflowOpen(true)}
+                  />
+                )}
+
+                {activeView === 'approvals' && (
+                  <ApprovalsView
+                    approvals={approvals}
+                    decidingApprovalId={decidingApprovalId}
+                    onDecideApproval={handleDecideApproval}
+                    onBatchDecideApprovals={handleBatchDecideApprovals}
+                  />
+                )}
+
+                {activeView === 'history' && (
+                  <RunHistoryView
+                    runs={runHistory}
+                    stats={stats}
+                    onClearHistory={handleClearHistory}
+                    onBackToOrbit={() => handleNavigateView('orbit')}
+                    onSelectRun={(run) => setSelectedRunForConclusion(run)}
+                    onPreviewRun={(run) => setSelectedRunForPreview(run)}
+                  />
+                )}
+
+                {activeView === 'users' && activeOrg && (
+                  <MultiUsersView
+                    organizations={organizations}
+                    activeOrg={activeOrg}
+                    members={members}
+                    authUser={authSession.user}
+                    onSelectOrg={(orgId) => {
+                      setActiveOrgId(orgId);
+                      const found = organizations.find((o) => o.id === orgId);
+                      if (found) {
+                        setActionBanner({
+                          tone: 'success',
+                          message: `Workspace switched to "${found.name}" (${found.plan}).`,
+                        });
+                      }
+                    }}
+                    onSyncMembers={setMembers}
+                    onOpenAuth={() => {
+                      setAuthPromptReason(null);
+                      setTopBarModal('signup');
+                    }}
+                    onOpenSubscription={() => setTopBarModal('subscription')}
+                    onOpenCreateOrg={() => setTopBarModal('create-org')}
+                    onNotify={(tone, message) => setActionBanner({ tone, message })}
+                  />
+                )}
+              </>
             )}
           </main>
         </div>
@@ -2572,35 +2396,9 @@ export default function AgentOrbit({
           setTopBarModal(null);
         }}
         onSwitchToModal={(modal) => setTopBarModal(modal)}
-        onRegisterUser={async (params) => {
-          const res = await authApi.register(params);
-          setMembers([res.user]);
-          setAuthPromptReason(null);
-          setActionBanner({
-            tone: 'success',
-            message: `Account created for ${res.user.name} · Organization "${res.organization.name}" activated.`,
-          });
-        }}
-        onLoginUser={async (params) => {
-          const res = await authApi.login(params);
-          setMembers([res.user]);
-          setAuthPromptReason(null);
-          setActionBanner({
-            tone: 'success',
-            message: `Welcome ${res.user.name} (${res.organization.name}).`,
-          });
-        }}
-        onLogoutUser={async () => {
-          await authApi.logout();
-          setOrganizations(INITIAL_ORGANIZATIONS);
-          setActiveOrgId(INITIAL_ORGANIZATIONS[0].id);
-          setMembers(INITIAL_MEMBERS);
-          setOperatorProfile({ name: 'Dana Kim', initials: 'DK', role: 'Operations' });
-          setActionBanner({
-            tone: 'success',
-            message: 'Signed out cleanly.',
-          });
-        }}
+        onRegisterUser={handleRegisterUser}
+        onLoginUser={handleLoginUser}
+        onLogoutUser={handleLogoutUser}
         onCreateOrganization={async (name, plan: OrgPlan) => {
           const res = await orgsApi.createOrganization({ name, plan });
           applyOrgSnapshot(res.organization);
@@ -2635,6 +2433,7 @@ export default function AgentOrbit({
               : 'Google account disconnected.',
           });
         }}
+        onGmailTrial={handleGmailTrial}
         onNotify={(tone, message) => {
           setActionBanner({ tone, message });
         }}
@@ -2642,3 +2441,4 @@ export default function AgentOrbit({
     </div>
   );
 }
+

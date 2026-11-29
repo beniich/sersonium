@@ -1,133 +1,151 @@
-import type { BillingCycle, PlanCode } from './plans.ts';
-
-export type OrgPlan = 'Enterprise' | 'Pro' | 'Staging' | 'Free';
-export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled';
+export type OrgPlan =
+  | 'FREE'
+  | 'Active Pass'
+  | 'Enterprise M'
+  | 'Free'
+  | 'Pro'
+  | 'Enterprise'
+  | 'Starter'
+  | 'Staging';
 
 export interface Organization {
   id: string;
   name: string;
-  initials: string;
   plan: OrgPlan;
-  planCode?: PlanCode;
-  subscriptionStatus?: SubscriptionStatus;
-  subscriptionCycle?: BillingCycle;
+  planCode?: string;
+  initials: string;
+  quotaLimit: number;
+  quotaUsed: number;
+  passActive?: boolean;
+  passExpiresAt?: string;
+  subscriptionStatus?: string;
+  subscriptionCycle?: string;
   subscriptionExpiresAt?: string | null;
-  trialUsedAt?: string | null;
-  trialEndsAt?: string | null;
   paypalSubscriptionId?: string | null;
   membersCount: number;
-  quotaUsed: number;
-  quotaLimit: number;
+  trialUsedAt?: string | null;
+  trialEndsAt?: string | null;
+  trialType?: 'gmail_24h' | 'discovery_10d' | null;
+  gmailTrialUsedAt?: string | null;
+  gmailTrialEmail?: string | null;
   passDaysLeft?: number;
   passHoursLeft?: number;
-  accentTone: 'lime' | 'neutral';
+  accentTone?: string;
 }
 
 export interface OrgMember {
   id: string;
   name: string;
   email: string;
-  role: 'Owner' | 'Admin' | 'Operator' | 'Viewer';
+  role: 'Owner' | 'Admin' | 'Member' | 'Operator' | 'Viewer';
+  tenantId: string;
   initials: string;
-  tenantId?: string;
-  isActive?: boolean;
+  isActive: boolean;
+  lastActive?: string;
   lastLoginAt?: string | null;
 }
 
 export const INITIAL_ORGANIZATIONS: Organization[] = [
   {
-    id: 'org-entreprise-m',
+    id: 'org-enterprise-m',
     name: 'Enterprise M',
-    initials: 'M',
-    plan: 'Enterprise',
+    plan: 'Enterprise M',
     planCode: 'ENTERPRISE',
-    subscriptionStatus: 'trialing',
-    subscriptionCycle: 'monthly',
-    membersCount: 42,
-    quotaUsed: 2000,
-    quotaLimit: 10000,
-    passDaysLeft: 9,
+    initials: 'EM',
+    quotaLimit: 1000000,
+    quotaUsed: 154000,
+    passActive: true,
+    passExpiresAt: '2026-12-31T23:59:59Z',
+    subscriptionStatus: 'active',
+    membersCount: 4,
+    passDaysLeft: 10,
     passHoursLeft: 12,
-    accentTone: 'lime',
   },
   {
-    id: 'org-studio-nova',
-    name: 'Studio Nova',
-    initials: 'SN',
-    plan: 'Pro',
-    planCode: 'PRO',
+    id: 'org-alpha-labs',
+    name: 'Alpha Labs AI',
+    plan: 'Active Pass',
+    planCode: 'PASS',
+    initials: 'AL',
+    quotaLimit: 100000,
+    quotaUsed: 38200,
+    passActive: true,
+    passExpiresAt: '2026-12-10T12:00:00Z',
     subscriptionStatus: 'active',
-    subscriptionCycle: 'monthly',
-    membersCount: 8,
-    quotaUsed: 4200,
-    quotaLimit: 25000,
-    accentTone: 'neutral',
+    membersCount: 2,
+    passDaysLeft: 7,
+    passHoursLeft: 4,
   },
   {
-    id: 'org-acme-dev',
-    name: 'Acme Corp Dev',
-    initials: 'AC',
-    plan: 'Staging',
-    planCode: 'STARTER',
-    subscriptionStatus: 'active',
-    subscriptionCycle: 'monthly',
-    membersCount: 15,
-    quotaUsed: 6800,
-    quotaLimit: 50000,
-    accentTone: 'neutral',
-  },
-  {
-    id: 'org-personal',
-    name: 'Personal / Sandbox',
-    initials: 'PS',
-    plan: 'Free',
+    id: 'org-nexus-corp',
+    name: 'Nexus Corp',
+    plan: 'FREE',
     planCode: 'FREE',
-    subscriptionStatus: 'trialing',
-    subscriptionCycle: 'monthly',
-    membersCount: 1,
-    quotaUsed: 1500,
+    initials: 'NC',
     quotaLimit: 10000,
+    quotaUsed: 2150,
+    passActive: false,
+    subscriptionStatus: 'free',
+    membersCount: 1,
+    passDaysLeft: 0,
+    passHoursLeft: 0,
+  },
+  {
+    id: 'org-vanguard',
+    name: 'Vanguard Media',
+    plan: 'Active Pass',
+    planCode: 'PASS',
+    initials: 'VM',
+    quotaLimit: 100000,
+    quotaUsed: 78900,
+    passActive: true,
+    passExpiresAt: '2026-12-15T18:30:00Z',
+    subscriptionStatus: 'active',
+    membersCount: 3,
     passDaysLeft: 9,
-    passHoursLeft: 12,
-    accentTone: 'neutral',
+    passHoursLeft: 22,
   },
 ];
 
 export const INITIAL_MEMBERS: OrgMember[] = [
   {
-    id: 'mem-1',
+    id: 'usr-dana',
     name: 'Dana Kim',
-    email: 'dana.kim@entreprise-m.io',
+    email: 'dana.kim@sensorium.test',
     role: 'Owner',
+    tenantId: 'org-enterprise-m',
     initials: 'DK',
-    tenantId: 'org-entreprise-m',
     isActive: true,
+    lastActive: 'Just now',
   },
   {
-    id: 'mem-2',
-    name: 'Trinity Rivera',
-    email: 'trinity.rivera@entreprise-m.io',
+    id: 'usr-alex',
+    name: 'Alex Rivera',
+    email: 'alex@alphalabs.test',
     role: 'Admin',
-    initials: 'TR',
-    tenantId: 'org-entreprise-m',
+    tenantId: 'org-alpha-labs',
+    initials: 'AR',
     isActive: true,
+    lastActive: '5m ago',
   },
   {
-    id: 'mem-3',
-    name: 'Leo Park',
-    email: 'leo.park@entreprise-m.io',
-    role: 'Operator',
-    initials: 'LP',
-    tenantId: 'org-entreprise-m',
-    isActive: true,
+    id: 'usr-sarah',
+    name: 'Sarah Chen',
+    email: 'sarah@nexuscorp.test',
+    role: 'Member',
+    tenantId: 'org-nexus-corp',
+    initials: 'SC',
+    isActive: false,
+    lastActive: '2h ago',
   },
   {
-    id: 'mem-4',
-    name: 'Camille Laurent',
-    email: 'c.laurent@entreprise-m.io',
-    role: 'Viewer',
-    initials: 'CL',
-    tenantId: 'org-entreprise-m',
+    id: 'usr-marc',
+    name: 'Marc Vane',
+    email: 'marc@vanguard.test',
+    role: 'Admin',
+    tenantId: 'org-vanguard',
+    initials: 'MV',
     isActive: true,
+    lastActive: '12m ago',
   },
 ];

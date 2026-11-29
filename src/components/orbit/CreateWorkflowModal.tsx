@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Workflow } from 'lucide-react';
 import type { Group, WorkflowItem, WorkflowStatus } from '../../types/agent';
@@ -29,7 +29,7 @@ export function CreateWorkflowModal({
   );
 
   const [name, setName] = useState('');
-  const [integrations, setIntegrations] = useState('Stripe · Slack');
+  const [integrations, setIntegrations] = useState('Stripe Â· Slack');
   const [folder, setFolder] = useState<WorkflowItem['folder']>('Finance');
   const [status, setStatus] = useState<WorkflowStatus>('active');
   const [linkedAgentId, setLinkedAgentId] = useState(allAgents[0]?.id || 'r2');
@@ -47,7 +47,7 @@ export function CreateWorkflowModal({
     try {
       await onCreate({
         name: name.trim(),
-        integrations: integrations.trim() || 'Claude Code · Webhook',
+        integrations: integrations.trim() || 'Claude Code Â· Webhook',
         folder,
         status,
         linkedAgentId,
@@ -177,7 +177,7 @@ export function CreateWorkflowModal({
                   type="text"
                   value={integrations}
                   onChange={(e) => setIntegrations(e.target.value)}
-                  placeholder="e.g. Stripe · Netsuite · Slack"
+                  placeholder="e.g. Stripe Â· Netsuite Â· Slack"
                   className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#111317] text-[#111317] dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-white/40"
                 />
               </div>

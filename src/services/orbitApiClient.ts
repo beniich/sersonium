@@ -1,5 +1,6 @@
 import type { OrgMember, Organization } from '../data/organizations';
 import type { BillingCycle, PlanCode, PlanDefinition } from '../data/plans';
+import type { ApprovalItem, Group, RunRecord, WorkflowItem } from '../types/agent';
 
 export interface AuthSessionSnapshot {
   accessToken: string | null;
@@ -35,14 +36,23 @@ export interface SubscriptionStatusResponse {
   tenantId: string;
   planCode: PlanCode;
   planName: string;
-  subscriptionStatus: 'active' | 'trialing' | 'past_due' | 'canceled';
+  subscriptionStatus: 'active' | 'trialing' | 'past_due' | 'canceled' | 'pending' | 'inactive';
+  subscriptionCycle?: BillingCycle;
   hasAccess: boolean;
   quotaUsed: number;
   quotaLimit: number;
   maxUsers: number;
   trialUsed: boolean;
+  trialType?: 'gmail_24h' | 'discovery_10d' | null;
+  gmailTrialUsed?: boolean;
+  gmailTrialEmail?: string | null;
   trialEndsAt: string | null;
+  trialRemainingHours?: number;
+  passDaysLeft?: number;
+  passHoursLeft?: number;
   subscriptionExpiresAt: string | null;
+  googleConnected?: boolean;
+  googleEmail?: string | null;
 }
 
 // Keep all tokens strictly in JS memory (never localStorage / sessionStorage)
@@ -223,6 +233,7 @@ export const authApi = {
     organizationName: string;
     invitationToken?: string;
     planCode?: PlanCode;
+    requireSubscription?: boolean;
   }): Promise<{
     user: OrgMember;
     organization: Organization;
@@ -247,6 +258,8 @@ export const authApi = {
   async login(params: { email: string; password: string }): Promise<{
     user: OrgMember;
     organization: Organization;
+    googleConnected: boolean;
+    googleEmail: string | null;
   }> {
     const res = await fetch('/api/v1/auth/login', {
       method: 'POST',
@@ -260,9 +273,38 @@ export const authApi = {
       csrfToken: string;
       user: OrgMember;
       organization: Organization;
+      googleConnected?: boolean;
+      googleEmail?: string | null;
     }>(res);
     setAuthSession(data);
-    return { user: data.user, organization: data.organization };
+    return {
+      user: data.user,
+      organization: data.organization,
+      googleConnected: Boolean(data.googleConnected),
+      googleEmail: data.googleEmail ?? null,
+    };
+  },
+
+  async me(): Promise<{
+    user: OrgMember;
+    organization: Organization;
+    googleConnected: boolean;
+    googleEmail: string | null;
+  }> {
+    const res = await secureFetch('/api/v1/auth/me');
+    const data = await parseJsonOrThrow<{
+      user: OrgMember;
+      organization: Organization;
+      googleConnected?: boolean;
+      googleEmail?: string | null;
+    }>(res);
+    syncSessionOrganization(data.organization);
+    return {
+      user: data.user,
+      organization: data.organization,
+      googleConnected: Boolean(data.googleConnected),
+      googleEmail: data.googleEmail ?? null,
+    };
   },
 
   async logout(): Promise<void> {
@@ -289,6 +331,53 @@ export const authApi = {
       body: JSON.stringify(params),
     });
     return parseJsonOrThrow(res);
+  },
+
+  async gmailTrial(params: {
+    googleAccessToken?: string;
+    firebaseIdToken?: string;
+    organizationName?: string;
+  }): Promise<{
+    user: OrgMember;
+    organization: Organization;
+    googleConnected: boolean;
+    googleEmail: string;
+    trialActivatedNow: boolean;
+    trialAlreadyUsed: boolean;
+    trialDurationHours: number;
+  }> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+    const res = await fetch('/api/v1/auth/gmail-trial', {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify(params),
+    });
+    const data = await parseJsonOrThrow<{
+      accessToken: string;
+      refreshToken: string;
+      csrfToken: string;
+      user: OrgMember;
+      organization: Organization;
+      googleConnected: boolean;
+      googleEmail: string;
+      trialActivatedNow: boolean;
+      trialAlreadyUsed: boolean;
+      trialDurationHours: number;
+    }>(res);
+    setAuthSession(data);
+    return {
+      user: data.user,
+      organization: data.organization,
+      googleConnected: Boolean(data.googleConnected),
+      googleEmail: data.googleEmail,
+      trialActivatedNow: Boolean(data.trialActivatedNow),
+      trialAlreadyUsed: Boolean(data.trialAlreadyUsed),
+      trialDurationHours: data.trialDurationHours ?? 24,
+    };
   },
 };
 
@@ -381,6 +470,74 @@ export const bridgeApi = {
     syncSessionOrganization(data.organization);
     return data;
   },
+
+  async activateFree(): Promise<{ ok: boolean; organization: Organization }> {
+    const res = await secureFetch('/api/v1/bridge/activate-free', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    const data = await parseJsonOrThrow<{ ok: boolean; organization: Organization }>(res);
+    syncSessionOrganization(data.organization);
+    return data;
+  },
+
+  async activateGmailTrial(params?: {
+    googleAccessToken?: string;
+    firebaseIdToken?: string;
+  }): Promise<{
+    ok: boolean;
+    organization: Organization;
+    googleConnected: boolean;
+    googleEmail: string;
+    trialDurationHours: number;
+  }> {
+    const res = await secureFetch('/api/v1/bridge/activate-gmail-trial', {
+      method: 'POST',
+      body: JSON.stringify(params ?? {}),
+    });
+    const data = await parseJsonOrThrow<{
+      ok: boolean;
+      organization: Organization;
+      googleConnected: boolean;
+      googleEmail: string;
+      trialDurationHours: number;
+    }>(res);
+    syncSessionOrganization(data.organization);
+    return data;
+  },
+
+  async cancelSubscription(): Promise<{ ok: boolean; organization: Organization }> {
+    const res = await secureFetch('/api/v1/bridge/cancel-subscription', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    const data = await parseJsonOrThrow<{ ok: boolean; organization: Organization }>(res);
+    syncSessionOrganization(data.organization);
+    return data;
+  },
+};
+
+export interface WorkspaceStatePayload {
+  organization: Organization;
+  organizations: Organization[];
+  members: OrgMember[];
+  googleConnected: boolean;
+  googleEmail: string | null;
+  groups: Group[];
+  runHistory: RunRecord[];
+  workflows: WorkflowItem[];
+  approvals: ApprovalItem[];
+}
+
+export const workspaceApi = {
+  async getState(): Promise<WorkspaceStatePayload> {
+    const res = await secureFetch('/api/state');
+    const data = await parseJsonOrThrow<WorkspaceStatePayload>(res);
+    if (data.organization) {
+      syncSessionOrganization(data.organization);
+    }
+    return data;
+  },
 };
 
 export const paypalApi = {
@@ -404,6 +561,8 @@ export const paypalApi = {
     amountEur: number;
     currency: 'EUR';
     mode: string;
+    requiresApproval?: boolean;
+    approveUrl?: string | null;
   }> {
     const res = await secureFetch('/api/v1/paypal/create-order', {
       method: 'POST',

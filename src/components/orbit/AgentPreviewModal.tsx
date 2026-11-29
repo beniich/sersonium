@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -69,7 +69,7 @@ export function AgentPreviewModal({
 
     if (format === 'md') {
       const mdContent = [
-        `# Result Preview · ${run.agentName}`,
+        `# Result Preview Â· ${run.agentName}`,
         '',
         `- **Group**: ${run.groupTitle}`,
         `- **Status**: ${run.status}`,
@@ -172,7 +172,7 @@ export function AgentPreviewModal({
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                     {run.groupTitle}
                   </span>
-                  <span className="text-slate-300 dark:text-slate-700">·</span>
+                  <span className="text-slate-300 dark:text-slate-700">Â·</span>
                   <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300">
                     <Sparkles className="w-3 h-3 text-[#D96B43]" />
                     {run.model || 'gemini-3.5-flash-lite'}
@@ -182,7 +182,7 @@ export function AgentPreviewModal({
                   id="agent-preview-title"
                   className="text-base font-bold text-slate-900 dark:text-white truncate mt-0.5"
                 >
-                  Results Preview · {run.agentName}
+                  Results Preview Â· {run.agentName}
                 </h2>
               </div>
             </div>
@@ -274,7 +274,7 @@ export function AgentPreviewModal({
                     <div className="flex items-center gap-2">
                       <div className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse" />
                       <span className="text-xs font-semibold tracking-wider text-slate-300">
-                        Live Render · {run.agentName}
+                        Live Render Â· {run.agentName}
                       </span>
                     </div>
                     <span className="text-[11px] font-mono text-slate-400">
@@ -299,7 +299,7 @@ export function AgentPreviewModal({
                             key={i}
                             className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-200"
                           >
-                            ✓ {item}
+                            âœ“ {item}
                           </div>
                         ))}
                       </div>
@@ -413,7 +413,7 @@ export function AgentPreviewModal({
           {/* Footer */}
           <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-100 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.02]">
             <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-              Duration: {run.durationMs}ms · Model: {run.model || 'gemini-3.5-flash-lite'}
+              Duration: {run.durationMs}ms Â· Model: {run.model || 'gemini-3.5-flash-lite'}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

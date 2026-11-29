@@ -1,8 +1,9 @@
-import React, { useState, useMemo } from 'react';
+﻿import React, { useState, useMemo } from 'react';
 import { Lock, ChevronRight, Loader2 } from 'lucide-react';
 import type {
   ApprovalItem,
   OrchestratorStats,
+  RunRecord,
   TimeframeOption,
   WorkflowItem,
   WorkflowStatus,
@@ -12,6 +13,7 @@ import { WorkflowIcon } from './WorkflowIcon';
 
 interface FieldnoteOverviewProps {
   timeframe: TimeframeOption;
+  runHistory: RunRecord[];
   workflows: WorkflowItem[];
   approvals: ApprovalItem[];
   stats: OrchestratorStats;
@@ -27,6 +29,7 @@ interface FieldnoteOverviewProps {
 
 export function FieldnoteOverview({
   timeframe,
+  runHistory,
   workflows,
   approvals,
   stats,
@@ -67,10 +70,10 @@ export function FieldnoteOverview({
     <div className="flex flex-col gap-3">
       <RunsMatrixChart
         timeframe={timeframe}
-        extraRunsToday={stats.totalRuns}
-        liveSuccessRate={stats.totalRuns > 0 ? stats.successRate : null}
-        liveAgentsRunning={stats.runningCount}
-        liveFailedCount={stats.errorCount}
+        runHistory={runHistory}
+        workflows={workflows}
+        approvals={approvals}
+        stats={stats}
         onOpenRunLog={onOpenRunLog}
       />
 
@@ -333,7 +336,7 @@ export function FieldnoteOverview({
                 >
                   Approve
                 </button>
-                <span>·</span>
+                <span>Â·</span>
                 <button
                   type="button"
                   onClick={() => onBatchDecideApprovals('declined')}

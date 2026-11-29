@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Lock, CheckCircle2, XCircle } from 'lucide-react';
 import type { ApprovalItem } from '../../types/agent';
 

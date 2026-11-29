@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+﻿import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   ChevronDown,
@@ -19,6 +19,7 @@ import type { Group, SensoriumRubrique } from '../../types/agent';
 import { RubriqueIcon } from './RubriqueIcon';
 
 interface ServicesCatalogViewProps {
+  organizationName?: string;
   groups: Group[];
   selectedRubriqueId: string | null;
   selectedPillar: SensoriumRubrique['pillar'] | null;
@@ -29,6 +30,7 @@ interface ServicesCatalogViewProps {
 }
 
 export function ServicesCatalogView({
+  organizationName,
   groups,
   selectedRubriqueId,
   selectedPillar,
@@ -102,13 +104,13 @@ export function ServicesCatalogView({
           <div className="flex flex-wrap items-center gap-2 text-[#8E929C]">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#111317] dark:text-white">
               <Server className="w-3.5 h-3.5 text-[#D96B43]" />
-              SENSORIUM Demo Corp
+              {organizationName || 'SENSORIUM'}
             </span>
-            <span>›</span>
+            <span>â€º</span>
             <span>Frankfurt Datacenter (EU-1 Cluster)</span>
-            <span>›</span>
+            <span>â€º</span>
             <span>Rack #FRA-1</span>
-            <span>›</span>
+            <span>â€º</span>
             <span className="text-emerald-600 dark:text-[#4edea3] font-medium">
               Live Telemetry
             </span>
@@ -314,7 +316,7 @@ export function ServicesCatalogView({
                               </span>
                             </div>
                             <div className="text-[11px] font-mono text-[#8E929C] mt-0.5 truncate">
-                              {svc.latencyMs}ms · {rubrique.cluster}
+                              {svc.latencyMs}ms Â· {rubrique.cluster}
                             </div>
                           </div>
 
@@ -341,7 +343,7 @@ export function ServicesCatalogView({
 
       <div className="text-[11px] text-[#8E929C] text-right font-mono tabular-nums px-1">
         {visibleServicesCount} / {SENSORIUM_TOTAL_SERVICES} service
-        {visibleServicesCount === 1 ? '' : 's'} displayed · {filteredRubriques.length}{' '}
+        {visibleServicesCount === 1 ? '' : 's'} displayed Â· {filteredRubriques.length}{' '}
         {filteredRubriques.length === 1 ? 'category' : 'categories'}
       </div>
     </div>
