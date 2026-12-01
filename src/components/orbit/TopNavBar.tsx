@@ -51,6 +51,7 @@ interface TopNavBarProps {
   pendingApprovalsCount: number;
   membersCount?: number;
   onOpenPreview: () => void;
+  onNavigateToERP?: () => void;
   authUser?: OrgMember | null;
 }
 
@@ -71,6 +72,7 @@ export function TopNavBar({
   pendingApprovalsCount,
   membersCount = 0,
   onOpenPreview,
+  onNavigateToERP,
   authUser = null,
 }: TopNavBarProps) {
   const [isOrgMenuOpen, setIsOrgMenuOpen] = useState(false);
@@ -537,6 +539,19 @@ export function TopNavBar({
             </>
           )}
         </button>
+
+        {onNavigateToERP && (
+          <button
+            type="button"
+            onClick={onNavigateToERP}
+            title="Basculer vers le ERP Global SENSORIUM"
+            data-testid="topbar-erp-button"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#111317] dark:bg-white text-white dark:text-[#111317] hover:opacity-90 text-[11px] font-semibold transition whitespace-nowrap shrink-0 shadow-xs"
+          >
+            <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+            <span>Vue ERP</span>
+          </button>
+        )}
       </div>
     </div>
   );

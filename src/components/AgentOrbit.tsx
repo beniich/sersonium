@@ -1770,6 +1770,7 @@ export default function AgentOrbit({
           pendingApprovalsCount={pendingApprovalsCount}
           membersCount={members.length}
           onOpenPreview={handleOpenFreePreview}
+          onNavigateToERP={onNavigateToERP}
           authUser={authSession.user}
         />
 
