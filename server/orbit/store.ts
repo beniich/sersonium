@@ -1,13 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { initialApprovals, initialWorkflows } from '../src/data/fieldnoteSeed.ts';
-import { initialGroups } from '../src/data/initialGroups.ts';
+import { initialApprovals, initialWorkflows } from '../../src/data/fieldnoteSeed.ts';
+import { initialGroups } from '../../src/data/initialGroups.ts';
 import {
   INITIAL_MEMBERS,
   INITIAL_ORGANIZATIONS,
   type OrgMember,
   type Organization,
-} from '../src/data/organizations.ts';
+} from '../../src/data/organizations.ts';
 import {
   type BillingCycle,
   PLAN_BY_CODE,
@@ -15,7 +15,7 @@ import {
   normalizeBillingCycle,
   normalizePlanCode,
   planCodeToOrgPlanLabel,
-} from '../src/data/plans.ts';
+} from '../../src/data/plans.ts';
 import type {
   Agent,
   AgentIconKey,
@@ -25,15 +25,15 @@ import type {
   WorkflowIconKey,
   WorkflowItem,
   WorkflowStatus,
-} from '../src/types/agent.ts';
+} from '../../src/types/agent.ts';
 import {
   addAgentToGroup,
   applyApprovalDecision,
   createWorkflowItem,
   deleteAgentFromGroups,
   updateAgentInGroups,
-} from '../src/utils/orchestrator.ts';
-import { deriveOrgInitials } from '../src/utils/organizations.ts';
+} from '../../src/utils/orchestrator.ts';
+import { deriveOrgInitials } from '../../src/utils/organizations.ts';
 import type { MemberRole } from './services/jwt.ts';
 
 export interface StoredUser {

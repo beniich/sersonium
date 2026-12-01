@@ -4,8 +4,8 @@ import {
   PLAN_BY_CODE,
   normalizePlanCode,
   planCodeToOrgPlanLabel,
-} from '../../src/data/plans.ts';
-import type { Organization } from '../../src/data/organizations.ts';
+} from '../../../src/data/plans.ts';
+import type { Organization } from '../../../src/data/organizations.ts';
 import {
   type AuthenticatedRequest,
   authenticateToken,

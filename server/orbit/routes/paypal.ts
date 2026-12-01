@@ -7,7 +7,7 @@ import {
   getPlanAmountEur,
   normalizeBillingCycle,
   normalizePlanCode,
-} from '../../src/data/plans.ts';
+} from '../../../src/data/plans.ts';
 import { getPayPalRuntimeConfig, isProductionEnv } from '../config/security.ts';
 import {
   type AuthenticatedRequest,

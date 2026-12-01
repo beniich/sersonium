@@ -133,7 +133,7 @@ async function performRefresh(): Promise<boolean> {
   }
 
   try {
-    const res = await fetch('/api/v1/auth/refresh', {
+    const res = await fetch('/api/orbit-v1/auth/refresh', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -238,7 +238,7 @@ export const authApi = {
     user: OrgMember;
     organization: Organization;
   }> {
-    const res = await fetch('/api/v1/auth/register', {
+    const res = await fetch('/api/orbit-v1/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -261,7 +261,7 @@ export const authApi = {
     googleConnected: boolean;
     googleEmail: string | null;
   }> {
-    const res = await fetch('/api/v1/auth/login', {
+    const res = await fetch('/api/orbit-v1/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -291,7 +291,7 @@ export const authApi = {
     googleConnected: boolean;
     googleEmail: string | null;
   }> {
-    const res = await secureFetch('/api/v1/auth/me');
+    const res = await secureFetch('/api/orbit-v1/auth/me');
     const data = await parseJsonOrThrow<{
       user: OrgMember;
       organization: Organization;
@@ -311,7 +311,7 @@ export const authApi = {
     const tokenToRevoke = refreshToken;
     clearAuthSession();
     try {
-      await fetch('/api/v1/auth/logout', {
+      await fetch('/api/orbit-v1/auth/logout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -326,7 +326,7 @@ export const authApi = {
     googleConnected: boolean;
     googleEmail: string | null;
   }> {
-    const res = await secureFetch('/api/v1/auth/google-link', {
+    const res = await secureFetch('/api/orbit-v1/auth/google-link', {
       method: 'POST',
       body: JSON.stringify(params),
     });
@@ -350,7 +350,7 @@ export const authApi = {
     if (accessToken) {
       headers.Authorization = `Bearer ${accessToken}`;
     }
-    const res = await fetch('/api/v1/auth/gmail-trial', {
+    const res = await fetch('/api/orbit-v1/auth/gmail-trial', {
       method: 'POST',
       headers,
       credentials: 'include',
@@ -388,7 +388,7 @@ export const iamApi = {
     maxUsers: number;
     planCode: PlanCode;
   }> {
-    const res = await secureFetch('/api/v1/iam/members');
+    const res = await secureFetch('/api/orbit-v1/iam/members');
     return parseJsonOrThrow(res);
   },
 
@@ -400,7 +400,7 @@ export const iamApi = {
     invitation: PendingInvitationSummary;
     invitationToken: string;
   }> {
-    const res = await secureFetch('/api/v1/iam/invitations', {
+    const res = await secureFetch('/api/orbit-v1/iam/invitations', {
       method: 'POST',
       body: JSON.stringify(params),
     });
@@ -409,7 +409,7 @@ export const iamApi = {
 
   async revokeInvitation(invitationId: string): Promise<{ ok: boolean; revokedId: string }> {
     const res = await secureFetch(
-      `/api/v1/iam/invitations/${encodeURIComponent(invitationId)}`,
+      `/api/orbit-v1/iam/invitations/${encodeURIComponent(invitationId)}`,
       {
         method: 'DELETE',
       }
@@ -421,7 +421,7 @@ export const iamApi = {
     userId: string,
     role: OrgMember['role']
   ): Promise<{ member: OrgMember }> {
-    const res = await secureFetch(`/api/v1/iam/members/${encodeURIComponent(userId)}/role`, {
+    const res = await secureFetch(`/api/orbit-v1/iam/members/${encodeURIComponent(userId)}/role`, {
       method: 'PATCH',
       body: JSON.stringify({ role }),
     });
@@ -429,7 +429,7 @@ export const iamApi = {
   },
 
   async removeMember(userId: string): Promise<{ ok: boolean; removedId: string }> {
-    const res = await secureFetch(`/api/v1/iam/members/${encodeURIComponent(userId)}`, {
+    const res = await secureFetch(`/api/orbit-v1/iam/members/${encodeURIComponent(userId)}`, {
       method: 'DELETE',
     });
     return parseJsonOrThrow(res);
@@ -440,7 +440,7 @@ export const iamApi = {
     zeroTrustEnforced?: boolean;
     mfaRequired?: boolean;
   }): Promise<{ organization: Organization }> {
-    const res = await secureFetch('/api/v1/iam/onboarding', {
+    const res = await secureFetch('/api/orbit-v1/iam/onboarding', {
       method: 'POST',
       body: JSON.stringify(params),
     });
@@ -452,17 +452,17 @@ export const iamApi = {
 
 export const bridgeApi = {
   async getPlans(): Promise<{ plans: PlanDefinition[] }> {
-    const res = await fetch('/api/v1/bridge/plans');
+    const res = await fetch('/api/orbit-v1/bridge/plans');
     return parseJsonOrThrow(res);
   },
 
   async getSubscriptionStatus(): Promise<SubscriptionStatusResponse> {
-    const res = await secureFetch('/api/v1/bridge/subscription-status');
+    const res = await secureFetch('/api/orbit-v1/bridge/subscription-status');
     return parseJsonOrThrow(res);
   },
 
   async activateTrial(): Promise<{ ok: boolean; organization: Organization }> {
-    const res = await secureFetch('/api/v1/bridge/activate-trial', {
+    const res = await secureFetch('/api/orbit-v1/bridge/activate-trial', {
       method: 'POST',
       body: JSON.stringify({}),
     });
@@ -472,7 +472,7 @@ export const bridgeApi = {
   },
 
   async activateFree(): Promise<{ ok: boolean; organization: Organization }> {
-    const res = await secureFetch('/api/v1/bridge/activate-free', {
+    const res = await secureFetch('/api/orbit-v1/bridge/activate-free', {
       method: 'POST',
       body: JSON.stringify({}),
     });
@@ -491,7 +491,7 @@ export const bridgeApi = {
     googleEmail: string;
     trialDurationHours: number;
   }> {
-    const res = await secureFetch('/api/v1/bridge/activate-gmail-trial', {
+    const res = await secureFetch('/api/orbit-v1/bridge/activate-gmail-trial', {
       method: 'POST',
       body: JSON.stringify(params ?? {}),
     });
@@ -507,7 +507,7 @@ export const bridgeApi = {
   },
 
   async cancelSubscription(): Promise<{ ok: boolean; organization: Organization }> {
-    const res = await secureFetch('/api/v1/bridge/cancel-subscription', {
+    const res = await secureFetch('/api/orbit-v1/bridge/cancel-subscription', {
       method: 'POST',
       body: JSON.stringify({}),
     });
@@ -531,7 +531,7 @@ export interface WorkspaceStatePayload {
 
 export const workspaceApi = {
   async getState(): Promise<WorkspaceStatePayload> {
-    const res = await secureFetch('/api/state');
+    const res = await secureFetch('/api/orbit-v1/state');
     const data = await parseJsonOrThrow<WorkspaceStatePayload>(res);
     if (data.organization) {
       syncSessionOrganization(data.organization);
@@ -547,7 +547,7 @@ export const paypalApi = {
     clientId: string | null;
     currency: 'EUR';
   }> {
-    const res = await fetch('/api/v1/paypal/config');
+    const res = await fetch('/api/orbit-v1/paypal/config');
     return parseJsonOrThrow(res);
   },
 
@@ -564,7 +564,7 @@ export const paypalApi = {
     requiresApproval?: boolean;
     approveUrl?: string | null;
   }> {
-    const res = await secureFetch('/api/v1/paypal/create-order', {
+    const res = await secureFetch('/api/orbit-v1/paypal/create-order', {
       method: 'POST',
       body: JSON.stringify(params),
     });
@@ -575,7 +575,7 @@ export const paypalApi = {
     ok: boolean;
     organization: Organization;
   }> {
-    const res = await secureFetch('/api/v1/paypal/capture-order', {
+    const res = await secureFetch('/api/orbit-v1/paypal/capture-order', {
       method: 'POST',
       body: JSON.stringify({ orderId }),
     });
@@ -588,7 +588,7 @@ export const paypalApi = {
     organization: Organization;
     invoices: InvoiceRecord[];
   }> {
-    const res = await secureFetch('/api/v1/manage/billing/summary');
+    const res = await secureFetch('/api/orbit-v1/manage/billing/summary');
     return parseJsonOrThrow(res);
   },
 };
@@ -598,7 +598,7 @@ export const orgsApi = {
     name: string;
     plan: string;
   }): Promise<{ organization: Organization }> {
-    const res = await secureFetch('/api/v1/orgs', {
+    const res = await secureFetch('/api/orbit-v1/orgs', {
       method: 'POST',
       body: JSON.stringify(params),
     });

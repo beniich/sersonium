@@ -1,0 +1,702 @@
+import express, { type NextFunction, type Request, type Response } from 'express';
+import type {
+  AgentIconKey,
+  WorkflowIconKey,
+  WorkflowItem,
+  WorkflowStatus,
+} from '../../src/types/agent.ts';
+import { createRunRecord } from '../../src/utils/orchestrator.ts';
+import { normalizePlanCode } from '../../src/data/plans.ts';
+import { ACTIVE_MODEL, runAgentWithGemini } from './agentRunner.ts';
+import { getProductionDiagnostics, isProductionEnv } from './config/security.ts';
+import { asyncHandler } from './middleware/asyncHandler.ts';
+import {
+  type AuthenticatedRequest,
+  authenticateToken,
+  csrfProtection,
+  requireTenant,
+} from './middleware/auth.ts';
+import { isPaidSubscriptionExpired, requireTokenQuota } from './middleware/gates.ts';
+import { rateLimit } from './middleware/rateLimit.ts';
+import { authRouter } from './routes/auth.ts';
+import { bridgeRouter, syncTrialCounters } from './routes/bridge.ts';
+import { iamRouter } from './routes/iam.ts';
+import { billingManageRouter, paypalRouter } from './routes/paypal.ts';
+import { securityRouter } from './routes/security.ts';
+import { issueAccessToken, issueCsrfToken } from './services/jwt.ts';
+import {
+  batchDecideApprovalsInStore,
+  clearRunHistoryInStore,
+  createAgentInStore,
+  createOrganizationInStore,
+  createWorkflowInStore,
+  decideApprovalInStore,
+  deductTenantQuotaInStore,
+  deleteAgentInStore,
+  findAgentContext,
+  loadStore,
+  recordAgentRunInStore,
+  recordAuditLog,
+  recordWorkflowRunInStore,
+  resetAllAgentsInStore,
+  setAgentStatusInStore,
+  toPublicMember,
+  updateAgentInStore,
+  updateWorkflowStatusInStore,
+  withStoreTransaction,
+} from './store.ts';
+
+const ALLOWED_ICONS = new Set<AgentIconKey>([
+  'tiktok',
+  'reddit',
+  'instagram',
+  'youtube',
+  'flower',
+  'mail',
+  'figma',
+  'mic',
+  'chart',
+  'stripe',
+  'calendar',
+  'x',
+  'newsletter',
+  'hubspot',
+  'zoom',
+  'doc',
+  'dollar',
+  'message',
+  'google',
+  'spark',
+  'database',
+  'activity',
+  'terminal',
+  'cpu',
+  'lock',
+  'shield',
+  'workflow',
+  'bot',
+  'network',
+  'server',
+]);
+
+function isAiConfigured(): boolean {
+  const key = process.env.GEMINI_API_KEY;
+  return Boolean(key && key.trim().length > 0 && key.trim() !== 'MY_GEMINI_API_KEY');
+}
+
+export function createOrbitApiRouter(): express.Router {
+  const router = express.Router();
+
+  const generalApiLimiter = rateLimit({
+    keyPrefix: 'orbit-api',
+    maxRequests: 240,
+    windowSeconds: 60,
+  });
+
+  router.use(generalApiLimiter);
+
+  // Orbit Health Check
+  router.get('/health', (_req, res) => {
+    res.json({
+      ok: true,
+      environment: process.env.NODE_ENV || 'development',
+      aiConfigured: isAiConfigured(),
+      model: ACTIVE_MODEL,
+      uptimeSeconds: Math.round(process.uptime()),
+      diagnostics: getProductionDiagnostics(),
+    });
+  });
+
+  // Load persisted orchestrator state (requires authenticated session + active/trialing subscription)
+  router.get(
+    '/state',
+    authenticateToken,
+    requireTenant,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const state = await loadStore();
+      const tenantId = req.auth!.tenantId;
+      const org = state.organizations.find((o) => o.id === tenantId);
+      if (!org) {
+        res.status(404).json({ error: 'Organization not found.' });
+        return;
+      }
+
+      const subStatus = org.subscriptionStatus ?? 'active';
+      if (subStatus === 'trialing' && org.trialEndsAt && Date.parse(org.trialEndsAt) <= Date.now()) {
+        res.status(402).json({
+          error:
+            org.trialType === 'gmail_24h'
+              ? 'Your 24-hour Gmail trial has expired. Upgrade to a subscription plan to continue.'
+              : 'Your 10-Day Discovery Pass has expired. Upgrade to continue.',
+          code: 'TRIAL_EXPIRED',
+        });
+        return;
+      }
+      if (subStatus !== 'active' && subStatus !== 'trialing') {
+        res.status(402).json({
+          error: 'An active subscription or 24h Gmail trial is required to unlock workspace data.',
+          code: 'SUBSCRIPTION_REQUIRED',
+        });
+        return;
+      }
+      if (isPaidSubscriptionExpired(org)) {
+        res.status(402).json({
+          error: 'Your subscription period has expired. Renew your plan to unlock workspace data.',
+          code: 'SUBSCRIPTION_EXPIRED',
+        });
+        return;
+      }
+
+      const syncedOrg = syncTrialCounters(org);
+      const currentUser = state.users.find((u) => u.id === req.auth!.sub);
+      const members = state.users
+        .filter((u) => u.tenantId === tenantId && u.isActive)
+        .map(toPublicMember);
+
+      res.json({
+        organization: syncedOrg,
+        organizations: [syncedOrg],
+        members,
+        googleConnected: Boolean(currentUser?.googleConnected),
+        googleEmail: currentUser?.googleEmail ?? null,
+        groups: state.groups,
+        runHistory: state.runHistory,
+        workflows: state.workflows,
+        approvals: state.approvals,
+        aiConfigured: isAiConfigured(),
+        model: ACTIVE_MODEL,
+        diagnostics: getProductionDiagnostics(),
+      });
+    })
+  );
+
+  // Orbit v1 Routers
+  router.use('/auth', authRouter);
+  router.use('/iam', iamRouter);
+  router.use('/bridge', bridgeRouter);
+  router.use('/paypal', paypalRouter);
+  router.use('/manage', billingManageRouter);
+  router.use('/security', securityRouter);
+
+  // Authenticated Tenant Organization Creation & Switching
+  router.get(
+    '/orgs',
+    authenticateToken,
+    requireTenant,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const store = await loadStore();
+      const userOrgs = store.organizations.filter((o) => o.id === req.auth!.tenantId);
+      res.json({
+        organizations: userOrgs,
+        activeOrgId: req.auth!.tenantId,
+      });
+    })
+  );
+
+  router.post(
+    '/orgs',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+      const rawPlan = typeof body.plan === 'string' ? body.plan : 'FREE';
+      const planCode = normalizePlanCode(rawPlan);
+
+      if (!name) {
+        res.status(400).json({ error: 'Organization name is required.' });
+        return;
+      }
+
+      const org = await createOrganizationInStore({
+        name,
+        planCode,
+        ownerUserId: req.auth!.sub,
+      });
+
+      const updatedUser = await withStoreTransaction((state) => {
+        const u = state.users.find((user) => user.id === req.auth!.sub);
+        if (!u) return null;
+        u.tenantId = org.id;
+        u.role = 'Owner';
+        recordAuditLog(state, {
+          tenantId: org.id,
+          actorId: u.id,
+          action: 'ORG_SWITCHED_ON_CREATE',
+          target: org.id,
+        });
+        return u;
+      });
+
+      if (!updatedUser) {
+        res.status(404).json({ error: 'User not found.' });
+        return;
+      }
+
+      const accessToken = issueAccessToken(updatedUser);
+      const csrfToken = issueCsrfToken(updatedUser.id);
+
+      res.status(201).json({
+        organization: org,
+        accessToken,
+        csrfToken,
+      });
+    })
+  );
+
+  // Create a new agent
+  router.post(
+    '/agents',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const groupId = typeof body.groupId === 'string' ? body.groupId.trim() : '';
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const description = typeof body.description === 'string' ? body.description.trim() : '';
+      const platform = typeof body.platform === 'string' ? body.platform.trim() : '';
+      const highlighted = Boolean(body.highlighted);
+      const rawIcon = typeof body.icon === 'string' ? (body.icon as AgentIconKey) : 'spark';
+      const icon: AgentIconKey = ALLOWED_ICONS.has(rawIcon) ? rawIcon : 'spark';
+
+      if (!groupId || !name || name.length > 80) {
+        res.status(400).json({ error: 'Valid groupId and agent name (1-80 chars) are required.' });
+        return;
+      }
+
+      const { agent, state } = await createAgentInStore({
+        groupId,
+        name,
+        description: description.slice(0, 500),
+        icon,
+        highlighted,
+        platform: platform.slice(0, 40),
+      });
+
+      if (!agent) {
+        res.status(404).json({ error: `Group "${groupId}" not found.` });
+        return;
+      }
+
+      res.status(201).json({ agent, groups: state.groups });
+    })
+  );
+
+  // Update an existing agent
+  router.patch(
+    '/agents/:id',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const agentId = req.params.id;
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : undefined;
+      const description =
+        typeof body.description === 'string' ? body.description.trim().slice(0, 500) : undefined;
+      const highlighted = typeof body.highlighted === 'boolean' ? body.highlighted : undefined;
+
+      if (name !== undefined && name.length === 0) {
+        res.status(400).json({ error: 'Agent name cannot be empty.' });
+        return;
+      }
+
+      const { agent, state } = await updateAgentInStore(agentId, {
+        name,
+        description,
+        highlighted,
+      });
+
+      if (!agent) {
+        res.status(404).json({ error: 'Agent not found.' });
+        return;
+      }
+
+      res.json({ agent, groups: state.groups });
+    })
+  );
+
+  // Delete an agent
+  router.delete(
+    '/agents/:id',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const { deleted, state } = await deleteAgentInStore(req.params.id);
+      if (!deleted) {
+        res.status(404).json({ error: 'Agent not found.' });
+        return;
+      }
+      res.json({ groups: state.groups });
+    })
+  );
+
+  // Reset all agents
+  router.post(
+    '/agents/reset-all',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (_req: AuthenticatedRequest, res) => {
+      const nextState = await resetAllAgentsInStore();
+      res.json({ groups: nextState.groups });
+    })
+  );
+
+  // Reset one agent
+  router.post(
+    '/agents/:id/reset',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const state = await loadStore();
+      if (!findAgentContext(state, req.params.id)) {
+        res.status(404).json({ error: 'Agent not found.' });
+        return;
+      }
+      const nextState = await setAgentStatusInStore(req.params.id, 'idle');
+      res.json({ groups: nextState.groups });
+    })
+  );
+
+  // Execute an agent
+  router.post(
+    '/agents/:id/run',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    requireTokenQuota,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const agentId = req.params.id;
+      const state = await loadStore();
+      const ctx = findAgentContext(state, agentId);
+      if (!ctx) {
+        res.status(404).json({ error: 'Agent not found.' });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const userBrief = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 1500) : '';
+
+      const result = await runAgentWithGemini({
+        agent: ctx.agent,
+        group: ctx.group,
+        userBrief,
+      });
+
+      const tsLabel = new Date().toLocaleTimeString();
+
+      if (result.ok) {
+        const logs = [
+          `[${tsLabel}] POST /api/orbit-v1/agents/${ctx.agent.id}/run`,
+          `[${tsLabel}] Model: ${result.model}`,
+          `[${tsLabel}] 200 OK (${result.durationMs}ms)`,
+          `[${tsLabel}] ${result.summary}`,
+        ];
+
+        const run = createRunRecord({
+          agentId: ctx.agent.id,
+          agentName: ctx.agent.name,
+          groupId: ctx.group.id,
+          groupTitle: ctx.group.title,
+          status: 'success',
+          durationMs: result.durationMs,
+          summary: result.summary,
+          logs,
+          prompt: userBrief || undefined,
+          deliverables: result.deliverables,
+          nextActions: result.nextActions,
+          model: result.model,
+        });
+
+        const nextState = await recordAgentRunInStore(run);
+        const updatedOrg = await deductTenantQuotaInStore(req.auth!.tenantId, 1);
+        res.json({
+          run,
+          groups: nextState.groups,
+          runHistory: nextState.runHistory,
+          organization: updatedOrg,
+        });
+        return;
+      }
+
+      const logs = [
+        `[${tsLabel}] POST /api/orbit-v1/agents/${ctx.agent.id}/run`,
+        `[${tsLabel}] Error ${result.statusCode} (${result.durationMs}ms)`,
+        `[${tsLabel}] ${result.error}`,
+      ];
+
+      const run = createRunRecord({
+        agentId: ctx.agent.id,
+        agentName: ctx.agent.name,
+        groupId: ctx.group.id,
+        groupTitle: ctx.group.title,
+        status: 'error',
+        durationMs: result.durationMs,
+        summary: result.error,
+        logs,
+        prompt: userBrief || undefined,
+      });
+
+      const nextState = await recordAgentRunInStore(run);
+      res.status(result.statusCode).json({
+        error: result.error,
+        run,
+        groups: nextState.groups,
+        runHistory: nextState.runHistory,
+      });
+    })
+  );
+
+  // Clear run history
+  router.delete(
+    '/runs',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (_req: AuthenticatedRequest, res) => {
+      const nextState = await clearRunHistoryInStore();
+      res.json({ runHistory: nextState.runHistory });
+    })
+  );
+
+  // Create workflow
+  router.post(
+    '/workflows',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+      const integrations =
+        typeof body.integrations === 'string' ? body.integrations.trim().slice(0, 80) : '';
+      const rawFolder = typeof body.folder === 'string' ? body.folder : 'Finance';
+      const folder: WorkflowItem['folder'] =
+        rawFolder === 'People ops' || rawFolder === 'IT & access' ? rawFolder : 'Finance';
+      const subfolder =
+        typeof body.subfolder === 'string' ? body.subfolder.trim().slice(0, 60) : undefined;
+      const rawStatus = typeof body.status === 'string' ? body.status : 'active';
+      const status: WorkflowStatus =
+        rawStatus === 'paused' || rawStatus === 'draft' ? rawStatus : 'active';
+      const rawIcon = typeof body.icon === 'string' ? body.icon : 'spark';
+      const allowedWorkflowIcons = new Set<WorkflowIconKey>([
+        'invoice',
+        'user',
+        'shield',
+        'calendar',
+        'wallet',
+        'spark',
+      ]);
+      const icon: WorkflowIconKey = allowedWorkflowIcons.has(rawIcon as WorkflowIconKey)
+        ? (rawIcon as WorkflowIconKey)
+        : 'spark';
+      const linkedAgentId =
+        typeof body.linkedAgentId === 'string' && body.linkedAgentId.trim()
+          ? body.linkedAgentId.trim()
+          : 'or1';
+      const description =
+        typeof body.description === 'string' ? body.description.trim().slice(0, 500) : '';
+
+      if (!name) {
+        res.status(400).json({ error: 'Workflow name is required.' });
+        return;
+      }
+
+      const { workflow, state } = await createWorkflowInStore({
+        name,
+        integrations,
+        folder,
+        subfolder,
+        status,
+        icon,
+        linkedAgentId,
+        description,
+      });
+
+      res.status(201).json({ workflow, workflows: state.workflows });
+    })
+  );
+
+  // Update workflow status
+  router.patch(
+    '/workflows/:id',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const rawStatus = typeof body.status === 'string' ? body.status : '';
+      if (rawStatus !== 'active' && rawStatus !== 'paused' && rawStatus !== 'draft') {
+        res.status(400).json({ error: 'Valid status (active, paused, draft) is required.' });
+        return;
+      }
+
+      const { workflow, state } = await updateWorkflowStatusInStore(req.params.id, rawStatus);
+      if (!workflow) {
+        res.status(404).json({ error: 'Workflow not found.' });
+        return;
+      }
+
+      res.json({ workflow, workflows: state.workflows });
+    })
+  );
+
+  // Run workflow
+  router.post(
+    '/workflows/:id/run',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    requireTokenQuota,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const state = await loadStore();
+      const workflow = state.workflows.find((w) => w.id === req.params.id);
+      if (!workflow) {
+        res.status(404).json({ error: 'Workflow not found.' });
+        return;
+      }
+
+      const ctx =
+        findAgentContext(state, workflow.linkedAgentId) ??
+        findAgentContext(state, 'or1') ??
+        (state.groups[0]?.agents[0]
+          ? { agent: state.groups[0].agents[0], group: state.groups[0] }
+          : null);
+
+      if (!ctx) {
+        res.status(500).json({ error: 'No orchestration agent available to run workflow.' });
+        return;
+      }
+
+      const result = await runAgentWithGemini({
+        agent: ctx.agent,
+        group: ctx.group,
+        userBrief: `Execute Fieldnote workflow "${workflow.name}" (${workflow.integrations} · folder: ${workflow.folder}). ${workflow.description}`,
+      });
+
+      const tsLabel = new Date().toLocaleTimeString();
+
+      if (result.ok) {
+        const logs = [
+          `[${tsLabel}] POST /api/orbit-v1/workflows/${workflow.id}/run`,
+          `[${tsLabel}] Orchestrated by ${ctx.agent.name} (${ctx.group.title}) · ${result.model}`,
+          `[${tsLabel}] 200 OK (${result.durationMs}ms)`,
+          `[${tsLabel}] ${result.summary}`,
+        ];
+
+        const run = createRunRecord({
+          agentId: ctx.agent.id,
+          agentName: `${workflow.name} · ${ctx.agent.name}`,
+          groupId: ctx.group.id,
+          groupTitle: workflow.folder,
+          status: 'success',
+          durationMs: result.durationMs,
+          summary: result.summary,
+          logs,
+          deliverables: result.deliverables,
+          nextActions: result.nextActions,
+          model: result.model,
+        });
+
+        const nextState = await recordWorkflowRunInStore(workflow.id, run);
+        const updatedOrg = await deductTenantQuotaInStore(req.auth!.tenantId, 1);
+        res.json({
+          run,
+          workflows: nextState.workflows,
+          groups: nextState.groups,
+          runHistory: nextState.runHistory,
+          organization: updatedOrg,
+        });
+        return;
+      }
+
+      const logs = [
+        `[${tsLabel}] POST /api/orbit-v1/workflows/${workflow.id}/run`,
+        `[${tsLabel}] Error ${result.statusCode} (${result.durationMs}ms)`,
+        `[${tsLabel}] ${result.error}`,
+      ];
+
+      const run = createRunRecord({
+        agentId: ctx.agent.id,
+        agentName: `${workflow.name} · ${ctx.agent.name}`,
+        groupId: ctx.group.id,
+        groupTitle: workflow.folder,
+        status: 'error',
+        durationMs: result.durationMs,
+        summary: result.error,
+        logs,
+      });
+
+      const nextState = await recordWorkflowRunInStore(workflow.id, run);
+      res.status(result.statusCode).json({
+        error: result.error,
+        run,
+        workflows: nextState.workflows,
+        groups: nextState.groups,
+        runHistory: nextState.runHistory,
+      });
+    })
+  );
+
+  // Approvals
+  router.post(
+    '/approvals/:id/decide',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const decision = body.decision;
+      if (decision !== 'approved' && decision !== 'declined') {
+        res.status(400).json({ error: 'decision must be "approved" or "declined".' });
+        return;
+      }
+
+      const { approval, state } = await decideApprovalInStore(req.params.id, decision);
+      if (!approval) {
+        res.status(404).json({ error: 'Approval item not found.' });
+        return;
+      }
+
+      res.json({ approval, approvals: state.approvals });
+    })
+  );
+
+  router.post(
+    '/approvals/batch',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const decision = body.decision;
+      if (decision !== 'approved' && decision !== 'declined') {
+        res.status(400).json({ error: 'decision must be "approved" or "declined".' });
+        return;
+      }
+      const nextState = await batchDecideApprovalsInStore(decision);
+      res.json({ approvals: nextState.approvals });
+    })
+  );
+
+  // Scoped JSON error handler for /api/orbit-v1
+  router.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const message = err instanceof Error ? err.message : 'Internal server error.';
+    console.error('[orbit-api-error]', {
+      message,
+      ...(isProductionEnv() ? {} : { stack: err instanceof Error ? err.stack : undefined }),
+    });
+    if (res.headersSent) return;
+    res.status(500).json({
+      error: isProductionEnv() ? 'Internal server error.' : message,
+    });
+  });
+
+  return router;
+}
+

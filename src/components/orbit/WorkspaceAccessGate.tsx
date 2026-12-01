@@ -146,6 +146,25 @@ export function WorkspaceAccessGate({
     }
   };
 
+  const handleQuickDemoRegister = async () => {
+    setAuthError(null);
+    setAuthBusy(true);
+    try {
+      const suffix = Date.now().toString(36).slice(-5);
+      await onRegisterUser({
+        name: 'Demo Operator',
+        email: `demo.${suffix}@sensorium.local`,
+        password: `DemoPass!${suffix}99`,
+        organizationName: `Demo Workspace ${suffix.toUpperCase()}`,
+        requireSubscription: true,
+      });
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Unable to create demo account.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const handleActivateTrial = async () => {
     setSubBusy(true);
     setSubError(null);
@@ -470,6 +489,18 @@ export function WorkspaceAccessGate({
                       ? 'Create account & continue'
                       : 'Sign in'}
                 </button>
+
+                {authTab === 'register' && (
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void handleQuickDemoRegister()}
+                    className="w-full py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300/70 dark:border-amber-400/30 text-amber-800 dark:text-amber-200 text-[11px] font-semibold hover:bg-amber-100/80 dark:hover:bg-amber-500/20 disabled:opacity-50 transition flex items-center justify-center gap-1.5"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Créer un compte démo rapide</span>
+                  </button>
+                )}
               </form>
               </div>
             )}

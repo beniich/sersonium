@@ -1,7 +1,7 @@
 import type { NextFunction, Response } from 'express';
 import { isProductionEnv } from '../config/security.ts';
-import { PLAN_BY_CODE, type PlanCode, normalizePlanCode } from '../../src/data/plans.ts';
-import type { Organization } from '../../src/data/organizations.ts';
+import { PLAN_BY_CODE, type PlanCode, normalizePlanCode } from '../../../src/data/plans.ts';
+import type { Organization } from '../../../src/data/organizations.ts';
 import { loadStore } from '../store.ts';
 import type { AuthenticatedRequest } from './auth.ts';
 

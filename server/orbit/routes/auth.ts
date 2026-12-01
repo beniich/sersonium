@@ -1,6 +1,6 @@
 import express from 'express';
-import { deriveOrgInitials } from '../../src/utils/organizations.ts';
-import { type PlanCode, PLAN_BY_CODE, normalizePlanCode, planCodeToOrgPlanLabel } from '../../src/data/plans.ts';
+import { deriveOrgInitials } from '../../../src/utils/organizations.ts';
+import { type PlanCode, PLAN_BY_CODE, normalizePlanCode, planCodeToOrgPlanLabel } from '../../../src/data/plans.ts';
 import {
   type AuthenticatedRequest,
   authenticateToken,

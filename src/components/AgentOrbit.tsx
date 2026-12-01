@@ -598,7 +598,7 @@ export default function AgentOrbit({
     setLastRun(null);
     setRunError(null);
     const ts = new Date().toLocaleTimeString();
-    setRunLogs([`[${ts}] Calling POST /api/agents/${agent.id}/run...`]);
+    setRunLogs([`[${ts}] Calling POST /api/orbit-v1/agents/${agent.id}/run...`]);
 
     setGroups((prev) =>
       updateAgentInGroups(prev, agent.id, (a) => ({ ...a, status: 'running' }))
@@ -609,7 +609,7 @@ export default function AgentOrbit({
     }, 220);
 
     try {
-      const response = await secureFetch(`/api/agents/${encodeURIComponent(agent.id)}/run`, {
+      const response = await secureFetch(`/api/orbit-v1/agents/${encodeURIComponent(agent.id)}/run`, {
         method: 'POST',
         body: JSON.stringify({ prompt }),
       });
@@ -684,7 +684,7 @@ export default function AgentOrbit({
     }
 
     try {
-      const res = await secureFetch(`/api/agents/${encodeURIComponent(agentId)}/reset`, {
+      const res = await secureFetch(`/api/orbit-v1/agents/${encodeURIComponent(agentId)}/reset`, {
         method: 'POST',
       });
       if (res.ok) {
@@ -718,7 +718,7 @@ export default function AgentOrbit({
 
   const handleResetAllAgents = async (): Promise<boolean> => {
     try {
-      const res = await secureFetch('/api/agents/reset-all', { method: 'POST' });
+      const res = await secureFetch('/api/orbit-v1/agents/reset-all', { method: 'POST' });
       if (res.ok) {
         const data = (await res.json()) as { groups?: Group[] };
         if (Array.isArray(data.groups)) {
@@ -746,7 +746,7 @@ export default function AgentOrbit({
     agentId: string,
     updates: { name: string; description: string; highlighted: boolean }
   ) => {
-    const res = await secureFetch(`/api/agents/${encodeURIComponent(agentId)}`, {
+    const res = await secureFetch(`/api/orbit-v1/agents/${encodeURIComponent(agentId)}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
     });
@@ -760,7 +760,7 @@ export default function AgentOrbit({
   };
 
   const handleDeleteAgent = async (agentId: string) => {
-    const res = await secureFetch(`/api/agents/${encodeURIComponent(agentId)}`, {
+    const res = await secureFetch(`/api/orbit-v1/agents/${encodeURIComponent(agentId)}`, {
       method: 'DELETE',
     });
     if (res.ok) {
@@ -781,7 +781,7 @@ export default function AgentOrbit({
     highlighted: boolean;
     platform: string;
   }) => {
-    const res = await secureFetch('/api/agents', {
+    const res = await secureFetch('/api/orbit-v1/agents', {
       method: 'POST',
       body: JSON.stringify(params),
     });
@@ -806,7 +806,7 @@ export default function AgentOrbit({
     linkedAgentId: string;
     description: string;
   }) => {
-    const res = await secureFetch('/api/workflows', {
+    const res = await secureFetch('/api/orbit-v1/workflows', {
       method: 'POST',
       body: JSON.stringify(params),
     });
@@ -826,7 +826,7 @@ export default function AgentOrbit({
   };
 
   const handleToggleWorkflowStatus = async (workflowId: string, nextStatus: WorkflowStatus) => {
-    const res = await secureFetch(`/api/workflows/${encodeURIComponent(workflowId)}`, {
+    const res = await secureFetch(`/api/orbit-v1/workflows/${encodeURIComponent(workflowId)}`, {
       method: 'PATCH',
       body: JSON.stringify({ status: nextStatus }),
     });
@@ -843,7 +843,7 @@ export default function AgentOrbit({
     if (runningWorkflowId) return;
     setRunningWorkflowId(workflow.id);
     try {
-      const res = await secureFetch(`/api/workflows/${encodeURIComponent(workflow.id)}/run`, {
+      const res = await secureFetch(`/api/orbit-v1/workflows/${encodeURIComponent(workflow.id)}/run`, {
         method: 'POST',
       });
       const data = (await res.json()) as {
@@ -889,7 +889,7 @@ export default function AgentOrbit({
   ) => {
     setDecidingApprovalId(approvalId);
     try {
-      const res = await secureFetch(`/api/approvals/${encodeURIComponent(approvalId)}/decide`, {
+      const res = await secureFetch(`/api/orbit-v1/approvals/${encodeURIComponent(approvalId)}/decide`, {
         method: 'POST',
         body: JSON.stringify({ decision }),
       });
@@ -910,7 +910,7 @@ export default function AgentOrbit({
   };
 
   const handleBatchDecideApprovals = async (decision: 'approved' | 'declined') => {
-    const res = await secureFetch('/api/approvals/batch', {
+    const res = await secureFetch('/api/orbit-v1/approvals/batch', {
       method: 'POST',
       body: JSON.stringify({ decision }),
     });
@@ -928,7 +928,7 @@ export default function AgentOrbit({
   };
 
   const handleClearHistory = async () => {
-    const res = await secureFetch('/api/runs', { method: 'DELETE' });
+    const res = await secureFetch('/api/orbit-v1/runs', { method: 'DELETE' });
     if (res.ok) {
       setRunHistory([]);
     } else {

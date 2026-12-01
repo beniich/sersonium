@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import type { Agent, Group } from '../src/types/agent.ts';
+import type { Agent, Group } from '../../src/types/agent.ts';
 
 export const ACTIVE_MODEL = 'gemini-4-hydrogen';
 

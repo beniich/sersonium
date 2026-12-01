@@ -1,5 +1,5 @@
 import express from 'express';
-import { PLAN_BY_CODE, normalizePlanCode } from '../../src/data/plans.ts';
+import { PLAN_BY_CODE, normalizePlanCode } from '../../../src/data/plans.ts';
 import {
   type AuthenticatedRequest,
   authenticateToken,

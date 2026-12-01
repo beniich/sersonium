@@ -334,6 +334,26 @@ export function TopBarModals({
     }
   };
 
+  const handleQuickDemoRegister = async () => {
+    setAuthError(null);
+    setAuthBusy(true);
+    try {
+      const suffix = Date.now().toString(36).slice(-5);
+      await onRegisterUser({
+        name: 'Demo Operator',
+        email: `demo.${suffix}@sensorium.local`,
+        password: `DemoPass!${suffix}99`,
+        organizationName: `Demo Workspace ${suffix.toUpperCase()}`,
+        requireSubscription: true,
+      });
+      onClose();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Unable to create demo account.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const handleActivateTrial = async () => {
     if (!authUser) {
       onSwitchToModal('signup');
@@ -1574,25 +1594,39 @@ export function TopBarModals({
 
                 {authError && <p className="text-[11px] text-rose-500">{authError}</p>}
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/[0.08]">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="px-3.5 py-2 rounded-xl text-xs font-medium text-[#8E929C]"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={authBusy}
-                    className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-[#111317] text-xs font-semibold disabled:opacity-50"
-                  >
-                    {authBusy
-                      ? 'Processing...'
-                      : authTab === 'register'
-                        ? 'Create my account'
-                        : 'Sign in'}
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-white/[0.08]">
+                  {authTab === 'register' ? (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={() => void handleQuickDemoRegister()}
+                      className="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300/70 dark:border-amber-400/30 text-amber-800 dark:text-amber-200 text-xs font-semibold hover:bg-amber-100/80 dark:hover:bg-amber-500/20 disabled:opacity-50 transition"
+                    >
+                      Créer un compte démo rapide
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-3.5 py-2 rounded-xl text-xs font-medium text-[#8E929C]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={authBusy}
+                      className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-[#111317] text-xs font-semibold disabled:opacity-50"
+                    >
+                      {authBusy
+                        ? 'Processing...'
+                        : authTab === 'register'
+                          ? 'Create my account'
+                          : 'Sign in'}
+                    </button>
+                  </div>
                 </div>
               </form>
               </div>
