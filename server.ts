@@ -165,9 +165,25 @@ sensorium_system_uptime_seconds ${snapshot.uptimeSeconds}
   app.use("/api", orbitRoutes);
   app.use("/api/v1/orbit", orbitRoutes);
 
-  // Route Webhook PayPal directe avec vérification obligatoire de la signature cryptographique (VULN-01 mitigée)
-  app.post("/webhooks/paypal", express.json(), async (req, res) => {
+  // Route Webhook PayPal directe : route automatiquement vers Orbit si custom_id/subscription appartient à Orbit, sinon ERP
+  app.post("/webhooks/paypal", express.json(), async (req, res, next) => {
     try {
+      const resData = req.body?.resource ?? {};
+      const customId = typeof resData.custom_id === "string" ? resData.custom_id.trim() : "";
+      const subId = typeof resData.id === "string" ? resData.id.trim() : typeof resData.billing_agreement_id === "string" ? resData.billing_agreement_id.trim() : "";
+
+      if (customId.startsWith("org-") || subId) {
+        const { loadStore } = await import("./server/orbit/store.js");
+        const orbitStore = await loadStore();
+        const isOrbitTenant =
+          (customId && orbitStore.organizations.some((o) => o.id === customId)) ||
+          (subId && orbitStore.organizations.some((o) => o.paypalSubscriptionId === subId));
+        if (isOrbitTenant || customId.startsWith("org-")) {
+          const { unifiedPayPalWebhookHandler } = await import("./server/orbit/routes/paypal.js");
+          return unifiedPayPalWebhookHandler(req, res, next);
+        }
+      }
+
       const { payPalSubscriptionService } = await import("./server/services/paypal.subscription.service.js");
       const headers = {
         "paypal-transmission-id": (req.headers["paypal-transmission-id"] as string) || "",
@@ -600,7 +616,10 @@ sensorium_system_uptime_seconds ${snapshot.uptimeSeconds}
   // Vite middleware for development or fallback if dist not built
   const distPath = path.join(process.cwd(), "dist");
   const distIndexHtml = path.join(distPath, "index.html");
-  const isProduction = process.env.NODE_ENV === "production" && fs.existsSync(distIndexHtml);
+  const isProduction =
+    process.env.FORCE_VITE_DEV !== "true" &&
+    process.env.NODE_ENV === "production" &&
+    fs.existsSync(distIndexHtml);
 
   if (!isProduction) {
     const vite = await createViteServer({

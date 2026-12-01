@@ -119,10 +119,7 @@ export default function AgentOrbit({
   user,
 }: AgentOrbitProps) {
   const themeContext = useTheme();
-  const effectiveUser = useMemo(() => {
-    if (user) return user;
-    return authService.getSession().user;
-  }, [user]);
+  const syncedFirebaseUidRef = useRef<string | null>(null);
 
   const [localIsDark, setLocalIsDark] = useState<boolean>(() => {
     if (isDarkProp !== undefined) return isDarkProp;
@@ -366,6 +363,23 @@ export default function AgentOrbit({
   };
 
   useEffect(() => {
+    if (
+      user &&
+      typeof user.getIdToken === 'function' &&
+      !authSession.isAuthenticated &&
+      syncedFirebaseUidRef.current !== user.uid
+    ) {
+      syncedFirebaseUidRef.current = user.uid;
+      void user
+        .getIdToken()
+        .then((firebaseIdToken: string) => handleGmailTrial({ firebaseIdToken }))
+        .catch(() => {
+          // User can still sign in or start trial manually from WorkspaceAccessGate
+        });
+    }
+  }, [user, authSession.isAuthenticated]);
+
+  useEffect(() => {
     if (isWorkspaceUnlocked) {
       void hydrateState();
     } else {
@@ -569,7 +583,9 @@ export default function AgentOrbit({
   };
 
   const handleLogoutUser = async () => {
+    syncedFirebaseUidRef.current = user?.uid ?? '__logged_out__';
     await Promise.all([authApi.logout(), signOutGoogle()]);
+    authService.logout();
     setOrganizations([]);
     setActiveOrgId('');
     setMembers([]);

@@ -21,6 +21,33 @@ router.post("/create-order", authenticateToken, requireTenant, csrfProtection, c
 router.post("/capture-order", authenticateToken, requireTenant, csrfProtection, captureSubscriptionOrder);
 
 // Réception du Webhook PayPal (asynchrone, validé par signature PayPal)
-router.post("/webhook", handlePayPalWebhook);
+// Délègue automatiquement vers Orbit si le tenant/abonnement appartient à Orbit
+router.post("/webhook", async (req, res, next) => {
+  try {
+    const resData = req.body?.resource ?? {};
+    const customId = typeof resData.custom_id === "string" ? resData.custom_id.trim() : "";
+    const subId =
+      typeof resData.id === "string"
+        ? resData.id.trim()
+        : typeof resData.billing_agreement_id === "string"
+          ? resData.billing_agreement_id.trim()
+          : "";
+
+    if (customId.startsWith("org-") || subId) {
+      const { loadStore } = await import("../../orbit/store.js");
+      const orbitStore = await loadStore();
+      const isOrbitTenant =
+        (customId && orbitStore.organizations.some((o) => o.id === customId)) ||
+        (subId && orbitStore.organizations.some((o) => o.paypalSubscriptionId === subId));
+      if (isOrbitTenant || customId.startsWith("org-")) {
+        const { unifiedPayPalWebhookHandler } = await import("../../orbit/routes/paypal.js");
+        return unifiedPayPalWebhookHandler(req, res, next);
+      }
+    }
+    return handlePayPalWebhook(req, res);
+  } catch (err) {
+    return next(err);
+  }
+});
 
 export default router;
