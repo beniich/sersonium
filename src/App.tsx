@@ -915,7 +915,7 @@ export default function App() {
           <LanguageContext.Provider value={languageContextValue}>
             <NavigationContextBridge setActivePage={setActivePage} setActiveItemId={setActiveItemId} />
             {isFieldnoteStandalone ? (
-              <div className="w-full min-h-screen bg-[#E7E9ED] dark:bg-[#07090E] p-2 sm:p-4 md:p-6 flex items-center justify-center select-none transition-colors duration-200">
+              <div className="w-full min-h-screen bg-[#E7E9ED] dark:bg-[#07090E] transition-colors duration-200">
                 <Suspense fallback={
                   <div className="min-h-[50vh] flex items-center justify-center text-slate-500">
                     <Loader2 className="w-8 h-8 animate-spin text-orange-500 mb-2" />

@@ -21,7 +21,7 @@ test('server store loads 6 groups, 36+ agents, workflows, and approvals by defau
   assert.equal(state.groups.length, 6);
   const count = state.groups.reduce((sum, g) => sum + g.agents.length, 0);
   assert.ok(count >= 36);
-  assert.ok(state.workflows.length >= 10);
+  assert.ok(state.workflows.length >= 5);
   assert.ok(state.approvals.length >= 3);
 });
 

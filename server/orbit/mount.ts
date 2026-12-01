@@ -21,7 +21,7 @@ import { rateLimit } from './middleware/rateLimit.ts';
 import { authRouter } from './routes/auth.ts';
 import { bridgeRouter, syncTrialCounters } from './routes/bridge.ts';
 import { iamRouter } from './routes/iam.ts';
-import { billingManageRouter, paypalRouter } from './routes/paypal.ts';
+import { billingManageRouter, paypalRouter, unifiedPayPalWebhookHandler } from './routes/paypal.ts';
 import { securityRouter } from './routes/security.ts';
 import { issueAccessToken, issueCsrfToken } from './services/jwt.ts';
 import {
@@ -699,4 +699,14 @@ export function createOrbitApiRouter(): express.Router {
 
   return router;
 }
+
+export async function createOrbitTestApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '512kb' }));
+  app.use('/api/orbit-v1', createOrbitApiRouter());
+  app.post('/webhooks/paypal', unifiedPayPalWebhookHandler);
+  return app;
+}
+
 

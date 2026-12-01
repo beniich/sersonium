@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
-import { createAppServer } from '../../server.ts';
+import { createOrbitTestApp } from './mount.ts';
 import { hashPassword, verifyPassword } from './services/password.ts';
 import {
   issueAccessToken,
@@ -60,7 +60,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
   await fs.rm(STORE_FILE, { force: true });
   resetMemoryCacheForTests();
 
-  const app = await createAppServer({ skipVite: true });
+  const app = await createOrbitTestApp();
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
   const addr = server.address();
@@ -69,7 +69,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
 
   try {
     // 1. Unauthenticated mutation is blocked (401)
-    const unauthRes = await fetch(`${baseUrl}/api/agents`, {
+    const unauthRes = await fetch(`${baseUrl}/api/orbit-v1/agents`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ groupId: 'research', name: 'Blocked' }),
@@ -77,7 +77,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(unauthRes.status, 401);
 
     // 2. Register Owner A in Org A (FREE plan)
-    const regARes = await fetch(`${baseUrl}/api/v1/auth/register`, {
+    const regARes = await fetch(`${baseUrl}/api/orbit-v1/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -100,7 +100,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(regAData.organization.quotaLimit, 10000);
 
     // Duplicate email rejected with 409
-    const dupRes = await fetch(`${baseUrl}/api/v1/auth/register`, {
+    const dupRes = await fetch(`${baseUrl}/api/orbit-v1/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -113,14 +113,14 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(dupRes.status, 409);
 
     // Login check (valid + invalid)
-    const badLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+    const badLogin = await fetch(`${baseUrl}/api/orbit-v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'alice@orga.test', password: 'wrong' }),
     });
     assert.equal(badLogin.status, 401);
 
-    const goodLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+    const goodLogin = await fetch(`${baseUrl}/api/orbit-v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'alice@orga.test', password: 'Password!123' }),
@@ -128,7 +128,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(goodLogin.status, 200);
 
     // 3. CSRF middleware enforces header on mutations
-    const missingCsrf = await fetch(`${baseUrl}/api/v1/iam/invitations`, {
+    const missingCsrf = await fetch(`${baseUrl}/api/orbit-v1/iam/invitations`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regAData.accessToken}`,
@@ -139,7 +139,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(missingCsrf.status, 403);
 
     // Invite Bob with valid CSRF token (seat 2 of 2 in FREE plan)
-    const inviteBob = await fetch(`${baseUrl}/api/v1/iam/invitations`, {
+    const inviteBob = await fetch(`${baseUrl}/api/orbit-v1/iam/invitations`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regAData.accessToken}`,
@@ -154,7 +154,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.ok(inviteData.invitationToken.length > 10);
 
     // 3rd user invite exceeds FREE maxUsers=2 -> 402
-    const inviteThird = await fetch(`${baseUrl}/api/v1/iam/invitations`, {
+    const inviteThird = await fetch(`${baseUrl}/api/orbit-v1/iam/invitations`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regAData.accessToken}`,
@@ -167,7 +167,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(inviteThird.status, 402);
 
     // Email mismatch with invitation token -> 403
-    const mismatchJoin = await fetch(`${baseUrl}/api/v1/auth/register`, {
+    const mismatchJoin = await fetch(`${baseUrl}/api/orbit-v1/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -181,7 +181,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(mismatchJoin.status, 403);
 
     // Valid invitation join -> 201, Operator in Org Alpha
-    const bobJoin = await fetch(`${baseUrl}/api/v1/auth/register`, {
+    const bobJoin = await fetch(`${baseUrl}/api/orbit-v1/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -203,7 +203,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(bobData.user.role, 'Operator');
 
     // Operator cannot create IAM invitations or billing mutations (403 RBAC)
-    const bobInvite = await fetch(`${baseUrl}/api/v1/iam/invitations`, {
+    const bobInvite = await fetch(`${baseUrl}/api/orbit-v1/iam/invitations`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${bobData.accessToken}`,
@@ -215,7 +215,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     });
     assert.equal(bobInvite.status, 403);
 
-    const bobCreateOrder = await fetch(`${baseUrl}/api/v1/paypal/create-order`, {
+    const bobCreateOrder = await fetch(`${baseUrl}/api/orbit-v1/paypal/create-order`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${bobData.accessToken}`,
@@ -227,7 +227,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     });
     assert.equal(bobCreateOrder.status, 403);
 
-    const bobCancelSub = await fetch(`${baseUrl}/api/v1/bridge/cancel-subscription`, {
+    const bobCancelSub = await fetch(`${baseUrl}/api/orbit-v1/bridge/cancel-subscription`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${bobData.accessToken}`,
@@ -240,7 +240,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(bobCancelSub.status, 403);
 
     // 4. Pass 10 Jours single-use test
-    const trial1 = await fetch(`${baseUrl}/api/v1/bridge/activate-trial`, {
+    const trial1 = await fetch(`${baseUrl}/api/orbit-v1/bridge/activate-trial`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regAData.accessToken}`,
@@ -251,7 +251,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
       body: JSON.stringify({}),
     });
     assert.equal(trial1.status, 200);
-    const trial2 = await fetch(`${baseUrl}/api/v1/bridge/activate-trial`, {
+    const trial2 = await fetch(`${baseUrl}/api/orbit-v1/bridge/activate-trial`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regAData.accessToken}`,
@@ -264,7 +264,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(trial2.status, 409);
 
     // 5. PayPal create-order + capture-order + cross-tenant protection
-    const orderRes = await fetch(`${baseUrl}/api/v1/paypal/create-order`, {
+    const orderRes = await fetch(`${baseUrl}/api/orbit-v1/paypal/create-order`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regAData.accessToken}`,
@@ -279,7 +279,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(orderData.amountEur, 99);
 
     // Register Org B to verify tenant isolation on PayPal capture & IAM
-    const regBRes = await fetch(`${baseUrl}/api/v1/auth/register`, {
+    const regBRes = await fetch(`${baseUrl}/api/orbit-v1/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -295,7 +295,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
       csrfToken: string;
     };
 
-    const crossCapture = await fetch(`${baseUrl}/api/v1/paypal/capture-order`, {
+    const crossCapture = await fetch(`${baseUrl}/api/orbit-v1/paypal/capture-order`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regBData.accessToken}`,
@@ -308,7 +308,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(crossCapture.status, 404);
 
     // Org A captures its own PayPal order -> upgrades to PRO & records invoice
-    const captureRes = await fetch(`${baseUrl}/api/v1/paypal/capture-order`, {
+    const captureRes = await fetch(`${baseUrl}/api/orbit-v1/paypal/capture-order`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regAData.accessToken}`,
@@ -326,7 +326,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(captureData.organization.subscriptionStatus, 'active');
 
     // Re-capturing the same orderId is idempotent and does not duplicate invoices
-    const duplicateCapture = await fetch(`${baseUrl}/api/v1/paypal/capture-order`, {
+    const duplicateCapture = await fetch(`${baseUrl}/api/orbit-v1/paypal/capture-order`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regAData.accessToken}`,
@@ -340,7 +340,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     const dupCaptureData = (await duplicateCapture.json()) as { alreadyCaptured?: boolean };
     assert.equal(dupCaptureData.alreadyCaptured, true);
 
-    const summaryRes = await fetch(`${baseUrl}/api/v1/manage/billing/summary`, {
+    const summaryRes = await fetch(`${baseUrl}/api/orbit-v1/manage/billing/summary`, {
       headers: { Authorization: `Bearer ${regAData.accessToken}` },
     });
     assert.equal(summaryRes.status, 200);
@@ -377,7 +377,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
     assert.equal(wh2Data.duplicate, true);
 
     // Org A is now past_due -> agent run must fail closed with 402
-    const blockedRun = await fetch(`${baseUrl}/api/agents/r1/run`, {
+    const blockedRun = await fetch(`${baseUrl}/api/orbit-v1/agents/r1/run`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regAData.accessToken}`,
@@ -396,7 +396,7 @@ test('End-to-end production security, multi-tenant IAM, PayPal checkout, webhook
         orgB.quotaUsed = orgB.quotaLimit;
       }
     });
-    const quotaRun = await fetch(`${baseUrl}/api/agents/r1/run`, {
+    const quotaRun = await fetch(`${baseUrl}/api/orbit-v1/agents/r1/run`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regBData.accessToken}`,
@@ -425,7 +425,7 @@ test('GET /api/state enforces authentication and active/trialing subscription be
   await fs.rm(STORE_FILE, { force: true });
   resetMemoryCacheForTests();
 
-  const app = await createAppServer({ skipVite: true });
+  const app = await createOrbitTestApp();
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
   const addr = server.address();
@@ -434,11 +434,11 @@ test('GET /api/state enforces authentication and active/trialing subscription be
 
   try {
     // 1. Unauthenticated /api/state returns 401
-    const anonRes = await fetch(`${baseUrl}/api/state`);
+    const anonRes = await fetch(`${baseUrl}/api/orbit-v1/state`);
     assert.equal(anonRes.status, 401);
 
     // 2. Register with requireSubscription: true -> pending status
-    const regRes = await fetch(`${baseUrl}/api/v1/auth/register`, {
+    const regRes = await fetch(`${baseUrl}/api/orbit-v1/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -459,13 +459,13 @@ test('GET /api/state enforces authentication and active/trialing subscription be
     assert.equal(regData.organization.quotaLimit, 0);
 
     // 3. /api/state returns 402 SUBSCRIPTION_REQUIRED while pending
-    const pendingStateRes = await fetch(`${baseUrl}/api/state`, {
+    const pendingStateRes = await fetch(`${baseUrl}/api/orbit-v1/state`, {
       headers: { Authorization: `Bearer ${regData.accessToken}` },
     });
     assert.equal(pendingStateRes.status, 402);
 
     // 4. Activate Free Starter -> unlocks /api/state
-    const activateRes = await fetch(`${baseUrl}/api/v1/bridge/activate-free`, {
+    const activateRes = await fetch(`${baseUrl}/api/orbit-v1/bridge/activate-free`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regData.accessToken}`,
@@ -483,7 +483,7 @@ test('GET /api/state enforces authentication and active/trialing subscription be
     assert.equal(activateData.organization.quotaLimit, 10000);
 
     // 5. /api/state now succeeds (200) with real tenant-scoped data
-    const unlockedRes = await fetch(`${baseUrl}/api/state`, {
+    const unlockedRes = await fetch(`${baseUrl}/api/orbit-v1/state`, {
       headers: { Authorization: `Bearer ${regData.accessToken}` },
     });
     assert.equal(unlockedRes.status, 200);
@@ -501,7 +501,7 @@ test('GET /api/state enforces authentication and active/trialing subscription be
     assert.ok(Array.isArray(stateData.groups) && stateData.groups.length === 6);
 
     // 6. Subscription status endpoint returns trial & quota metadata
-    const subStatusRes = await fetch(`${baseUrl}/api/v1/bridge/subscription-status`, {
+    const subStatusRes = await fetch(`${baseUrl}/api/orbit-v1/bridge/subscription-status`, {
       headers: { Authorization: `Bearer ${regData.accessToken}` },
     });
     assert.equal(subStatusRes.status, 200);
@@ -515,14 +515,14 @@ test('GET /api/state enforces authentication and active/trialing subscription be
     assert.equal(subStatus.hasAccess, true);
 
     // 7. Gmail 24h trial endpoints reject missing or invalid tokens (fail-closed)
-    const missingGmailRes = await fetch(`${baseUrl}/api/v1/auth/gmail-trial`, {
+    const missingGmailRes = await fetch(`${baseUrl}/api/orbit-v1/auth/gmail-trial`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
     assert.equal(missingGmailRes.status, 401);
 
-    const invalidBridgeGmailRes = await fetch(`${baseUrl}/api/v1/bridge/activate-gmail-trial`, {
+    const invalidBridgeGmailRes = await fetch(`${baseUrl}/api/orbit-v1/bridge/activate-gmail-trial`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regData.accessToken}`,
@@ -538,7 +538,7 @@ test('GET /api/state enforces authentication and active/trialing subscription be
     assert.equal(invalidBridgeGmailRes.status, 401);
 
     // 8. Annual billing cycle ('annual') normalizes to 'yearly' (986 EUR) with 365-day expiration
-    const annualOrderRes = await fetch(`${baseUrl}/api/v1/paypal/create-order`, {
+    const annualOrderRes = await fetch(`${baseUrl}/api/orbit-v1/paypal/create-order`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regData.accessToken}`,
@@ -557,7 +557,7 @@ test('GET /api/state enforces authentication and active/trialing subscription be
     assert.equal(annualOrder.cycle, 'yearly');
     assert.equal(annualOrder.amountEur, 986);
 
-    const annualCapture = await fetch(`${baseUrl}/api/v1/paypal/capture-order`, {
+    const annualCapture = await fetch(`${baseUrl}/api/orbit-v1/paypal/capture-order`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regData.accessToken}`,
@@ -586,13 +586,13 @@ test('GET /api/state enforces authentication and active/trialing subscription be
         target.subscriptionExpiresAt = new Date(Date.now() - 60_000).toISOString();
       }
     });
-    const expiredStateRes = await fetch(`${baseUrl}/api/state`, {
+    const expiredStateRes = await fetch(`${baseUrl}/api/orbit-v1/state`, {
       headers: { Authorization: `Bearer ${regData.accessToken}` },
     });
     assert.equal(expiredStateRes.status, 402);
 
     // 10. Cancel subscription transitions to canceled, resets quotaLimit=0, & locks /api/state (402)
-    const cancelRes = await fetch(`${baseUrl}/api/v1/bridge/cancel-subscription`, {
+    const cancelRes = await fetch(`${baseUrl}/api/orbit-v1/bridge/cancel-subscription`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${regData.accessToken}`,
@@ -610,7 +610,7 @@ test('GET /api/state enforces authentication and active/trialing subscription be
     assert.equal(cancelData.organization.passHoursLeft, 0);
     assert.equal(cancelData.organization.quotaLimit, 0);
 
-    const lockedAfterCancel = await fetch(`${baseUrl}/api/state`, {
+    const lockedAfterCancel = await fetch(`${baseUrl}/api/orbit-v1/state`, {
       headers: { Authorization: `Bearer ${regData.accessToken}` },
     });
     assert.equal(lockedAfterCancel.status, 402);

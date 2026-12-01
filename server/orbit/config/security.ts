@@ -14,7 +14,10 @@ export function isProductionEnv(): boolean {
 }
 
 export function getJwtSecret(): string {
-  const configured = process.env.JWT_SECRET?.trim() || process.env.CSRF_SECRET?.trim();
+  const configured =
+    process.env.JWT_SECRET?.trim() ||
+    process.env.JWT_ACCESS_SECRET?.trim() ||
+    process.env.CSRF_SECRET?.trim();
   if (configured && configured.length >= 16) {
     return configured;
   }

@@ -21,7 +21,7 @@ import GoogleAuthManager from "../components/GoogleAuthManager";
 import UserProfileModal from "../components/UserProfileModal";
 import { useLanguage } from "../App";
 import PageHeaderBanner from "../components/PageHeaderBanner";
-import { PLANS as SUBSCRIPTION_PLANS } from "../data/plans";
+import { ERP_PLANS as SUBSCRIPTION_PLANS } from "../data/plans";
 import { useSubscriptionQuota } from "../hooks/useSubscriptionQuota";
 import { exportToCSV, timestampedFilename } from "../utils/exportReport";
 
