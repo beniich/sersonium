@@ -1,17 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Menu, Sun, Moon, Crown, UserPlus, Globe, Sparkles, LogOut } from 'lucide-react';
+import { Menu, Sun, Moon, Crown, UserPlus, Globe, LogOut } from 'lucide-react';
 import { useRbac } from '@/hooks/useRbac';
-import { useConnectionHealth } from '@/hooks/useConnectionHealth';
 import { useTheme } from '../App';
 import ConnectionBadge from './ConnectionBadge';
-import SubscriptionQuotaCounter from './SubscriptionQuotaCounter';
 import UserProfileModal from './UserProfileModal';
 import { SensoriumAuthModal } from './SensoriumAuthModal';
 import { GoogleLogoIcon } from './ShowcaseViewer';
 import authService from '../services/auth.service';
 import { logout as firebaseLogout } from '../firebase';
-import TrialService, { TrialStatus } from '../services/trial.service';
 
 export interface MasterHeaderProps {
   onOpenMenu?: () => void;
@@ -26,15 +23,13 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
 }) => {
   const navigate = useNavigate();
   const { currentUser, currentTenant } = useRbac();
-  const { sla, latency, aiStatus, aiCircuitState, zeroTrustStatus, zeroTrustScore } = useConnectionHealth();
   const { theme, toggleTheme } = useTheme();
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authDefaultTab, setAuthDefaultTab] = useState<'register' | 'login'>('register');
   const [isGoogleLoggingIn, setIsGoogleLoggingIn] = useState(false);
-  const [trialStatus, setTrialStatus] = useState<TrialStatus>(() => TrialService.getTrialStatus());
 
-  // â”€â”€─ Sync Firebase/Gmail identity → RBAC context on login â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€─
+  // Sync Firebase/Gmail identity -> RBAC context on login
   const [firebaseUser, setFirebaseUser] = useState<{ displayName: string | null; email: string | null; photoURL: string | null } | null>(null);
 
   useEffect(() => {
@@ -55,18 +50,6 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
     syncFirebaseUser();
     window.addEventListener('sensorium:profile_updated', syncFirebaseUser);
     return () => window.removeEventListener('sensorium:profile_updated', syncFirebaseUser);
-  }, []);
-
-  useEffect(() => {
-    const updateTrial = () => setTrialStatus(TrialService.getTrialStatus());
-    window.addEventListener('sensorium:trial_updated', updateTrial);
-    window.addEventListener('sensorium:subscription_changed', updateTrial);
-    const interval = setInterval(updateTrial, 60000);
-    return () => {
-      window.removeEventListener('sensorium:trial_updated', updateTrial);
-      window.removeEventListener('sensorium:subscription_changed', updateTrial);
-      clearInterval(interval);
-    };
   }, []);
 
   const handleGoogleQuickLogin = async () => {
@@ -157,69 +140,7 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
         </div>
       </div>
 
-      {/* ZONE 2 : INDICATEURS VITAUX & TÉLÉMÉTRIE (Tactile Capsule Pills au-dessus de la barre latérale) */}
-      <div className="hidden md:flex items-center gap-2 lg:gap-3">
-        <div className="flex items-center gap-4 px-3 py-1 bg-slate-100 dark:bg-[#181A1F] rounded-full border border-slate-200/80 dark:border-white/[0.08] shadow-xs">
-          <HealthMetric label="SLA" value={sla || "99.99%"} color="text-emerald-400" />
-          <HealthMetric
-            label="AI"
-            value={aiStatus || "Active"}
-            color={
-              aiCircuitState === 'OPEN' ? 'text-red-400' :
-              aiCircuitState === 'HALF_OPEN' ? 'text-amber-400' :
-              aiCircuitState === 'CLOSED' ? 'text-emerald-400' :
-              'text-indigo-400'
-            }
-            title={
-              aiCircuitState === 'OPEN' ? 'Circuit Breaker OPEN — Mode secours SRE actif' :
-              aiCircuitState === 'HALF_OPEN' ? 'Circuit Breaker HALF-OPEN — Sonde de test en cours' :
-              aiCircuitState === 'CLOSED' ? 'Circuit Breaker CLOSED — Gemini opérationnel' :
-              'Circuit Breaker — Statut en cours de chargement'
-            }
-          />
-          <HealthMetric label="LATENCY" value={latency || "42ms"} color="text-cyan-400" />
-          <HealthMetric 
-            label="SECURITY" 
-            value={zeroTrustStatus === 'ALERT' ? `ZT Alert (${zeroTrustScore}%)` : (zeroTrustStatus === 'NOMINAL' ? `ZT (${zeroTrustScore}%)` : `ZT ${zeroTrustScore}%`)} 
-            color={zeroTrustStatus === 'ALERT' ? 'text-rose-400' : (zeroTrustStatus === 'NOMINAL' ? 'text-amber-400' : 'text-emerald-400')} 
-            title={`Architecture Zero-Trust : ${zeroTrustStatus} (${zeroTrustScore}/100) — Validation contextuelle continue`}
-          />
-        </div>
-
-        {/* Pass Découverte Gratuit 10 Jours */}
-        {trialStatus.isTrialActive ? (
-          <div
-            onClick={() => navigate('/pricing')}
-            className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer shadow-xs hover:border-amber-400 transition-all select-none"
-            title="Pass Découverte 10 Jours Actif — Tous les services Enterprise sont 100% débloqués"
-          >
-            <Sparkles size={11} className="text-amber-500 dark:text-amber-400 animate-pulse shrink-0" />
-            <span className="font-bold">Pass 10 J :</span>
-            <span className="font-mono text-[11px] text-amber-800 dark:text-amber-200">{trialStatus.formattedTime}</span>
-          </div>
-        ) : (
-          <button
-            onClick={() => {
-              TrialService.activate10DayFreeTrial();
-              setTrialStatus(TrialService.getTrialStatus());
-            }}
-            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-white dark:bg-white dark:text-[#111317] hover:bg-slate-800 dark:hover:bg-slate-200 text-xs font-bold cursor-pointer shadow-xs transition-all"
-            title="Activer un accès gratuit de 10 jours à tous les services"
-          >
-            <Sparkles size={11} className="text-amber-400 shrink-0" />
-            <span>Pass Gratuit 10 J</span>
-          </button>
-        )}
-
-        {/* Compteur interactif de quotas d'abonnement & Tokens IA */}
-        <SubscriptionQuotaCounter 
-          variant="pill" 
-          onOpenPricing={() => navigate('/pricing')} 
-          className="hidden xl:inline-flex"
-        />
-      </div>
-
-      {/* ZONE 3 : THÈME, PROFIL, QUOTAS, ABONNEMENT & ACTIONS */}
+      {/* ZONE 2 : THÈME, PROFIL, ABONNEMENT & ACTIONS (télémétrie déplacée en bas à gauche) */}
       <div className="flex items-center gap-1.5 sm:gap-2">
         {/* Bouton de bascule Vitrine & Documentation */}
         <button
@@ -348,23 +269,6 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
     </header>
   );
 };
-
-const dotColorMap: Record<string, string> = {
-  'text-emerald-400': 'bg-emerald-400',
-  'text-indigo-400': 'bg-indigo-400',
-  'text-cyan-400': 'bg-cyan-400',
-  'text-purple-400': 'bg-purple-400',
-};
-
-const HealthMetric = ({ label, value, color, title }: { label: string; value: string; color: string; title?: string }) => (
-  <div className="flex items-center gap-2" title={title}>
-    <div className={`w-1.5 h-1.5 rounded-full animate-pulse ${dotColorMap[color] || 'bg-emerald-400'}`} />
-    <div className="flex flex-col leading-none">
-      <span className="text-[8px] text-gray-500 uppercase font-bold">{label}</span>
-      <span className={`text-[10px] font-bold ${color}`}>{value}</span>
-    </div>
-  </div>
-);
 
 export default MasterHeader;
 

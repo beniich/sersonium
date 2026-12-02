@@ -61,6 +61,7 @@ import EnterpriseLoginModal from "./EnterpriseLoginModal";
 import UserProfileModal from "./UserProfileModal";
 import MasterHeader from "./MasterHeader";
 import DashboardFooter from "./DashboardFooter";
+import ErpTelemetryStack from "./ErpTelemetryStack";
 
 export interface SidebarServiceItem {
   id: string;
@@ -573,7 +574,7 @@ export default function DashboardLayout(props: any) {
       <div className="flex flex-1 overflow-hidden h-[calc(100vh-100px)] relative z-10 p-1 sm:p-2 gap-2.5">
         
         {/* BEGIN: Extreme Left Primary Icon Dock (Black Capsule Dock) */}
-        <aside className="w-14 hidden lg:flex flex-col justify-between items-center py-2 flex-shrink-0 z-30" data-purpose="primary-icon-dock">
+        <aside className="w-16 hidden lg:flex flex-col justify-between items-center py-1 gap-2 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex-shrink-0 z-30" data-purpose="primary-icon-dock">
           {/* Top Dock Capsule */}
           <div className="w-12 bg-[#1C1E22] rounded-full py-3 flex flex-col items-center gap-2.5 shadow-xl border border-white/15">
             {/* SENSORIUM Brand Button */}
@@ -733,18 +734,22 @@ export default function DashboardLayout(props: any) {
             </button>
           </div>
 
-          {/* Bottom Sovereign Logo / Action */}
-          <button
-            type="button"
-            onClick={onReturnToPortal}
-            className="w-10 h-10 rounded-full bg-[#1C1E22] text-white flex items-center justify-center shadow-lg border border-white/15 hover:bg-[#252830] hover:border-white/30 transition font-bold text-xs relative group"
-            title="Portail Public SENSORIUM"
-          >
-            FN
-            <div className="absolute left-full ml-3 px-2.5 py-1 bg-[#181A1F] text-white text-[11px] font-medium rounded-lg shadow-xl border border-white/15 whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
-              Portail Public SENSORIUM
-            </div>
-          </button>
+          {/* Bottom Vertical Telemetry, Pass & Quota Stack + Sovereign Logo */}
+          <div className="mt-auto flex flex-col items-center gap-1.5 w-full shrink-0">
+            <ErpTelemetryStack orientation="vertical" />
+
+            <button
+              type="button"
+              onClick={onReturnToPortal}
+              className="w-9 h-9 rounded-full bg-[#1C1E22] text-white flex items-center justify-center shadow-lg border border-white/15 hover:bg-[#252830] hover:border-white/30 transition font-bold text-[10px] relative group shrink-0"
+              title="Portail Public SENSORIUM"
+            >
+              FN
+              <div className="absolute left-full ml-3 px-2.5 py-1 bg-[#181A1F] text-white text-[11px] font-medium rounded-lg shadow-xl border border-white/15 whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
+                Portail Public SENSORIUM
+              </div>
+            </button>
+          </div>
         </aside>
         {/* END: Extreme Left Primary Icon Dock */}
 
@@ -1023,7 +1028,11 @@ export default function DashboardLayout(props: any) {
               </div>
 
               {/* Drawer Footer Actions */}
-              <div className="pt-3 border-t border-slate-200 dark:border-white/[0.07] space-y-2">
+              <div className="pt-3 border-t border-slate-200 dark:border-white/[0.07] space-y-3">
+                <ErpTelemetryStack
+                  orientation="horizontal"
+                  onAfterNavigate={() => setMobileMenuOpen(false)}
+                />
                 {onReturnToPortal && (
                   <button
                     onClick={() => {
