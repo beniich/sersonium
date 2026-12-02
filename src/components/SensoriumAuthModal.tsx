@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   ShieldCheck, 
   Building2, 
@@ -232,54 +233,63 @@ export const SensoriumAuthModal: React.FC<SensoriumAuthModalProps> = ({
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden text-left relative flex flex-col max-h-[90vh]">
+  const modalContent = (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-xl my-auto bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden text-left relative flex flex-col max-h-[calc(100vh-1rem)] sm:max-h-[90vh]">
         
         {/* Close button */}
         <button 
+          type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer z-10"
+          aria-label="Fermer"
+          className="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer z-10"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Header */}
-        <div className="p-6 sm:p-7 border-b border-slate-100 bg-gradient-to-r from-orange-50 via-white to-amber-50/40">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-500/25">
-              <ShieldCheck className="w-6 h-6" />
+        <div className="p-4 sm:p-6 border-b border-slate-100 bg-gradient-to-r from-orange-50 via-white to-amber-50/40 shrink-0">
+          <div className="flex items-center gap-3 pr-8">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-500/25 shrink-0">
+              <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-['Manrope'] font-extrabold text-xl text-slate-900 leading-tight">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-['Manrope'] font-extrabold text-base sm:text-xl text-slate-900 leading-tight">
                   Espace Entreprise SENSORIUM
                 </h3>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700">
                   CAFM PRO
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
                 Accès sécurisé avec gestion des identités RBAC et conformité DORA Art. 24
               </p>
             </div>
           </div>
 
           {/* Onglets : Inscription vs Connexion vs Profil Démo */}
-          <div className="mt-5 flex p-1 bg-slate-100 rounded-xl gap-1">
+          <div className="mt-4 flex p-1 bg-slate-100 rounded-xl gap-1">
             <button
+              type="button"
               onClick={() => { setActiveTab('register'); setError(null); }}
-              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+              className={`flex-1 py-1.5 sm:py-2 px-1 text-[11px] sm:text-xs font-bold rounded-lg transition-all cursor-pointer ${
                 activeTab === 'register' 
                   ? 'bg-white text-slate-900 shadow-xs' 
                   : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              ✦ Inscription (Registration)
+              ✦ Inscription
             </button>
             <button
+              type="button"
               onClick={() => { setActiveTab('login'); setError(null); }}
-              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+              className={`flex-1 py-1.5 sm:py-2 px-1 text-[11px] sm:text-xs font-bold rounded-lg transition-all cursor-pointer ${
                 activeTab === 'login' 
                   ? 'bg-white text-slate-900 shadow-xs' 
                   : 'text-slate-500 hover:text-slate-800'
@@ -288,34 +298,35 @@ export const SensoriumAuthModal: React.FC<SensoriumAuthModalProps> = ({
               Connexion
             </button>
             <button
+              type="button"
               onClick={() => { setActiveTab('demo'); setError(null); }}
-              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+              className={`flex-1 py-1.5 sm:py-2 px-1 text-[11px] sm:text-xs font-bold rounded-lg transition-all cursor-pointer ${
                 activeTab === 'demo' 
                   ? 'bg-white text-slate-900 shadow-xs' 
                   : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              Accès Démo Immédiat
+              Accès Démo
             </button>
           </div>
         </div>
 
         {/* Message d'état */}
         {error && (
-          <div className="mx-6 mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+          <div className="mx-4 sm:mx-6 mt-3 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2 shrink-0">
             <span>⚠️</span>
             <span>{error}</span>
           </div>
         )}
         {successMessage && (
-          <div className="mx-6 mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-2">
+          <div className="mx-4 sm:mx-6 mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-2 shrink-0">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{successMessage}</span>
           </div>
         )}
 
         {/* Contenu Déroulant */}
-        <div className="p-6 sm:p-7 overflow-y-auto flex-1 space-y-4">
+        <div className="p-4 sm:p-6 overflow-y-auto min-h-0 flex-1 space-y-4">
           
           {/* TAB 1 : FORMULAIRE D'INSCRIPTION (REGISTRATION) */}
           {activeTab === 'register' && (
@@ -576,7 +587,7 @@ export const SensoriumAuthModal: React.FC<SensoriumAuthModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
             <span>Sécurité certifiée ISO 27001 & DORA</span>
@@ -593,6 +604,10 @@ export const SensoriumAuthModal: React.FC<SensoriumAuthModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 };
 
 export default SensoriumAuthModal;
