@@ -22,7 +22,7 @@ export const ErpTelemetryStack: React.FC<ErpTelemetryStackProps> = ({
 }) => {
   const navigate = useNavigate();
   const { sla, latency, aiStatus, aiCircuitState, zeroTrustStatus, zeroTrustScore } = useConnectionHealth();
-  const { tier, monthlyPercent, tokensUsedMonth, tierConfig } = useSubscriptionQuota();
+  const { tier, config, monthlyTokensPercent, monthlyTokensUsed, monthlyTokensLimit } = useSubscriptionQuota();
   const [trialStatus, setTrialStatus] = useState<TrialStatus>(() => TrialService.getTrialStatus());
 
   useEffect(() => {
@@ -51,9 +51,12 @@ export const ErpTelemetryStack: React.FC<ErpTelemetryStackProps> = ({
     }
   };
 
-  const pct = Math.min(100, Math.max(0, Math.round(monthlyPercent)));
+  const pct = Math.min(100, Math.max(0, Math.round(monthlyTokensPercent ?? 0)));
   const dashOffset = 37.7 - (37.7 * pct) / 100;
-  const tierShort = tier.toUpperCase();
+  const tierShort = (tier || 'free').toUpperCase();
+  const planName = config?.name || 'FREE Starter';
+  const usedMonth = monthlyTokensUsed ?? 0;
+  const limitMonth = monthlyTokensLimit ?? config?.monthlyTokens ?? 10_000;
   const slaShort = sla ? sla.replace('%', '') : '99.9';
   const aiShort =
     aiCircuitState === 'OPEN'
@@ -118,7 +121,7 @@ export const ErpTelemetryStack: React.FC<ErpTelemetryStackProps> = ({
         >
           <Zap className="w-3 h-3 text-amber-500 shrink-0" />
           <span>
-            {tierShort} · {formatCompactTokens(tokensUsedMonth)}/{formatCompactTokens(tierConfig.monthlyTokens)} ({pct}%)
+            {tierShort} · {formatCompactTokens(usedMonth)}/{formatCompactTokens(limitMonth)} ({pct}%)
           </span>
         </button>
       </div>
@@ -186,7 +189,7 @@ export const ErpTelemetryStack: React.FC<ErpTelemetryStackProps> = ({
       <button
         type="button"
         onClick={goToPricing}
-        title={`${tierConfig.name} — ${tokensUsedMonth.toLocaleString()} / ${tierConfig.monthlyTokens.toLocaleString()} tokens (${pct}%)`}
+        title={`${planName} — ${usedMonth.toLocaleString()} / ${limitMonth.toLocaleString()} tokens (${pct}%)`}
         className="w-[58px] px-1 py-1.5 rounded-xl bg-white/95 dark:bg-[#181A1F] hover:bg-slate-50 dark:hover:bg-[#22252c] border border-slate-200/90 dark:border-white/[0.08] shadow-xs flex flex-col items-center justify-center gap-0.5 transition cursor-pointer"
       >
         <div className="flex items-center gap-1">
@@ -218,7 +221,7 @@ export const ErpTelemetryStack: React.FC<ErpTelemetryStackProps> = ({
           </svg>
         </div>
         <span className="text-[8px] font-mono font-semibold text-slate-700 dark:text-slate-200 leading-none tabular-nums">
-          {formatCompactTokens(tokensUsedMonth)}/{formatCompactTokens(tierConfig.monthlyTokens)}
+          {formatCompactTokens(usedMonth)}/{formatCompactTokens(limitMonth)}
         </span>
       </button>
     </div>
