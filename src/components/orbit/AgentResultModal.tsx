@@ -10,6 +10,9 @@ import {
   Terminal,
   Eye,
   Download,
+  Brain,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import type { RunRecord } from '../../types/agent';
 
@@ -22,6 +25,7 @@ interface AgentResultModalProps {
 export function AgentResultModal({ run, onClose, onOpenPreview }: AgentResultModalProps) {
   const [copied, setCopied] = useState(false);
   const [showLogs, setShowLogs] = useState(false);
+  const [showReflection, setShowReflection] = useState(false);
 
   if (!run) return null;
 
@@ -172,6 +176,52 @@ export function AgentResultModal({ run, onClose, onOpenPreview }: AgentResultMod
                     </li>
                   ))}
                 </ul>
+              </div>
+            )}
+
+            {/* Chaîne de réflexion structurée */}
+            {run.reflection && (
+              <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/20 bg-indigo-50/60 dark:bg-indigo-950/20 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowReflection((v) => !v)}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100/50 dark:hover:bg-indigo-900/30 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Brain className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>Chaîne de réflexion</span>
+                    <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-[10px] font-bold">
+                      Confiance {run.reflection.confidenceScore}%
+                    </span>
+                  </span>
+                  {showReflection ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+                {showReflection && (
+                  <div className="px-3.5 pb-3.5 pt-1 space-y-2 border-t border-indigo-200/60 dark:border-indigo-500/15">
+                    <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                      {run.reflection.rootCause}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {run.reflection.steps.map((step, idx) => (
+                        <div
+                          key={`${step.phase}-${idx}`}
+                          className="p-2.5 rounded-lg bg-white/80 dark:bg-[#191B1F] border border-slate-200/70 dark:border-white/[0.06] text-[11px]"
+                        >
+                          <div className="font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 text-[10px]">
+                            {step.phase} · {step.title}
+                          </div>
+                          <div className="mt-1 text-slate-600 dark:text-slate-300 leading-snug">
+                            {step.detail}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

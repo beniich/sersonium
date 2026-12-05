@@ -59,6 +59,23 @@ export type Group = {
 
 export type StatusFilter = 'all' | 'active' | 'idle' | 'running' | 'success' | 'error' | 'highlighted';
 
+export type ReflectionStep = {
+  phase: 'observation' | 'correlation' | 'risk' | 'recommendation';
+  title: string;
+  detail: string;
+};
+
+export type ServiceReflection = {
+  serviceId?: string;
+  serviceName?: string;
+  summary: string;
+  rootCause?: string;
+  confidenceScore: number;
+  engine: 'gemini' | 'deterministic-sre';
+  generatedAt: string;
+  steps: ReflectionStep[];
+};
+
 export type RunRecord = {
   id: string;
   agentId: string;
@@ -74,6 +91,7 @@ export type RunRecord = {
   deliverables?: string[];
   nextActions?: string[];
   model?: string;
+  reflection?: ServiceReflection;
 };
 
 export type OrchestratorStats = {

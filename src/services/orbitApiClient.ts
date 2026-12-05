@@ -1,6 +1,13 @@
 import type { OrgMember, Organization } from '../data/organizations';
 import type { BillingCycle, PlanCode, PlanDefinition } from '../data/plans';
-import type { ApprovalItem, Group, RunRecord, WorkflowItem } from '../types/agent';
+import type {
+  ApprovalItem,
+  Group,
+  RunRecord,
+  SensoriumRubrique,
+  ServiceReflection,
+  WorkflowItem,
+} from '../types/agent';
 
 export interface AuthSessionSnapshot {
   accessToken: string | null;
@@ -613,5 +620,117 @@ export const orgsApi = {
       organization: data.organization,
     });
     return { organization: data.organization };
+  },
+};
+
+export interface LiveServiceProbe {
+  id: string;
+  name: string;
+  rubriqueId: string;
+  rubriqueTitle: string;
+  pillar: SensoriumRubrique['pillar'];
+  cluster: string;
+  endpoint: string;
+  linkedAgentId: string;
+  status: 'online' | 'degraded' | 'standby';
+  latencyMs: number;
+  p50LatencyMs: number;
+  p95LatencyMs: number;
+  uptimePct: number;
+  checksCount: number;
+  errorCount: number;
+  lastCheckedAt: string;
+  probeReason: string;
+}
+
+export interface ServiceStatsSummary {
+  window: '1h' | '24h' | '7d';
+  totalServices: number;
+  onlineCount: number;
+  degradedCount: number;
+  standbyCount: number;
+  availabilityPct: number;
+  avgLatencyMs: number;
+  p50LatencyMs: number;
+  p95LatencyMs: number;
+  minLatencyMs: number;
+  maxLatencyMs: number;
+  totalChecks: number;
+  totalErrors: number;
+  agentRunsTotal: number;
+  agentSuccessRate: number;
+  lastUpdatedAt: string;
+  byPillar: Array<{
+    pillar: SensoriumRubrique['pillar'];
+    total: number;
+    online: number;
+    degraded: number;
+    standby: number;
+    avgLatencyMs: number;
+    availabilityPct: number;
+  }>;
+  byRubrique: Array<{
+    rubriqueId: string;
+    title: string;
+    total: number;
+    online: number;
+    degraded: number;
+    avgLatencyMs: number;
+    availabilityPct: number;
+  }>;
+}
+
+export const servicesApi = {
+  async getStatus(): Promise<{
+    checkedAt: string;
+    stats: ServiceStatsSummary;
+    services: LiveServiceProbe[];
+  }> {
+    const res = await secureFetch('/api/orbit-v1/services/status');
+    return parseJsonOrThrow<{
+      checkedAt: string;
+      stats: ServiceStatsSummary;
+      services: LiveServiceProbe[];
+    }>(res);
+  },
+
+  async refreshService(
+    serviceId: string
+  ): Promise<{ checkedAt: string; service: LiveServiceProbe }> {
+    const res = await secureFetch(
+      `/api/orbit-v1/services/${encodeURIComponent(serviceId)}/refresh`,
+      { method: 'POST' }
+    );
+    return parseJsonOrThrow<{ checkedAt: string; service: LiveServiceProbe }>(res);
+  },
+
+  async getStats(window: '1h' | '24h' | '7d' = '24h'): Promise<{
+    stats: ServiceStatsSummary;
+    services: LiveServiceProbe[];
+  }> {
+    const res = await secureFetch(
+      `/api/orbit-v1/services/stats?window=${encodeURIComponent(window)}`
+    );
+    return parseJsonOrThrow<{
+      stats: ServiceStatsSummary;
+      services: LiveServiceProbe[];
+    }>(res);
+  },
+
+  async reflectService(
+    serviceId: string
+  ): Promise<{ reflection: ServiceReflection }> {
+    const res = await secureFetch(
+      `/api/orbit-v1/services/${encodeURIComponent(serviceId)}/reflect`,
+      { method: 'POST' }
+    );
+    return parseJsonOrThrow<{ reflection: ServiceReflection }>(res);
+  },
+
+  async reflectAll(): Promise<{ reflection: ServiceReflection }> {
+    const res = await secureFetch('/api/orbit-v1/services/reflect-all', {
+      method: 'POST',
+    });
+    return parseJsonOrThrow<{ reflection: ServiceReflection }>(res);
   },
 };

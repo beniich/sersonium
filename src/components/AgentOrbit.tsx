@@ -77,6 +77,7 @@ import {
   getAuthSnapshot,
   orgsApi,
   secureFetch,
+  servicesApi,
   subscribeAuth,
   syncSessionOrganization,
   workspaceApi,
@@ -444,13 +445,29 @@ export default function AgentOrbit({
     [approvals]
   );
 
-  const hasDegradedServices = useMemo(
-    () =>
-      SENSORIUM_RUBRIQUES.some((r) =>
-        r.services.some((s) => s.status === 'degraded')
-      ),
-    []
+  const [hasDegradedServices, setHasDegradedServices] = useState<boolean>(() =>
+    SENSORIUM_RUBRIQUES.some((r) =>
+      r.services.some((s) => s.status === 'degraded')
+    )
   );
+
+  useEffect(() => {
+    if (groups.length === 0) return;
+    let cancelled = false;
+    servicesApi
+      .getStatus()
+      .then((res) => {
+        if (!cancelled) {
+          setHasDegradedServices(res.stats.degradedCount > 0);
+        }
+      })
+      .catch(() => {
+        // Keep fallback status when telemetry endpoint is unreachable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [groups.length]);
 
   const folderCounts = useMemo(() => {
     const finance = workflows.filter((w) => w.folder === 'Finance');
@@ -2277,6 +2294,7 @@ export default function AgentOrbit({
                     onSelectPillar={setSelectedPillar}
                     onOpenOrbit={() => handleNavigateView('orbit')}
                     onInspectAgent={handleInspectAgentById}
+                    onDegradedStatusChange={setHasDegradedServices}
                   />
                 )}
 

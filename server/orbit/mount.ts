@@ -23,6 +23,12 @@ import { bridgeRouter, syncTrialCounters } from './routes/bridge.ts';
 import { iamRouter } from './routes/iam.ts';
 import { billingManageRouter, paypalRouter, unifiedPayPalWebhookHandler } from './routes/paypal.ts';
 import { securityRouter } from './routes/security.ts';
+import {
+  computeServiceStats,
+  probeSingleService,
+  reflectOnCatalog,
+  reflectOnService,
+} from './serviceTelemetry.ts';
 import { issueAccessToken, issueCsrfToken } from './services/jwt.ts';
 import {
   batchDecideApprovalsInStore,
@@ -411,6 +417,7 @@ export function createOrbitApiRouter(): express.Router {
           deliverables: result.deliverables,
           nextActions: result.nextActions,
           model: result.model,
+          reflection: result.reflection,
         });
 
         const nextState = await recordAgentRunInStore(run);
@@ -601,6 +608,7 @@ export function createOrbitApiRouter(): express.Router {
           deliverables: result.deliverables,
           nextActions: result.nextActions,
           model: result.model,
+          reflection: result.reflection,
         });
 
         const nextState = await recordWorkflowRunInStore(workflow.id, run);
@@ -681,6 +689,89 @@ export function createOrbitApiRouter(): express.Router {
       }
       const nextState = await batchDecideApprovalsInStore(decision);
       res.json({ approvals: nextState.approvals });
+    })
+  );
+
+  // Live service telemetry & refresh probes
+  router.get(
+    '/services/status',
+    authenticateToken,
+    requireTenant,
+    asyncHandler(async (_req: AuthenticatedRequest, res) => {
+      const t0 = Date.now();
+      const state = await loadStore();
+      const storeLatencyMs = Math.max(1, Date.now() - t0);
+      const { stats, services } = computeServiceStats(state, '24h', storeLatencyMs);
+      res.json({
+        checkedAt: new Date().toISOString(),
+        stats,
+        services,
+      });
+    })
+  );
+
+  router.post(
+    '/services/:id/refresh',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const t0 = Date.now();
+      const state = await loadStore();
+      const storeLatencyMs = Math.max(1, Date.now() - t0);
+      const service = probeSingleService(req.params.id, state, storeLatencyMs);
+      if (!service) {
+        res.status(404).json({ error: 'Service not found.' });
+        return;
+      }
+      res.json({
+        checkedAt: service.lastCheckedAt,
+        service,
+      });
+    })
+  );
+
+  router.get(
+    '/services/stats',
+    authenticateToken,
+    requireTenant,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const rawWindow = typeof req.query.window === 'string' ? req.query.window : '24h';
+      const windowParam: '1h' | '24h' | '7d' =
+        rawWindow === '1h' || rawWindow === '7d' ? rawWindow : '24h';
+      const t0 = Date.now();
+      const state = await loadStore();
+      const storeLatencyMs = Math.max(1, Date.now() - t0);
+      const { stats, services } = computeServiceStats(state, windowParam, storeLatencyMs);
+      res.json({ stats, services });
+    })
+  );
+
+  router.post(
+    '/services/:id/reflect',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const state = await loadStore();
+      const reflection = await reflectOnService(req.params.id, state);
+      if (!reflection) {
+        res.status(404).json({ error: 'Service not found.' });
+        return;
+      }
+      res.json({ reflection });
+    })
+  );
+
+  router.post(
+    '/services/reflect-all',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (_req: AuthenticatedRequest, res) => {
+      const state = await loadStore();
+      const reflection = reflectOnCatalog(state);
+      res.json({ reflection });
     })
   );
 

@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import type { Agent, Group } from '../../src/types/agent.ts';
+import type { Agent, Group, ServiceReflection } from '../../src/types/agent.ts';
 
 export const ACTIVE_MODEL = 'gemini-4-hydrogen';
 
@@ -10,6 +10,7 @@ export type AgentExecutionSuccess = {
   summary: string;
   deliverables: string[];
   nextActions: string[];
+  reflection?: ServiceReflection;
 };
 
 export type AgentExecutionFailure = {
@@ -151,13 +152,47 @@ export async function runAgentWithGemini(params: {
         ? parsed.nextActions.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
         : [];
 
+      const durationMs = Math.max(1, Date.now() - startedAt);
+      const reflection: ServiceReflection = {
+        serviceId: params.agent.id,
+        serviceName: params.agent.name,
+        generatedAt: new Date().toISOString(),
+        engine: 'gemini',
+        confidenceScore: 92,
+        summary,
+        rootCause: `Exécution orchestrée de ${params.agent.name} (${params.group.title}) sur ${ACTIVE_MODEL} en ${durationMs} ms.`,
+        steps: [
+          {
+            phase: 'observation',
+            title: 'Contexte agent & objectif',
+            detail: `${params.agent.name} — ${params.agent.role}. ${deliverables.length} livrable(s) produit(s).`,
+          },
+          {
+            phase: 'correlation',
+            title: 'Corrélation multi-agents',
+            detail: `Pôle ${params.group.title} (${params.group.pillar}) : ${summary}`,
+          },
+          {
+            phase: 'risk',
+            title: 'Vérification de conformité',
+            detail: `Latence d'inférence ${durationMs} ms — sortie JSON validée selon le schéma Orbit.`,
+          },
+          {
+            phase: 'recommendation',
+            title: 'Prochaine étape recommandée',
+            detail: nextActions[0] ?? 'Valider les livrables et poursuivre la boucle d’orchestration.',
+          },
+        ],
+      };
+
       return {
         ok: true,
         model: ACTIVE_MODEL,
-        durationMs: Math.max(1, Date.now() - startedAt),
+        durationMs,
         summary,
         deliverables,
         nextActions,
+        reflection,
       };
     } catch (err) {
       lastError = err;

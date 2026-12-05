@@ -1,6 +1,7 @@
 // src/hooks/useConnectionHealth.ts
 import { useState, useEffect, useRef } from 'react';
 import { connectionManager } from '@/services/connectionManager';
+import { authService } from '@/services/auth.service';
 
 export interface ConnectionHealth {
   sla: string;
@@ -14,7 +15,7 @@ export interface ConnectionHealth {
 // ─── Polling du Circuit Breaker IA (toutes les 30 secondes) ──────────────────
 async function fetchCircuitStatus(): Promise<'CLOSED' | 'OPEN' | 'HALF_OPEN' | 'UNKNOWN'> {
   try {
-    const token = localStorage.getItem('accessToken');
+    const token = authService.getAccessToken();
     if (!token) return 'UNKNOWN';
 
     const res = await fetch('/api/v1/observability/circuit-status', {
@@ -64,7 +65,7 @@ export function useConnectionHealth(): ConnectionHealth {
 
     const checkZeroTrust = async () => {
       try {
-        const token = localStorage.getItem('accessToken');
+        const token = authService.getAccessToken();
         if (!token) return;
         const res = await fetch('/api/v1/zeroTrust/travel-alerts', {
           headers: { Authorization: `Bearer ${token}` },
@@ -86,7 +87,7 @@ export function useConnectionHealth(): ConnectionHealth {
 
     let eventSource: EventSource | null = null;
     try {
-      const token = localStorage.getItem('accessToken');
+      const token = authService.getAccessToken();
       if (token && typeof window !== "undefined") {
         eventSource = new EventSource('/api/v1/uem/stream');
         eventSource.addEventListener('system.health', (e: MessageEvent) => {

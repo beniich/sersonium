@@ -627,3 +627,131 @@ test('GET /api/state enforces authentication and active/trialing subscription be
   }
 });
 
+test('Service telemetry, refresh probes, stats aggregation & 4-phase reflection endpoints', async () => {
+  const originalRaw = await fs.readFile(STORE_FILE, 'utf8').catch(() => null);
+  await fs.rm(STORE_FILE, { force: true });
+  resetMemoryCacheForTests();
+
+  const app = await createOrbitTestApp();
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const addr = server.address();
+  assert.ok(addr && typeof addr === 'object');
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    const reg = await fetch(`${baseUrl}/api/orbit-v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Telemetry Tester',
+        email: 'telemetry@example.com',
+        password: 'Str0ng!TelemetryPass',
+        organizationName: 'Org Telemetry',
+      }),
+    });
+    assert.equal(reg.status, 201);
+    const regData = (await reg.json()) as {
+      accessToken: string;
+      csrfToken: string;
+    };
+
+    const statusRes = await fetch(`${baseUrl}/api/orbit-v1/services/status`, {
+      headers: { Authorization: `Bearer ${regData.accessToken}` },
+    });
+    assert.equal(statusRes.status, 200);
+    const statusBody = (await statusRes.json()) as {
+      checkedAt: string;
+      stats: { totalServices: number; availabilityPct: number };
+      services: Array<{ id: string; status: string; latencyMs: number }>;
+    };
+    assert.equal(statusBody.services.length, 128);
+    assert.equal(statusBody.stats.totalServices, 128);
+    assert.ok(statusBody.stats.availabilityPct > 0);
+
+    const firstServiceId = statusBody.services[0].id;
+
+    const statsRes = await fetch(`${baseUrl}/api/orbit-v1/services/stats?window=7d`, {
+      headers: { Authorization: `Bearer ${regData.accessToken}` },
+    });
+    assert.equal(statsRes.status, 200);
+    const statsBody = (await statsRes.json()) as {
+      stats: {
+        window: string;
+        byPillar: unknown[];
+        byRubrique: unknown[];
+      };
+    };
+    assert.equal(statsBody.stats.window, '7d');
+    assert.ok(statsBody.stats.byPillar.length >= 4);
+    assert.equal(statsBody.stats.byRubrique.length, 20);
+
+    const refreshRes = await fetch(
+      `${baseUrl}/api/orbit-v1/services/${encodeURIComponent(firstServiceId)}/refresh`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${regData.accessToken}`,
+          'x-csrf-token': regData.csrfToken,
+          'x-request-timestamp': String(Date.now()),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      }
+    );
+    assert.equal(refreshRes.status, 200);
+    const refreshBody = (await refreshRes.json()) as {
+      service: { id: string; checksCount: number };
+    };
+    assert.equal(refreshBody.service.id, firstServiceId);
+    assert.ok(refreshBody.service.checksCount >= 1);
+
+    const reflectRes = await fetch(
+      `${baseUrl}/api/orbit-v1/services/${encodeURIComponent(firstServiceId)}/reflect`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${regData.accessToken}`,
+          'x-csrf-token': regData.csrfToken,
+          'x-request-timestamp': String(Date.now()),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      }
+    );
+    assert.equal(reflectRes.status, 200);
+    const reflectBody = (await reflectRes.json()) as {
+      reflection: { serviceId: string; steps: Array<{ phase: string }> };
+    };
+    assert.equal(reflectBody.reflection.serviceId, firstServiceId);
+    assert.equal(reflectBody.reflection.steps.length, 4);
+
+    const reflectAllRes = await fetch(`${baseUrl}/api/orbit-v1/services/reflect-all`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${regData.accessToken}`,
+        'x-csrf-token': regData.csrfToken,
+        'x-request-timestamp': String(Date.now()),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(reflectAllRes.status, 200);
+    const reflectAllBody = (await reflectAllRes.json()) as {
+      reflection: { serviceId: string; steps: Array<{ phase: string }> };
+    };
+    assert.equal(reflectAllBody.reflection.serviceId, 'catalog-global');
+    assert.equal(reflectAllBody.reflection.steps.length, 4);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closeKvStore();
+    await flushStore();
+    resetMemoryCacheForTests();
+    if (originalRaw === null) {
+      await fs.rm(STORE_FILE, { force: true });
+    } else {
+      await fs.writeFile(STORE_FILE, originalRaw, 'utf8');
+    }
+  }
+});
+

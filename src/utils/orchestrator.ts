@@ -7,6 +7,7 @@ import type {
   OrchestratorStats,
   RunRecord,
   SensoriumRubrique,
+  ServiceReflection,
   StatusFilter,
   WorkflowIconKey,
   WorkflowItem,
@@ -159,6 +160,7 @@ export function createRunRecord(params: {
   deliverables?: string[];
   nextActions?: string[];
   model?: string;
+  reflection?: ServiceReflection;
 }): RunRecord {
   return {
     id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -175,6 +177,7 @@ export function createRunRecord(params: {
     deliverables: params.deliverables,
     nextActions: params.nextActions,
     model: params.model,
+    reflection: params.reflection,
   };
 }
 
