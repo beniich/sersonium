@@ -3,6 +3,7 @@ import type { BillingCycle, PlanCode, PlanDefinition } from '../data/plans';
 import type {
   ApprovalItem,
   Group,
+  OperationalActionPlan,
   RunRecord,
   SensoriumRubrique,
   ServiceReflection,
@@ -732,5 +733,49 @@ export const servicesApi = {
       method: 'POST',
     });
     return parseJsonOrThrow<{ reflection: ServiceReflection }>(res);
+  },
+
+  async getOperationalPlan(
+    includeAi = false
+  ): Promise<{ plan: OperationalActionPlan }> {
+    const res = await secureFetch(
+      `/api/orbit-v1/services/operational-plan${includeAi ? '?ai=1' : ''}`
+    );
+    return parseJsonOrThrow<{ plan: OperationalActionPlan }>(res);
+  },
+
+  async remediateServices(params: {
+    scope: 'all' | 'service' | 'step' | 'rubrique';
+    targetId?: string;
+  }): Promise<{
+    executedAt: string;
+    scope: 'all' | 'service' | 'step' | 'rubrique';
+    executedStepIds: string[];
+    blockedStepIds: string[];
+    activatedServiceIds: string[];
+    recoveredAgentIds: string[];
+    zeroTrustUpdated: boolean;
+    message: string;
+    plan: OperationalActionPlan;
+    stats: ServiceStatsSummary;
+    services: LiveServiceProbe[];
+  }> {
+    const res = await secureFetch('/api/orbit-v1/services/remediate', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow<{
+      executedAt: string;
+      scope: 'all' | 'service' | 'step' | 'rubrique';
+      executedStepIds: string[];
+      blockedStepIds: string[];
+      activatedServiceIds: string[];
+      recoveredAgentIds: string[];
+      zeroTrustUpdated: boolean;
+      message: string;
+      plan: OperationalActionPlan;
+      stats: ServiceStatsSummary;
+      services: LiveServiceProbe[];
+    }>(res);
   },
 };

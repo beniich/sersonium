@@ -114,6 +114,13 @@ export interface SecurityPolicy {
   updatedAt: string;
 }
 
+export interface ServiceActivationRecord {
+  activatedAt: string;
+  activatedBy: string;
+  mode: 'activated' | 'remediated';
+  latencyMs: number;
+}
+
 export type OrchestratorStoreState = {
   groups: Group[];
   runHistory: RunRecord[];
@@ -127,6 +134,8 @@ export type OrchestratorStoreState = {
   processedWebhookEvents: ProcessedWebhookEvent[];
   auditLogs: AuditLogEntry[];
   securityPolicies: SecurityPolicy[];
+  serviceActivationsByTenant: Record<string, Record<string, ServiceActivationRecord>>;
+  agentRecoveryByTenant: Record<string, Record<string, string>>;
 };
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -180,6 +189,8 @@ function cloneInitialState(): OrchestratorStoreState {
     processedWebhookEvents: [],
     auditLogs: [],
     securityPolicies: seedSecurityPolicies(organizations),
+    serviceActivationsByTenant: {},
+    agentRecoveryByTenant: {},
   };
 }
 
@@ -353,6 +364,16 @@ export async function loadStore(): Promise<OrchestratorStoreState> {
         securityPolicies: Array.isArray(parsed.securityPolicies)
           ? parsed.securityPolicies
           : seedSecurityPolicies(organizations),
+        serviceActivationsByTenant:
+          parsed.serviceActivationsByTenant &&
+          typeof parsed.serviceActivationsByTenant === 'object'
+            ? parsed.serviceActivationsByTenant
+            : {},
+        agentRecoveryByTenant:
+          parsed.agentRecoveryByTenant &&
+          typeof parsed.agentRecoveryByTenant === 'object'
+            ? parsed.agentRecoveryByTenant
+            : {},
       };
 
       if (needsMigration) {

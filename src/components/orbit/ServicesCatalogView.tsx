@@ -15,6 +15,10 @@ import {
   Gauge,
   CheckCircle2,
   Clock,
+  Play,
+  ShieldCheck,
+  Sparkles,
+  Wrench,
 } from 'lucide-react';
 import {
   SENSORIUM_MODE_PILLS,
@@ -27,7 +31,12 @@ import {
   type LiveServiceProbe,
   type ServiceStatsSummary,
 } from '../../services/orbitApiClient';
-import type { Group, SensoriumRubrique, ServiceReflection } from '../../types/agent';
+import type {
+  Group,
+  OperationalActionPlan,
+  SensoriumRubrique,
+  ServiceReflection,
+} from '../../types/agent';
 import { RubriqueIcon } from './RubriqueIcon';
 
 interface ServicesCatalogViewProps {
@@ -81,26 +90,47 @@ export function ServicesCatalogView({
   const [activeReflection, setActiveReflection] = useState<ServiceReflection | null>(null);
   const [reflectingId, setReflectingId] = useState<string | null>(null);
 
+  // Operational Action Plan & Remediation state
+  const [operationalPlan, setOperationalPlan] = useState<OperationalActionPlan | null>(null);
+  const [isRemediating, setIsRemediating] = useState(false);
+  const [remediatingStepId, setRemediatingStepId] = useState<string | null>(null);
+  const [isGeneratingAiPlan, setIsGeneratingAiPlan] = useState(false);
+  const [remediationBanner, setRemediationBanner] = useState<{
+    tone: 'success' | 'warning' | 'error';
+    message: string;
+  } | null>(null);
+
   useEffect(() => {
     if (selectedRubriqueId) {
       setExpandedIds((prev) => new Set([...prev, selectedRubriqueId]));
     }
   }, [selectedRubriqueId]);
 
+  const applyProbeList = useCallback(
+    (services: LiveServiceProbe[], nextStats: ServiceStatsSummary) => {
+      const map: Record<string, LiveServiceProbe> = {};
+      for (const probe of services) {
+        map[probe.id] = probe;
+      }
+      setProbesById(map);
+      setStats(nextStats);
+      setLastCheckedAt(nextStats.lastUpdatedAt);
+      onDegradedStatusChange?.(nextStats.degradedCount > 0);
+    },
+    [onDegradedStatusChange]
+  );
+
   const loadTelemetry = useCallback(
     async (win: '1h' | '24h' | '7d' = statsWindow) => {
       setRefreshingAll(true);
       setProbeError(null);
       try {
-        const res = await servicesApi.getStats(win);
-        const map: Record<string, LiveServiceProbe> = {};
-        for (const probe of res.services) {
-          map[probe.id] = probe;
-        }
-        setProbesById(map);
-        setStats(res.stats);
-        setLastCheckedAt(res.stats.lastUpdatedAt);
-        onDegradedStatusChange?.(res.stats.degradedCount > 0);
+        const [statsRes, planRes] = await Promise.all([
+          servicesApi.getStats(win),
+          servicesApi.getOperationalPlan(false),
+        ]);
+        applyProbeList(statsRes.services, statsRes.stats);
+        setOperationalPlan(planRes.plan);
       } catch (err) {
         setProbeError(
           err instanceof Error
@@ -111,8 +141,98 @@ export function ServicesCatalogView({
         setRefreshingAll(false);
       }
     },
-    [onDegradedStatusChange, statsWindow]
+    [applyProbeList, statsWindow]
   );
+
+  const handleGenerateAiPlan = async () => {
+    setIsGeneratingAiPlan(true);
+    setProbeError(null);
+    try {
+      const res = await servicesApi.getOperationalPlan(true);
+      setOperationalPlan(res.plan);
+    } catch (err) {
+      setProbeError(
+        err instanceof Error ? err.message : 'Failed to generate AI action plan.'
+      );
+    } finally {
+      setIsGeneratingAiPlan(false);
+    }
+  };
+
+  const handleBringAllOperational = async () => {
+    setIsRemediating(true);
+    setRemediationBanner(null);
+    setProbeError(null);
+    try {
+      const outcome = await servicesApi.remediateServices({ scope: 'all' });
+      applyProbeList(outcome.services, outcome.stats);
+      setOperationalPlan(outcome.plan);
+      setRemediationBanner({
+        tone:
+          outcome.blockedStepIds.length > 0 && outcome.executedStepIds.length === 0
+            ? 'warning'
+            : 'success',
+        message: outcome.message,
+      });
+    } catch (err) {
+      setRemediationBanner({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Bulk remediation failed.',
+      });
+    } finally {
+      setIsRemediating(false);
+    }
+  };
+
+  const handleExecuteStep = async (stepId: string) => {
+    setRemediatingStepId(stepId);
+    setRemediationBanner(null);
+    setProbeError(null);
+    try {
+      const outcome = await servicesApi.remediateServices({
+        scope: 'step',
+        targetId: stepId,
+      });
+      applyProbeList(outcome.services, outcome.stats);
+      setOperationalPlan(outcome.plan);
+      setRemediationBanner({
+        tone: outcome.blockedStepIds.length > 0 ? 'warning' : 'success',
+        message: outcome.message,
+      });
+    } catch (err) {
+      setRemediationBanner({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Step execution failed.',
+      });
+    } finally {
+      setRemediatingStepId(null);
+    }
+  };
+
+  const handleRemediateService = async (serviceId: string) => {
+    setRemediatingStepId(serviceId);
+    setRemediationBanner(null);
+    setProbeError(null);
+    try {
+      const outcome = await servicesApi.remediateServices({
+        scope: 'service',
+        targetId: serviceId,
+      });
+      applyProbeList(outcome.services, outcome.stats);
+      setOperationalPlan(outcome.plan);
+      setRemediationBanner({
+        tone: outcome.blockedStepIds.length > 0 ? 'warning' : 'success',
+        message: outcome.message,
+      });
+    } catch (err) {
+      setRemediationBanner({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Service remediation failed.',
+      });
+    } finally {
+      setRemediatingStepId(null);
+    }
+  };
 
   useEffect(() => {
     void loadTelemetry(statsWindow);
@@ -556,14 +676,230 @@ export function ServicesCatalogView({
             <span>{probeError}</span>
             <button
               type="button"
-              onClick={() => setProbeError(null)}
-              className="text-amber-600 dark:text-amber-200 hover:opacity-80"
+              onClick={() => void loadTelemetry(statsWindow)}
+              className="px-2 py-0.5 rounded-md bg-amber-600 text-white text-[11px] font-semibold shrink-0"
             >
-              <X className="w-3.5 h-3.5" />
+              Retry
             </button>
           </div>
         )}
       </section>
+
+      {/* Operational Action Plan Panel */}
+      {operationalPlan && (
+        <section
+          aria-label="Operational Action Plan"
+          className="bg-white dark:bg-[#1e2023] rounded-[20px] p-4 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.04)] dark:shadow-[0_12px_30px_-8px_rgba(0,0,0,0.45)] border border-white dark:border-white/[0.06] space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#111317] dark:text-white">
+                  <Wrench className="w-3.5 h-3.5 text-[#D96B43]" />
+                  Operational Action Plan
+                </span>
+                <span className="text-xs font-mono tabular-nums text-[#8E929C]">
+                  ·{' '}
+                  {operationalPlan.steps.length === 0
+                    ? `${operationalPlan.onlineServices}/${operationalPlan.totalServices} Operational · 100% SLA`
+                    : `${operationalPlan.onlineServices}/${operationalPlan.totalServices} Online · ${operationalPlan.steps.length} action${operationalPlan.steps.length > 1 ? 's' : ''} pending`}
+                </span>
+              </div>
+              {operationalPlan.aiSummary && (
+                <p className="text-xs text-[#8E929C] leading-relaxed">
+                  {operationalPlan.aiSummary}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleGenerateAiPlan()}
+                disabled={isGeneratingAiPlan}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2F4F7] dark:bg-[#282a2d] hover:bg-slate-200 dark:hover:bg-[#333538] text-xs font-medium text-slate-800 dark:text-[#e2e2e6] whitespace-nowrap shrink-0 disabled:opacity-60 transition-colors"
+              >
+                <Sparkles
+                  className={`w-3.5 h-3.5 text-[#D96B43] ${
+                    isGeneratingAiPlan ? 'animate-pulse' : ''
+                  }`}
+                />
+                <span>
+                  {isGeneratingAiPlan ? 'Generating…' : 'Generate AI Action Plan'}
+                </span>
+              </button>
+
+              {operationalPlan.steps.some((s) => s.autoExecutable) ? (
+                <button
+                  type="button"
+                  onClick={() => void handleBringAllOperational()}
+                  disabled={isRemediating}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#D96B43] hover:opacity-95 text-white text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-60 transition-opacity"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>
+                    {isRemediating ? 'Remediating…' : 'Bring All Operational'}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void loadTelemetry(statsWindow)}
+                  disabled={refreshingAll}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#141518] dark:bg-white text-white dark:text-[#111317] text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${refreshingAll ? 'animate-spin' : ''}`}
+                  />
+                  <span>Re-verify All Probes</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 4 Real Validation Checks Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] tabular-nums">
+            <div className="px-3 py-2 rounded-xl bg-[#F8F9FA] dark:bg-[#1a1c1f] border border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-2">
+              <span className="text-[#8E929C]">Server Probes</span>
+              <span
+                className={`font-mono font-semibold ${
+                  operationalPlan.checks.serverProbes.ok
+                    ? 'text-emerald-600 dark:text-[#4edea3]'
+                    : 'text-amber-500'
+                }`}
+              >
+                {operationalPlan.checks.serverProbes.healthy}/
+                {operationalPlan.checks.serverProbes.total}
+              </span>
+            </div>
+
+            <div className="px-3 py-2 rounded-xl bg-[#F8F9FA] dark:bg-[#1a1c1f] border border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-2">
+              <span className="text-[#8E929C]">Linked Agents</span>
+              <span
+                className={`font-mono font-semibold ${
+                  operationalPlan.checks.linkedAgents.ok
+                    ? 'text-emerald-600 dark:text-[#4edea3]'
+                    : 'text-amber-500'
+                }`}
+              >
+                {operationalPlan.checks.linkedAgents.healthy}/
+                {operationalPlan.checks.linkedAgents.total}
+              </span>
+            </div>
+
+            <div className="px-3 py-2 rounded-xl bg-[#F8F9FA] dark:bg-[#1a1c1f] border border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-2">
+              <span className="text-[#8E929C]">AI Copilot Key</span>
+              <span
+                className={`font-semibold ${
+                  operationalPlan.checks.aiCopilotReady.ok
+                    ? 'text-emerald-600 dark:text-[#4edea3]'
+                    : 'text-amber-500'
+                }`}
+              >
+                {operationalPlan.checks.aiCopilotReady.ok ? 'Verified' : 'Missing'}
+              </span>
+            </div>
+
+            <div className="px-3 py-2 rounded-xl bg-[#F8F9FA] dark:bg-[#1a1c1f] border border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-2">
+              <span className="text-[#8E929C] inline-flex items-center gap-1">
+                <ShieldCheck className="w-3 h-3" />
+                Zero-Trust
+              </span>
+              <span
+                className={`font-semibold ${
+                  operationalPlan.checks.zeroTrustReady.ok
+                    ? 'text-emerald-600 dark:text-[#4edea3]'
+                    : 'text-amber-500'
+                }`}
+              >
+                {operationalPlan.checks.zeroTrustReady.ok ? 'Enforced' : 'Disabled'}
+              </span>
+            </div>
+          </div>
+
+          {isRemediating && (
+            <div className="w-full h-1.5 rounded-full bg-[#F2F4F7] dark:bg-[#282a2d] overflow-hidden">
+              <div className="h-full w-2/3 bg-[#D96B43] animate-pulse rounded-full" />
+            </div>
+          )}
+
+          {remediationBanner && (
+            <div
+              className={`px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                remediationBanner.tone === 'error'
+                  ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+                  : remediationBanner.tone === 'warning'
+                  ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300'
+                  : 'bg-emerald-50 dark:bg-[#4edea3]/10 border-emerald-200 dark:border-[#4edea3]/30 text-emerald-700 dark:text-[#4edea3]'
+              }`}
+            >
+              <span>{remediationBanner.message}</span>
+              <button
+                type="button"
+                onClick={() => setRemediationBanner(null)}
+                aria-label="Close remediation notice"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {operationalPlan.steps.length > 0 && (
+            <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+              {operationalPlan.steps.map((step) => {
+                const isRunningThis = remediatingStepId === step.id;
+                return (
+                  <div
+                    key={step.id}
+                    className="p-2.5 rounded-xl bg-[#F8F9FA] dark:bg-[#1a1c1f] border border-slate-100 dark:border-white/[0.06] flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span
+                          className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                            step.priority === 'P1'
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                              : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                          }`}
+                        >
+                          {step.priority}
+                        </span>
+                        <span className="font-semibold text-[#111317] dark:text-white truncate">
+                          {step.title}
+                        </span>
+                        {step.rubriqueTitle && (
+                          <span className="text-[11px] text-[#8E929C]">
+                            · {step.rubriqueTitle}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-[#8E929C]">
+                        {step.diagnosis} · Check: {step.requiredCheck}
+                      </div>
+                    </div>
+
+                    {step.autoExecutable ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleExecuteStep(step.id)}
+                        disabled={isRunningThis || isRemediating}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141518] dark:bg-white text-white dark:text-[#111317] text-[11px] font-semibold whitespace-nowrap shrink-0 hover:opacity-90 disabled:opacity-50"
+                      >
+                        <Play className="w-3 h-3" />
+                        <span>{isRunningThis ? 'Running…' : 'Execute'}</span>
+                      </button>
+                    ) : (
+                      <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-semibold whitespace-nowrap shrink-0">
+                        Action Required
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Active Reflection Diagnostic Panel */}
       {activeReflection && (
@@ -595,14 +931,35 @@ export function ServicesCatalogView({
                 </p>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => setActiveReflection(null)}
-              aria-label="Fermer le panneau de réflexion"
-              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.06] text-[#8E929C]"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {activeReflection.serviceId &&
+                activeReflection.serviceId !== 'catalog-global' &&
+                probesById[activeReflection.serviceId]?.status !== 'online' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleRemediateService(activeReflection.serviceId!)
+                    }
+                    disabled={remediatingStepId === activeReflection.serviceId}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D96B43] hover:opacity-95 text-white text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-60"
+                  >
+                    <Wrench className="w-3.5 h-3.5" />
+                    <span>
+                      {remediatingStepId === activeReflection.serviceId
+                        ? 'Remediating…'
+                        : 'Remediate & Bring Online'}
+                    </span>
+                  </button>
+                )}
+              <button
+                type="button"
+                onClick={() => setActiveReflection(null)}
+                aria-label="Fermer le panneau de réflexion"
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.06] text-[#8E929C]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">

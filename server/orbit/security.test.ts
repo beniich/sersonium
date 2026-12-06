@@ -742,6 +742,57 @@ test('Service telemetry, refresh probes, stats aggregation & 4-phase reflection 
     };
     assert.equal(reflectAllBody.reflection.serviceId, 'catalog-global');
     assert.equal(reflectAllBody.reflection.steps.length, 4);
+
+    // Operational Action Plan & Remediation
+    const planRes = await fetch(`${baseUrl}/api/orbit-v1/services/operational-plan`, {
+      headers: { Authorization: `Bearer ${regData.accessToken}` },
+    });
+    assert.equal(planRes.status, 200);
+    const planBody = (await planRes.json()) as {
+      plan: {
+        totalServices: number;
+        checks: {
+          serverProbes: { total: number };
+          linkedAgents: { total: number };
+          aiCopilotReady: { configured: boolean };
+          zeroTrustReady: { enforced: boolean };
+        };
+        steps: Array<{ id: string; autoExecutable: boolean }>;
+      };
+    };
+    assert.equal(planBody.plan.totalServices, 128);
+    assert.equal(planBody.plan.checks.serverProbes.total, 128);
+    assert.ok(planBody.plan.checks.linkedAgents.total > 0);
+    assert.equal(planBody.plan.checks.zeroTrustReady.enforced, true);
+
+    const remediateRes = await fetch(`${baseUrl}/api/orbit-v1/services/remediate`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${regData.accessToken}`,
+        'x-csrf-token': regData.csrfToken,
+        'x-request-timestamp': String(Date.now()),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ scope: 'all' }),
+    });
+    assert.equal(remediateRes.status, 200);
+    const remediateBody = (await remediateRes.json()) as {
+      scope: string;
+      executedStepIds: string[];
+      plan: {
+        onlineServices: number;
+        totalServices: number;
+        steps: Array<{ autoExecutable: boolean }>;
+      };
+      stats: { onlineCount: number };
+    };
+    assert.equal(remediateBody.scope, 'all');
+    assert.equal(remediateBody.plan.totalServices, 128);
+    // No auto-executable pending steps should remain after global remediation
+    assert.equal(
+      remediateBody.plan.steps.filter((s) => s.autoExecutable).length,
+      0
+    );
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await closeKvStore();

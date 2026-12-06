@@ -24,10 +24,12 @@ import { iamRouter } from './routes/iam.ts';
 import { billingManageRouter, paypalRouter, unifiedPayPalWebhookHandler } from './routes/paypal.ts';
 import { securityRouter } from './routes/security.ts';
 import {
+  buildOperationalActionPlan,
   computeServiceStats,
   probeSingleService,
   reflectOnCatalog,
   reflectOnService,
+  remediateServicesForTenant,
 } from './serviceTelemetry.ts';
 import { issueAccessToken, issueCsrfToken } from './services/jwt.ts';
 import {
@@ -697,11 +699,16 @@ export function createOrbitApiRouter(): express.Router {
     '/services/status',
     authenticateToken,
     requireTenant,
-    asyncHandler(async (_req: AuthenticatedRequest, res) => {
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
       const t0 = Date.now();
       const state = await loadStore();
       const storeLatencyMs = Math.max(1, Date.now() - t0);
-      const { stats, services } = computeServiceStats(state, '24h', storeLatencyMs);
+      const { stats, services } = computeServiceStats(
+        state,
+        '24h',
+        storeLatencyMs,
+        req.auth!.tenantId
+      );
       res.json({
         checkedAt: new Date().toISOString(),
         stats,
@@ -719,7 +726,12 @@ export function createOrbitApiRouter(): express.Router {
       const t0 = Date.now();
       const state = await loadStore();
       const storeLatencyMs = Math.max(1, Date.now() - t0);
-      const service = probeSingleService(req.params.id, state, storeLatencyMs);
+      const service = probeSingleService(
+        req.params.id,
+        state,
+        storeLatencyMs,
+        req.auth!.tenantId
+      );
       if (!service) {
         res.status(404).json({ error: 'Service not found.' });
         return;
@@ -742,8 +754,68 @@ export function createOrbitApiRouter(): express.Router {
       const t0 = Date.now();
       const state = await loadStore();
       const storeLatencyMs = Math.max(1, Date.now() - t0);
-      const { stats, services } = computeServiceStats(state, windowParam, storeLatencyMs);
+      const { stats, services } = computeServiceStats(
+        state,
+        windowParam,
+        storeLatencyMs,
+        req.auth!.tenantId
+      );
       res.json({ stats, services });
+    })
+  );
+
+  router.get(
+    '/services/operational-plan',
+    authenticateToken,
+    requireTenant,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const t0 = Date.now();
+      const state = await loadStore();
+      const storeLatencyMs = Math.max(1, Date.now() - t0);
+      const includeAi = req.query.ai === '1' || req.query.ai === 'true';
+      const plan = await buildOperationalActionPlan(
+        state,
+        req.auth!.tenantId,
+        storeLatencyMs,
+        includeAi
+      );
+      res.json({ plan });
+    })
+  );
+
+  router.post(
+    '/services/remediate',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const rawScope = typeof body.scope === 'string' ? body.scope : 'all';
+      if (
+        rawScope !== 'all' &&
+        rawScope !== 'service' &&
+        rawScope !== 'step' &&
+        rawScope !== 'rubrique'
+      ) {
+        res.status(400).json({ error: 'Invalid remediation scope.' });
+        return;
+      }
+      const targetId =
+        typeof body.targetId === 'string' ? body.targetId.trim().slice(0, 120) : undefined;
+      if (rawScope !== 'all' && !targetId) {
+        res.status(400).json({ error: 'targetId is required for targeted remediation.' });
+        return;
+      }
+
+      const t0 = Date.now();
+      const outcome = await remediateServicesForTenant({
+        tenantId: req.auth!.tenantId,
+        actorId: req.auth!.sub,
+        scope: rawScope,
+        targetId,
+        storeLatencyMs: Math.max(1, Date.now() - t0),
+      });
+      res.json(outcome);
     })
   );
 

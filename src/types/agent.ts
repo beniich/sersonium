@@ -76,6 +76,52 @@ export type ServiceReflection = {
   steps: ReflectionStep[];
 };
 
+export type OperationalActionPriority = 'P1' | 'P2' | 'P3';
+
+export type OperationalActionType =
+  | 'activate_standby'
+  | 'recover_agent'
+  | 'enforce_zero_trust'
+  | 'configure_ai_secret'
+  | 'latency_probe';
+
+export type OperationalCheckSummary = {
+  serverProbes: { healthy: number; total: number; ok: boolean };
+  linkedAgents: { healthy: number; total: number; erroredAgentIds: string[]; ok: boolean };
+  aiCopilotReady: { configured: boolean; ok: boolean };
+  zeroTrustReady: { enforced: boolean; wafMode: 'blocking' | 'monitoring'; ok: boolean };
+};
+
+export type OperationalActionStep = {
+  id: string;
+  priority: OperationalActionPriority;
+  type: OperationalActionType;
+  serviceId?: string;
+  serviceName?: string;
+  rubriqueId?: string;
+  rubriqueTitle?: string;
+  linkedAgentId?: string;
+  status: 'pending' | 'completed' | 'blocked';
+  autoExecutable: boolean;
+  title: string;
+  diagnosis: string;
+  requiredCheck: string;
+};
+
+export type OperationalActionPlan = {
+  tenantId: string;
+  generatedAt: string;
+  totalServices: number;
+  onlineServices: number;
+  degradedServices: number;
+  standbyServices: number;
+  operationalPct: number;
+  checks: OperationalCheckSummary;
+  steps: OperationalActionStep[];
+  aiSummary?: string;
+  aiEngine?: 'gemini' | 'deterministic-sre';
+};
+
 export type RunRecord = {
   id: string;
   agentId: string;
