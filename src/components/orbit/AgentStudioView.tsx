@@ -7,6 +7,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  FolderOpen,
   Loader2,
   Maximize2,
   Minimize2,
@@ -31,7 +32,8 @@ import type {
 import { exportArtifactsToDocx, exportArtifactsToPdf } from '../../utils/studioExport';
 import {
   STUDIO_MAX_FILES,
-  extractStudioAttachment,
+  extractFilesFromDataTransfer,
+  extractStudioBatch,
   formatBytes,
 } from '../../utils/studioFileExtractor';
 
@@ -151,6 +153,7 @@ export function AgentStudioView({
   const [isExportingDocx, setIsExportingDocx] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
 
   // Load initial StudioSession if provided
   useEffect(() => {
@@ -208,22 +211,26 @@ export function AgentStudioView({
   const handleFilesAdded = async (files: FileList | File[]) => {
     setErrorMsg(null);
     const incoming = Array.from(files);
-    if (pendingAttachments.length + incoming.length > STUDIO_MAX_FILES) {
-      setErrorMsg(`Maximum ${STUDIO_MAX_FILES} pièces jointes par envoi.`);
-      return;
+    if (incoming.length === 0) return;
+
+    const { attachments, skipped } = await extractStudioBatch(
+      incoming,
+      pendingAttachments.length
+    );
+
+    if (attachments.length > 0) {
+      setPendingAttachments((prev) => [...prev, ...attachments]);
     }
 
-    const extracted: StudioAttachment[] = [];
-    for (const file of incoming) {
-      try {
-        const att = await extractStudioAttachment(file);
-        extracted.push(att);
-      } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Erreur de lecture du fichier.');
-        return;
-      }
+    if (attachments.length === 0 && skipped.length > 0) {
+      setErrorMsg(
+        `Aucun fichier compatible trouvé (PDF, DOCX, TXT, CSV). Ignorés : ${skipped.slice(0, 4).join(', ')}${skipped.length > 4 ? '…' : ''}`
+      );
+    } else if (skipped.length > 0) {
+      setErrorMsg(
+        `${attachments.length} fichier(s) importé(s). ${skipped.length} élément(s) ignoré(s) (format non supporté ou limite ${STUDIO_MAX_FILES} fichiers).`
+      );
     }
-    setPendingAttachments((prev) => [...prev, ...extracted]);
   };
 
   const handleExecute = async () => {
@@ -405,51 +412,81 @@ export function AgentStudioView({
         {/* LEFT PANE: Agent Context, Attachments, Reasoning Chain & Follow-up */}
         {!isFullscreenDoc && (
           <div
-            style={{ width: undefined }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                setIsDragging(false);
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              void extractFilesFromDataTransfer(e.dataTransfer).then((files) => {
+                if (files.length > 0) {
+                  void handleFilesAdded(files);
+                }
+              });
+            }}
             className={`${
               mobileTab === 'conversation' ? 'flex' : 'hidden'
-            } lg:flex flex-col min-h-0 border-r border-[#E5E7EB] dark:border-[#2C3036] bg-[#F8F9FA] dark:bg-[#111315] w-full lg:w-[var(--left-pane-w)] shrink-0`}
-            {...{
-              style: {
+            } lg:flex flex-col min-h-0 border-r border-[#E5E7EB] dark:border-[#2C3036] bg-[#F8F9FA] dark:bg-[#111315] w-full lg:w-[var(--left-pane-w)] shrink-0 ${
+              isDragging ? 'ring-2 ring-inset ring-[#0066FF]' : ''
+            }`}
+            style={
+              {
                 ['--left-pane-w' as string]: `${leftRatio}%`,
-              },
-            }}
+              } as React.CSSProperties
+            }
           >
             {/* Uploaded / Session Attachments Grid */}
             <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setIsDragging(false);
-                if (e.dataTransfer.files.length > 0) {
-                  void handleFilesAdded(e.dataTransfer.files);
-                }
-              }}
               className={`p-3 border-b border-[#E5E7EB] dark:border-[#2C3036] transition-colors ${
                 isDragging ? 'bg-blue-50/70 dark:bg-blue-950/30' : ''
               }`}
             >
-              <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#9CA3AF]">
                   Pièces du dossier (PDF · DOCX · TXT · CSV)
                 </span>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0066FF] dark:text-[#3B82F6] hover:underline"
-                >
-                  <Upload className="w-3 h-3" />
-                  <span>Importer</span>
-                </button>
+                <div className="flex items-center gap-3 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0066FF] dark:text-[#3B82F6] hover:underline"
+                  >
+                    <Upload className="w-3 h-3" />
+                    <span>Fichiers</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => folderInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0066FF] dark:text-[#3B82F6] hover:underline"
+                  >
+                    <FolderOpen className="w-3 h-3" />
+                    <span>Dossier</span>
+                  </button>
+                </div>
                 <input
                   ref={fileInputRef}
                   type="file"
                   multiple
                   accept=".pdf,.docx,.txt,.csv"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                      void handleFilesAdded(e.target.files);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+                <input
+                  ref={folderInputRef}
+                  type="file"
+                  multiple
+                  {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
                   className="hidden"
                   onChange={(e) => {
                     if (e.target.files && e.target.files.length > 0) {

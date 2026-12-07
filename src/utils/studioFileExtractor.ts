@@ -1,6 +1,6 @@
 import type { StudioAttachment, StudioFileType } from '../types/agent';
 
-export const STUDIO_MAX_FILES = 6;
+export const STUDIO_MAX_FILES = 12;
 export const STUDIO_MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB per file
 export const STUDIO_MAX_TOTAL_BYTES = 18 * 1024 * 1024; // 18 MB total
 export const STUDIO_MAX_TEXT_CHARS = 45_000;
@@ -13,14 +13,26 @@ const ALLOWED_EXTENSIONS: Record<string, StudioFileType> = {
 };
 
 const ALLOWED_MIME_MAP: Record<StudioFileType, string[]> = {
-  pdf: ['application/pdf'],
+  pdf: ['application/pdf', 'application/x-pdf', 'application/octet-stream', ''],
   docx: [
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/msword',
+    'application/zip',
+    'application/x-zip-compressed',
     'application/octet-stream',
     '',
   ],
-  txt: ['text/plain', 'text/markdown', ''],
-  csv: ['text/csv', 'application/vnd.ms-excel', 'text/plain', ''],
+  txt: ['text/plain', 'text/markdown', 'application/octet-stream', ''],
+  csv: [
+    'text/csv',
+    'application/csv',
+    'text/x-csv',
+    'application/x-csv',
+    'application/vnd.ms-excel',
+    'text/plain',
+    'application/octet-stream',
+    '',
+  ],
 };
 
 export function sanitizeStudioFilename(name: string): string {
@@ -32,7 +44,7 @@ export function detectStudioFileType(
   fileName: string,
   mimeType: string
 ): StudioFileType | null {
-  const ext = fileName.split('.').pop()?.toLowerCase() ?? '';
+  const ext = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() ?? '' : '';
   const typeFromExt = ALLOWED_EXTENSIONS[ext] ?? null;
   if (!typeFromExt) return null;
 
@@ -62,6 +74,63 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 }
 
 /**
+ * Recursively collects all File objects from a DataTransfer (supports dropped folders!).
+ */
+export async function extractFilesFromDataTransfer(
+  dataTransfer: DataTransfer
+): Promise<File[]> {
+  const items = Array.from(dataTransfer.items ?? []);
+  const entries = items
+    .map((item) =>
+      typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null
+    )
+    .filter((entry): entry is FileSystemEntry => entry !== null);
+
+  if (entries.length === 0) {
+    return Array.from(dataTransfer.files ?? []);
+  }
+
+  const collected: File[] = [];
+
+  const readEntry = async (entry: FileSystemEntry): Promise<void> => {
+    if (entry.isFile) {
+      const fileEntry = entry as FileSystemFileEntry;
+      const file = await new Promise<File>((resolve, reject) => {
+        fileEntry.file(resolve, reject);
+      });
+      collected.push(file);
+      return;
+    }
+
+    if (entry.isDirectory) {
+      const dirEntry = entry as FileSystemDirectoryEntry;
+      const reader = dirEntry.createReader();
+      const readAllBatch = async (): Promise<FileSystemEntry[]> => {
+        const all: FileSystemEntry[] = [];
+        while (true) {
+          const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
+            reader.readEntries(resolve, reject);
+          });
+          if (batch.length === 0) break;
+          all.push(...batch);
+        }
+        return all;
+      };
+      const children = await readAllBatch();
+      for (const child of children) {
+        if (collected.length >= STUDIO_MAX_FILES * 3) break;
+        await readEntry(child);
+      }
+    }
+  };
+
+  for (const entry of entries) {
+    await readEntry(entry);
+  }
+  return collected;
+}
+
+/**
  * Lightweight browser-native DOCX text extractor (reads word/document.xml from ZIP archive).
  */
 export async function extractDocxTextFromBuffer(buffer: ArrayBuffer): Promise<string> {
@@ -71,7 +140,6 @@ export async function extractDocxTextFromBuffer(buffer: ArrayBuffer): Promise<st
   let offset = 0;
 
   while (offset + 30 <= bytes.length) {
-    // Local file header signature: PK\x03\x04 (0x04034b50)
     const sig = view.getUint32(offset, true);
     if (sig !== 0x04034b50) {
       break;
@@ -89,7 +157,6 @@ export async function extractDocxTextFromBuffer(buffer: ArrayBuffer): Promise<st
 
     const entryName = decoder.decode(bytes.subarray(nameStart, nameStart + fileNameLen));
 
-    // Handle data descriptor (bit 3) when compressedSize is 0 by scanning for next PK signature
     if ((flags & 0x08) !== 0 && compressedSize === 0) {
       let scan = dataStart;
       while (scan + 4 <= bytes.length) {
@@ -214,7 +281,6 @@ export async function extractStudioAttachment(file: File): Promise<StudioAttachm
     };
   }
 
-  // PDF: encode base64 for server-side Gemini multimodal inspection
   return {
     id,
     name: safeName,
@@ -223,4 +289,36 @@ export async function extractStudioAttachment(file: File): Promise<StudioAttachm
     sizeBytes: file.size,
     base64Data: arrayBufferToBase64(buffer),
   };
+}
+
+export async function extractStudioBatch(
+  incomingFiles: File[],
+  existingCount: number
+): Promise<{
+  attachments: StudioAttachment[];
+  skipped: string[];
+}> {
+  const attachments: StudioAttachment[] = [];
+  const skipped: string[] = [];
+
+  for (const file of incomingFiles) {
+    const safeName = sanitizeStudioFilename(file.name);
+    const fileType = detectStudioFileType(safeName, file.type);
+    if (!fileType) {
+      skipped.push(safeName);
+      continue;
+    }
+    if (existingCount + attachments.length >= STUDIO_MAX_FILES) {
+      skipped.push(`${safeName} (limite ${STUDIO_MAX_FILES})`);
+      continue;
+    }
+    try {
+      const att = await extractStudioAttachment(file);
+      attachments.push(att);
+    } catch {
+      skipped.push(safeName);
+    }
+  }
+
+  return { attachments, skipped };
 }

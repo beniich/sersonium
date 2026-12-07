@@ -937,8 +937,8 @@ export function createOrbitApiRouter(): express.Router {
 
       const allowedTypes = new Set<StudioFileType>(['pdf', 'docx', 'txt', 'csv']);
       const rawAttachments = Array.isArray(body.attachments) ? body.attachments : [];
-      if (rawAttachments.length > 6) {
-        res.status(400).json({ error: 'Maximum 6 attachments per request.' });
+      if (rawAttachments.length > 12) {
+        res.status(400).json({ error: 'Maximum 12 attachments per request.' });
         return;
       }
 
