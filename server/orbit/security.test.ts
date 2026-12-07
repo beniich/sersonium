@@ -663,13 +663,14 @@ test('Service telemetry, refresh probes, stats aggregation & 4-phase reflection 
     const statusBody = (await statusRes.json()) as {
       checkedAt: string;
       stats: { totalServices: number; availabilityPct: number };
-      services: Array<{ id: string; status: string; latencyMs: number }>;
+      services: Array<{ id: string; rubriqueId: string; status: string; latencyMs: number }>;
     };
     assert.equal(statusBody.services.length, 128);
     assert.equal(statusBody.stats.totalServices, 128);
     assert.ok(statusBody.stats.availabilityPct > 0);
 
     const firstServiceId = statusBody.services[0].id;
+    const firstRubriqueId = statusBody.services[0].rubriqueId;
 
     const statsRes = await fetch(`${baseUrl}/api/orbit-v1/services/stats?window=7d`, {
       headers: { Authorization: `Bearer ${regData.accessToken}` },
@@ -793,6 +794,31 @@ test('Service telemetry, refresh probes, stats aggregation & 4-phase reflection 
       remediateBody.plan.steps.filter((s) => s.autoExecutable).length,
       0
     );
+
+    // Scope reflection (rubrique)
+    const scopeRes = await fetch(`${baseUrl}/api/orbit-v1/services/reflect-scope`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${regData.accessToken}`,
+        'x-csrf-token': regData.csrfToken,
+        'x-request-timestamp': String(Date.now()),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ scopeType: 'rubrique', targetId: firstRubriqueId }),
+    });
+    assert.equal(scopeRes.status, 200);
+    const scopeBody = (await scopeRes.json()) as {
+      reflection: {
+        scopeType: string;
+        criticalityScore: number;
+        impactedWorkflows: string[];
+        steps: unknown[];
+      };
+    };
+    assert.equal(scopeBody.reflection.scopeType, 'rubrique');
+    assert.ok(scopeBody.reflection.criticalityScore >= 5);
+    assert.ok(Array.isArray(scopeBody.reflection.impactedWorkflows));
+    assert.equal(scopeBody.reflection.steps.length, 4);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await closeKvStore();

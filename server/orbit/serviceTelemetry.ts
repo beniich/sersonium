@@ -1020,3 +1020,118 @@ export async function remediateServicesForTenant(params: {
   });
 }
 
+export async function reflectOnScope(params: {
+  scopeType: 'rubrique' | 'cluster';
+  targetId: string;
+  store: OrchestratorStoreState;
+  tenantId?: string;
+}): Promise<ServiceReflection | null> {
+  const { scopeType, targetId, store, tenantId } = params;
+  const allProbes = probeAllServices(store, 4, tenantId);
+  const scopedProbes = allProbes.filter((p) =>
+    scopeType === 'rubrique' ? p.rubriqueId === targetId : p.cluster === targetId
+  );
+
+  if (scopedProbes.length === 0) {
+    return null;
+  }
+
+  const label =
+    scopeType === 'rubrique'
+      ? scopedProbes[0].rubriqueTitle
+      : `Cluster ${targetId}`;
+
+  const onlineCount = scopedProbes.filter((p) => p.status === 'online').length;
+  const degradedList = scopedProbes.filter((p) => p.status === 'degraded');
+  const standbyList = scopedProbes.filter((p) => p.status === 'standby');
+  const avgLatency = Math.round(
+    scopedProbes.reduce((s, p) => s + p.latencyMs, 0) / scopedProbes.length
+  );
+  const maxP95 = Math.max(...scopedProbes.map((p) => p.p95LatencyMs));
+
+  const agentIds = new Set(scopedProbes.map((p) => p.linkedAgentId));
+  const impactedWorkflows = store.workflows
+    .filter((w) => agentIds.has(w.linkedAgentId))
+    .map((w) => w.name);
+
+  // Score de criticité 0..100 basé sur les anomalies, la veille et la latence P95
+  const anomalyWeight =
+    ((degradedList.length * 2 + standbyList.length) / scopedProbes.length) * 65;
+  const latencyWeight = Math.min(25, Math.round(maxP95 / 20));
+  const workflowWeight = Math.min(10, impactedWorkflows.length * 2);
+  const criticalityScore = Math.min(
+    100,
+    Math.max(5, Math.round(anomalyWeight + latencyWeight + workflowWeight))
+  );
+
+  const rootCause =
+    degradedList.length > 0
+      ? `${degradedList.length} service(s) dégradé(s) (${degradedList.map((d) => d.name).slice(0, 3).join(', ')}).`
+      : standbyList.length > 0
+        ? `${standbyList.length} service(s) en veille sur ce périmètre.`
+        : `Périmètre nominal (${onlineCount}/${scopedProbes.length} en ligne, latence moy. ${avgLatency}ms).`;
+
+  const steps: ReflectionStep[] = [
+    {
+      phase: 'observation',
+      title: `Périmètre ${label}`,
+      detail: `${scopedProbes.length} service(s) analysé(s) : ${onlineCount} en ligne, ${degradedList.length} dégradé(s), ${standbyList.length} en veille. Latence moyenne ${avgLatency}ms (P95 max ${maxP95}ms).`,
+    },
+    {
+      phase: 'correlation',
+      title: 'Impact Agents & Workflows',
+      detail: `${agentIds.size} agent(s) orchestrateur(s) lié(s). Workflows impactés (${impactedWorkflows.length}) : ${impactedWorkflows.slice(0, 4).join(', ') || 'Aucun workflow actif lié'}.`,
+    },
+    {
+      phase: 'risk',
+      title: `Score de criticité : ${criticalityScore}/100`,
+      detail:
+        degradedList.length > 0 || standbyList.length > 0
+          ? `Points d'attention : ${[...degradedList, ...standbyList].slice(0, 3).map((s) => `${s.name} (${s.probeReason})`).join(' · ')}.`
+          : 'Risque opérationnel faible ; tous les connecteurs respectent les seuils SLA.',
+    },
+    {
+      phase: 'recommendation',
+      title: 'Plan de remédiation ciblé',
+      detail:
+        degradedList.length > 0 || standbyList.length > 0
+          ? `Exécuter la remédiation ciblée ou cliquer sur "Bring All Operational" pour rétablir les ${degradedList.length + standbyList.length} service(s) hors nominal.`
+          : 'Maintenir la surveillance automatique (30s) sur ce périmètre.',
+    },
+  ];
+
+  let summary = `${label} · ${onlineCount}/${scopedProbes.length} Online · Criticité ${criticalityScore}/100 · ${impactedWorkflows.length} workflow(s) lié(s).`;
+  let engine: 'gemini' | 'deterministic-sre' = 'deterministic-sre';
+
+  if (isGeminiConfigured()) {
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+      const response = await ai.models.generateContent({
+        model: ACTIVE_MODEL,
+        contents: `En 1 phrase concise en français, résume l'état SRE de "${label}" (${onlineCount}/${scopedProbes.length} en ligne, criticité ${criticalityScore}/100, latence moy ${avgLatency}ms, workflows impactés: ${impactedWorkflows.join(', ') || 'aucun'}).`,
+      });
+      const text = response.text?.trim();
+      if (text) {
+        summary = text;
+        engine = 'gemini';
+      }
+    } catch {
+      // Fallback cleanly
+    }
+  }
+
+  return {
+    serviceId: targetId,
+    serviceName: label,
+    scopeType,
+    criticalityScore,
+    impactedWorkflows,
+    summary,
+    rootCause,
+    confidenceScore: engine === 'gemini' ? 94 : 90,
+    engine,
+    generatedAt: new Date().toISOString(),
+    steps,
+  };
+}
+

@@ -28,6 +28,7 @@ import {
   computeServiceStats,
   probeSingleService,
   reflectOnCatalog,
+  reflectOnScope,
   reflectOnService,
   remediateServicesForTenant,
 } from './serviceTelemetry.ts';
@@ -843,6 +844,34 @@ export function createOrbitApiRouter(): express.Router {
     asyncHandler(async (_req: AuthenticatedRequest, res) => {
       const state = await loadStore();
       const reflection = reflectOnCatalog(state);
+      res.json({ reflection });
+    })
+  );
+
+  router.post(
+    '/services/reflect-scope',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const scopeType = body.scopeType === 'cluster' ? 'cluster' : body.scopeType === 'rubrique' ? 'rubrique' : null;
+      const targetId = typeof body.targetId === 'string' ? body.targetId.trim().slice(0, 120) : '';
+      if (!scopeType || !targetId) {
+        res.status(400).json({ error: 'Valid scopeType (rubrique | cluster) and targetId are required.' });
+        return;
+      }
+      const state = await loadStore();
+      const reflection = await reflectOnScope({
+        scopeType,
+        targetId,
+        store: state,
+        tenantId: req.auth!.tenantId,
+      });
+      if (!reflection) {
+        res.status(404).json({ error: 'Target rubrique or cluster not found.' });
+        return;
+      }
       res.json({ reflection });
     })
   );

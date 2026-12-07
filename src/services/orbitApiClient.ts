@@ -735,6 +735,17 @@ export const servicesApi = {
     return parseJsonOrThrow<{ reflection: ServiceReflection }>(res);
   },
 
+  async reflectScope(
+    scopeType: 'rubrique' | 'cluster',
+    targetId: string
+  ): Promise<{ reflection: ServiceReflection }> {
+    const res = await secureFetch('/api/orbit-v1/services/reflect-scope', {
+      method: 'POST',
+      body: JSON.stringify({ scopeType, targetId }),
+    });
+    return parseJsonOrThrow<{ reflection: ServiceReflection }>(res);
+  },
+
   async getOperationalPlan(
     includeAi = false
   ): Promise<{ plan: OperationalActionPlan }> {

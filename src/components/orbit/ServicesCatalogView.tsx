@@ -19,7 +19,20 @@ import {
   ShieldCheck,
   Sparkles,
   Wrench,
+  LayoutGrid,
+  Table,
+  ArrowUpDown,
+  BarChart3,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
 import {
   SENSORIUM_MODE_PILLS,
   SENSORIUM_RUBRIQUES,
@@ -89,6 +102,15 @@ export function ServicesCatalogView({
   // Reflection state
   const [activeReflection, setActiveReflection] = useState<ServiceReflection | null>(null);
   const [reflectingId, setReflectingId] = useState<string | null>(null);
+
+  // View mode (Categories vs All 128 Roles), Recharts toggle, Cluster Diagnostic & Sorting
+  const [viewMode, setViewMode] = useState<'categories' | 'roles'>('categories');
+  const [showCharts, setShowCharts] = useState(true);
+  const [selectedClusterDiag, setSelectedClusterDiag] = useState('');
+  const [sortKey, setSortKey] = useState<
+    'name' | 'rubrique' | 'pillar' | 'agent' | 'latency' | 'status'
+  >('name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   // Operational Action Plan & Remediation state
   const [operationalPlan, setOperationalPlan] = useState<OperationalActionPlan | null>(null);
@@ -297,6 +319,39 @@ export function ServicesCatalogView({
     }
   };
 
+  const handleReflectScope = async (
+    scopeType: 'rubrique' | 'cluster',
+    targetId: string
+  ) => {
+    setReflectingId(`${scopeType}:${targetId}`);
+    setProbeError(null);
+    try {
+      const res = await servicesApi.reflectScope(scopeType, targetId);
+      setActiveReflection(res.reflection);
+    } catch (err) {
+      setProbeError(
+        err instanceof Error ? err.message : 'Échec du diagnostic ciblé.'
+      );
+    } finally {
+      setReflectingId(null);
+    }
+  };
+
+  const agentById = useMemo(() => {
+    const map = new Map<string, { name: string; role: string; status: string }>();
+    for (const g of groups) {
+      for (const a of g.agents) {
+        map.set(a.id, { name: a.name, role: a.description, status: a.status });
+      }
+    }
+    return map;
+  }, [groups]);
+
+  const uniqueClusters = useMemo(
+    () => Array.from(new Set(SENSORIUM_RUBRIQUES.map((r) => r.cluster))),
+    []
+  );
+
   const agentNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const g of groups) {
@@ -342,6 +397,87 @@ export function ServicesCatalogView({
     () => filteredRubriques.reduce((sum, r) => sum + r.services.length, 0),
     [filteredRubriques]
   );
+
+  const roleMatrixRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const rows = SENSORIUM_RUBRIQUES.flatMap((rubrique) => {
+      if (selectedRubriqueId && rubrique.id !== selectedRubriqueId) return [];
+      if (selectedPillar && rubrique.pillar !== selectedPillar) return [];
+
+      return rubrique.services
+        .map((svc) => {
+          const live = probesById[svc.id];
+          const status = live?.status ?? svc.status;
+          const latencyMs = live?.latencyMs ?? svc.latencyMs;
+          const agentMeta = agentById.get(svc.linkedAgentId);
+          const agentName = agentMeta?.name || 'Multi-Agent Router';
+          const agentRole =
+            agentMeta?.role || `Orchestrateur ${rubrique.pillar}`;
+
+          return {
+            id: svc.id,
+            name: svc.name,
+            endpoint: svc.endpoint,
+            rubriqueId: rubrique.id,
+            rubriqueTitle: rubrique.title,
+            pillar: rubrique.pillar,
+            cluster: rubrique.cluster,
+            linkedAgentId: svc.linkedAgentId,
+            agentName,
+            agentRole,
+            status,
+            latencyMs,
+            uptimePct: live?.uptimePct ?? 100,
+          };
+        })
+        .filter((row) => {
+          if (onlyDegraded && row.status !== 'degraded') return false;
+          if (!q) return true;
+          return (
+            row.name.toLowerCase().includes(q) ||
+            row.endpoint.toLowerCase().includes(q) ||
+            row.rubriqueTitle.toLowerCase().includes(q) ||
+            row.cluster.toLowerCase().includes(q) ||
+            row.agentName.toLowerCase().includes(q) ||
+            row.agentRole.toLowerCase().includes(q)
+          );
+        });
+    });
+
+    rows.sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === 'latency') cmp = a.latencyMs - b.latencyMs;
+      else if (sortKey === 'status') cmp = a.status.localeCompare(b.status);
+      else if (sortKey === 'rubrique')
+        cmp = a.rubriqueTitle.localeCompare(b.rubriqueTitle);
+      else if (sortKey === 'pillar') cmp = a.pillar.localeCompare(b.pillar);
+      else if (sortKey === 'agent') cmp = a.agentName.localeCompare(b.agentName);
+      else cmp = a.name.localeCompare(b.name);
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+
+    return rows;
+  }, [
+    agentById,
+    onlyDegraded,
+    probesById,
+    query,
+    selectedPillar,
+    selectedRubriqueId,
+    sortDir,
+    sortKey,
+  ]);
+
+  const toggleSort = (
+    key: 'name' | 'rubrique' | 'pillar' | 'agent' | 'latency' | 'status'
+  ) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir('asc');
+    }
+  };
 
   // Fallback local stats before API completes
   const fallbackDegradedCount = useMemo(
@@ -516,6 +652,90 @@ export function ServicesCatalogView({
               </div>
             </div>
           </div>
+
+          {/* Interactive Recharts Analytics */}
+          {showCharts && stats && stats.byPillar.length > 0 && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
+              <div className="p-3 rounded-2xl bg-[#F8F9FA] dark:bg-[#1a1c1f] border border-slate-100 dark:border-white/[0.06]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] font-semibold text-[#111317] dark:text-white">
+                    Latence moyenne (ms) &amp; Disponibilité (%) par pilier
+                  </span>
+                  <span className="text-[10px] font-mono text-[#8E929C] tabular-nums">
+                    P50 {stats.p50LatencyMs}ms · P95 {stats.p95LatencyMs}ms
+                  </span>
+                </div>
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={stats.byPillar.map((p) => ({
+                        name: p.pillar.split(' ')[0],
+                        fullPillar: p.pillar,
+                        avgLatencyMs: p.avgLatencyMs,
+                        availabilityPct: p.availabilityPct,
+                      }))}
+                      margin={{ top: 4, right: 8, left: -16, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(142,146,156,0.18)" />
+                      <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#8E929C' }} />
+                      <YAxis tick={{ fontSize: 10, fill: '#8E929C' }} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#141518',
+                          border: '1px solid rgba(255,255,255,0.1)',
+                          borderRadius: '12px',
+                          fontSize: '11px',
+                          color: '#fff',
+                        }}
+                      />
+                      <Bar dataKey="avgLatencyMs" name="Latence moy (ms)" fill="#D96B43" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="availabilityPct" name="Disponibilité (%)" fill="#4edea3" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-[#F8F9FA] dark:bg-[#1a1c1f] border border-slate-100 dark:border-white/[0.06]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] font-semibold text-[#111317] dark:text-white">
+                    Répartition Online / Degraded / Standby par pilier
+                  </span>
+                  <span className="text-[10px] font-mono text-[#8E929C] tabular-nums">
+                    {stats.onlineCount}/{stats.totalServices} Online
+                  </span>
+                </div>
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={stats.byPillar.map((p) => ({
+                        name: p.pillar.split(' ')[0],
+                        online: p.online,
+                        degraded: p.degraded,
+                        standby: p.standby,
+                      }))}
+                      margin={{ top: 4, right: 8, left: -16, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(142,146,156,0.18)" />
+                      <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#8E929C' }} />
+                      <YAxis tick={{ fontSize: 10, fill: '#8E929C' }} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#141518',
+                          border: '1px solid rgba(255,255,255,0.1)',
+                          borderRadius: '12px',
+                          fontSize: '11px',
+                          color: '#fff',
+                        }}
+                      />
+                      <Bar dataKey="online" stackId="a" name="Online" fill="#4edea3" />
+                      <Bar dataKey="degraded" stackId="a" name="Degraded" fill="#f59e0b" />
+                      <Bar dataKey="standby" stackId="a" name="Standby" fill="#64748b" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Mode Pills */}
@@ -651,6 +871,67 @@ export function ServicesCatalogView({
                 {reflectingId === '__all__' ? 'Analyse…' : 'Réflexion Globale'}
               </span>
             </button>
+
+            <select
+              aria-label="Cluster Diagnostic"
+              value={selectedClusterDiag}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedClusterDiag(val);
+                if (val) {
+                  void handleReflectScope('cluster', val);
+                }
+              }}
+              className="px-2.5 py-1.5 rounded-xl bg-[#F2F4F7] dark:bg-[#282a2d] border border-transparent dark:border-white/[0.06] text-xs font-medium text-slate-700 dark:text-[#e2e2e6]"
+            >
+              <option value="">Cluster Diagnostic…</option>
+              {uniqueClusters.map((cl) => (
+                <option key={cl} value={cl}>
+                  {cl}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setShowCharts((v) => !v)}
+              title="Afficher/masquer les graphiques Recharts"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors ${
+                showCharts
+                  ? 'bg-[#141518] dark:bg-white text-white dark:text-[#111317]'
+                  : 'bg-[#F2F4F7] dark:bg-[#282a2d] text-slate-700 dark:text-[#e2e2e6]'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Charts</span>
+            </button>
+
+            <div className="inline-flex items-center rounded-xl bg-[#F2F4F7] dark:bg-[#282a2d] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setViewMode('categories')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                  viewMode === 'categories'
+                    ? 'bg-white dark:bg-[#141518] text-[#111317] dark:text-white shadow-sm'
+                    : 'text-[#8E929C]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Categories (20)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('roles')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                  viewMode === 'roles'
+                    ? 'bg-white dark:bg-[#141518] text-[#111317] dark:text-white shadow-sm'
+                    : 'text-[#8E929C]'
+                }`}
+              >
+                <Table className="w-3.5 h-3.5" />
+                <span>All 128 Roles</span>
+              </button>
+            </div>
 
             <button
               type="button"
@@ -921,6 +1202,19 @@ export function ServicesCatalogView({
                   moteur: {activeReflection.engine} · confiance{' '}
                   {activeReflection.confidenceScore}%
                 </span>
+                {typeof activeReflection.criticalityScore === 'number' && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums ${
+                      activeReflection.criticalityScore >= 60
+                        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                        : activeReflection.criticalityScore >= 30
+                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                        : 'bg-emerald-500/15 text-emerald-600 dark:text-[#4edea3]'
+                    }`}
+                  >
+                    Criticité {activeReflection.criticalityScore}/100
+                  </span>
+                )}
               </div>
               <h3 className="text-sm font-bold text-[#111317] dark:text-white">
                 {activeReflection.summary}
@@ -930,6 +1224,22 @@ export function ServicesCatalogView({
                   Cause racine probable : {activeReflection.rootCause}
                 </p>
               )}
+              {activeReflection.impactedWorkflows &&
+                activeReflection.impactedWorkflows.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[11px] font-semibold text-[#8E929C]">
+                      Workflows impactés :
+                    </span>
+                    {activeReflection.impactedWorkflows.map((wf) => (
+                      <span
+                        key={wf}
+                        className="px-2 py-0.5 rounded-md bg-[#F2F4F7] dark:bg-[#282a2d] text-[10px] text-slate-700 dark:text-slate-300"
+                      >
+                        {wf}
+                      </span>
+                    ))}
+                  </div>
+                )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {activeReflection.serviceId &&
@@ -989,7 +1299,179 @@ export function ServicesCatalogView({
         </section>
       )}
 
-      {/* Rubriques & Services Accordion Cards */}
+      {/* View Content: All 128 Roles Matrix OR Rubriques & Services Accordion Cards */}
+      {viewMode === 'roles' ? (
+        <section
+          aria-label="All 128 Roles Matrix"
+          className="bg-white dark:bg-[#1e2023] rounded-[18px] shadow-[0_12px_30px_-8px_rgba(0,0,0,0.04)] dark:shadow-[0_12px_30px_-8px_rgba(0,0,0,0.45)] border border-white dark:border-white/[0.06] overflow-hidden"
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 dark:border-white/[0.06] text-[11px] uppercase tracking-wider text-[#8E929C] bg-[#F8F9FA] dark:bg-[#1a1c1f]">
+                  <th className="py-2.5 px-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('name')}
+                      className="inline-flex items-center gap-1 font-semibold hover:text-[#111317] dark:hover:text-white"
+                    >
+                      <span>Service</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('rubrique')}
+                      className="inline-flex items-center gap-1 font-semibold hover:text-[#111317] dark:hover:text-white"
+                    >
+                      <span>Category · Cluster</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('pillar')}
+                      className="inline-flex items-center gap-1 font-semibold hover:text-[#111317] dark:hover:text-white"
+                    >
+                      <span>Pillar</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('agent')}
+                      className="inline-flex items-center gap-1 font-semibold hover:text-[#111317] dark:hover:text-white"
+                    >
+                      <span>AI Agent &amp; Exact Role</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('status')}
+                      className="inline-flex items-center gap-1 font-semibold hover:text-[#111317] dark:hover:text-white"
+                    >
+                      <span>Status</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('latency')}
+                      className="inline-flex items-center gap-1 font-semibold hover:text-[#111317] dark:hover:text-white"
+                    >
+                      <span>Latency</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                {roleMatrixRows.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors"
+                  >
+                    <td className="py-2.5 px-3">
+                      <div className="font-semibold text-[#111317] dark:text-white">
+                        {row.name}
+                      </div>
+                      <div className="text-[10px] font-mono text-[#8E929C]">
+                        {row.endpoint}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-[#8E929C]">
+                      <div className="text-slate-700 dark:text-slate-200 font-medium">
+                        {row.rubriqueTitle}
+                      </div>
+                      <div className="text-[10px] font-mono">{row.cluster}</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-[11px] text-[#8E929C]">
+                      {row.pillar}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="font-semibold text-[#111317] dark:text-white">
+                        {row.agentName}
+                      </div>
+                      <div className="text-[11px] text-[#8E929C]">
+                        {row.agentRole}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
+                          row.status === 'degraded'
+                            ? 'text-amber-500'
+                            : row.status === 'standby'
+                            ? 'text-slate-400'
+                            : 'text-emerald-600 dark:text-[#4edea3]'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            row.status === 'degraded'
+                              ? 'bg-amber-400'
+                              : row.status === 'standby'
+                              ? 'bg-slate-400'
+                              : 'bg-emerald-500 dark:bg-[#4edea3]'
+                          }`}
+                        />
+                        {row.status}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#8E929C]">
+                      {row.latencyMs}ms
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleRefreshSingleService(row.id)}
+                          title="Rafraîchir"
+                          className="p-1.5 rounded-lg bg-[#F2F4F7] dark:bg-[#282a2d] hover:bg-slate-200 dark:hover:bg-[#333538] text-slate-600 dark:text-slate-300"
+                        >
+                          <RefreshCw
+                            className={`w-3 h-3 ${
+                              refreshingServiceId === row.id ? 'animate-spin' : ''
+                            }`}
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleReflectService(row.id)}
+                          title="Réflexion SRE"
+                          className="p-1.5 rounded-lg bg-[#F2F4F7] dark:bg-[#282a2d] hover:bg-indigo-50 dark:hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400"
+                        >
+                          <Brain className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onInspectAgent(row.linkedAgentId)}
+                          title={`Inspecter ${row.agentName}`}
+                          className="p-1.5 rounded-lg bg-[#F2F4F7] dark:bg-[#282a2d] hover:bg-slate-200 dark:hover:bg-[#333538] text-[#D96B43]"
+                        >
+                          <Bot className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {roleMatrixRows.length === 0 && (
+            <div className="p-8 text-center text-xs text-[#8E929C]">
+              Aucun rôle/service ne correspond à vos filtres.
+            </div>
+          )}
+        </section>
+      ) : (
       <div className="space-y-2.5">
         {filteredRubriques.length === 0 ? (
           <div className="bg-white dark:bg-[#1e2023] rounded-[20px] p-8 text-center text-xs text-[#8E929C] border border-white dark:border-white/[0.06]">
@@ -1035,6 +1517,31 @@ export function ServicesCatalogView({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleReflectScope('rubrique', rubrique.id);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void handleReflectScope('rubrique', rubrique.id);
+                        }
+                      }}
+                      title={`Analyser la rubrique ${rubrique.title}`}
+                      className="p-1.5 rounded-lg bg-[#F2F4F7] dark:bg-[#282a2d] hover:bg-indigo-50 dark:hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 transition-colors"
+                    >
+                      <Brain
+                        className={`w-3.5 h-3.5 ${
+                          reflectingId === `rubrique:${rubrique.id}`
+                            ? 'animate-pulse'
+                            : ''
+                        }`}
+                      />
+                    </span>
                     {rStats && (
                       <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#F2F4F7] dark:bg-[#282a2d] text-[10px] font-mono text-[#8E929C]">
                         <span>{rStats.avgLatencyMs}ms</span>
@@ -1152,9 +1659,10 @@ export function ServicesCatalogView({
           })
         )}
       </div>
+      )}
 
       <div className="text-[11px] text-[#8E929C] text-right font-mono tabular-nums px-1">
-        {visibleServicesCount} / {SENSORIUM_TOTAL_SERVICES} service
+        {viewMode === 'roles' ? roleMatrixRows.length : visibleServicesCount} / {SENSORIUM_TOTAL_SERVICES} service
         {visibleServicesCount === 1 ? '' : 's'} affichés · {filteredRubriques.length}{' '}
         {filteredRubriques.length === 1 ? 'rubrique' : 'rubriques'}
       </div>

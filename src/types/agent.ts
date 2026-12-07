@@ -68,6 +68,9 @@ export type ReflectionStep = {
 export type ServiceReflection = {
   serviceId?: string;
   serviceName?: string;
+  scopeType?: 'service' | 'rubrique' | 'cluster' | 'global';
+  criticalityScore?: number;
+  impactedWorkflows?: string[];
   summary: string;
   rootCause?: string;
   confidenceScore: number;
