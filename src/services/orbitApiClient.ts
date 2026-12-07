@@ -7,6 +7,8 @@ import type {
   RunRecord,
   SensoriumRubrique,
   ServiceReflection,
+  StudioAttachment,
+  StudioSession,
   WorkflowItem,
 } from '../types/agent';
 
@@ -787,6 +789,45 @@ export const servicesApi = {
       plan: OperationalActionPlan;
       stats: ServiceStatsSummary;
       services: LiveServiceProbe[];
+    }>(res);
+  },
+};
+
+export const studioApi = {
+  async listSessions(): Promise<{ sessions: StudioSession[] }> {
+    const res = await secureFetch('/api/orbit-v1/studio/sessions');
+    return parseJsonOrThrow<{ sessions: StudioSession[] }>(res);
+  },
+
+  async getSession(sessionId: string): Promise<{ session: StudioSession }> {
+    const res = await secureFetch(
+      `/api/orbit-v1/studio/sessions/${encodeURIComponent(sessionId)}`
+    );
+    return parseJsonOrThrow<{ session: StudioSession }>(res);
+  },
+
+  async execute(params: {
+    agentId: string;
+    sessionId?: string;
+    prompt: string;
+    attachments: StudioAttachment[];
+  }): Promise<{
+    session: StudioSession;
+    run: RunRecord;
+    groups: Group[];
+    runHistory: RunRecord[];
+    organization: Organization | null;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/studio/execute', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow<{
+      session: StudioSession;
+      run: RunRecord;
+      groups: Group[];
+      runHistory: RunRecord[];
+      organization: Organization | null;
     }>(res);
   },
 };

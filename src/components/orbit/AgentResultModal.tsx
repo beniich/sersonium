@@ -20,9 +20,10 @@ interface AgentResultModalProps {
   run: RunRecord | null;
   onClose: () => void;
   onOpenPreview?: (run: RunRecord) => void;
+  onOpenInStudio?: (run: RunRecord) => void;
 }
 
-export function AgentResultModal({ run, onClose, onOpenPreview }: AgentResultModalProps) {
+export function AgentResultModal({ run, onClose, onOpenPreview, onOpenInStudio }: AgentResultModalProps) {
   const [copied, setCopied] = useState(false);
   const [showLogs, setShowLogs] = useState(false);
   const [showReflection, setShowReflection] = useState(false);
@@ -255,6 +256,19 @@ export function AgentResultModal({ run, onClose, onOpenPreview }: AgentResultMod
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {onOpenInStudio && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenInStudio(run);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0066FF] text-white text-xs font-semibold hover:opacity-95 transition-opacity"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Ouvrir dans le Studio</span>
+                </button>
+              )}
               {onOpenPreview && (
                 <button
                   type="button"

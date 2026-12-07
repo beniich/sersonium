@@ -1,13 +1,21 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import type {
   AgentIconKey,
+  StudioAttachment,
+  StudioFileType,
+  StudioMessage,
+  StudioSession,
   WorkflowIconKey,
   WorkflowItem,
   WorkflowStatus,
 } from '../../src/types/agent.ts';
 import { createRunRecord } from '../../src/utils/orchestrator.ts';
 import { normalizePlanCode } from '../../src/data/plans.ts';
-import { ACTIVE_MODEL, runAgentWithGemini } from './agentRunner.ts';
+import {
+  ACTIVE_MODEL,
+  runAgentStudioWithGemini,
+  runAgentWithGemini,
+} from './agentRunner.ts';
 import { getProductionDiagnostics, isProductionEnv } from './config/security.ts';
 import { asyncHandler } from './middleware/asyncHandler.ts';
 import {
@@ -873,6 +881,253 @@ export function createOrbitApiRouter(): express.Router {
         return;
       }
       res.json({ reflection });
+    })
+  );
+
+  // Studio Documentaire Double Volet
+  router.get(
+    '/studio/sessions',
+    authenticateToken,
+    requireTenant,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const state = await loadStore();
+      const sessions = state.studioSessionsByTenant?.[req.auth!.tenantId] ?? [];
+      res.json({ sessions });
+    })
+  );
+
+  router.get(
+    '/studio/sessions/:id',
+    authenticateToken,
+    requireTenant,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const state = await loadStore();
+      const sessions = state.studioSessionsByTenant?.[req.auth!.tenantId] ?? [];
+      const session = sessions.find((s) => s.id === req.params.id);
+      if (!session) {
+        res.status(404).json({ error: 'Studio session not found.' });
+        return;
+      }
+      res.json({ session });
+    })
+  );
+
+  router.post(
+    '/studio/execute',
+    authenticateToken,
+    requireTenant,
+    csrfProtection,
+    requireTokenQuota,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const agentId = typeof body.agentId === 'string' ? body.agentId.trim() : '';
+      const sessionId =
+        typeof body.sessionId === 'string' && body.sessionId.trim()
+          ? body.sessionId.trim()
+          : undefined;
+      const prompt =
+        typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 4000) : '';
+
+      const state = await loadStore();
+      const ctx = findAgentContext(state, agentId);
+      if (!ctx) {
+        res.status(404).json({ error: 'Agent not found.' });
+        return;
+      }
+
+      const allowedTypes = new Set<StudioFileType>(['pdf', 'docx', 'txt', 'csv']);
+      const rawAttachments = Array.isArray(body.attachments) ? body.attachments : [];
+      if (rawAttachments.length > 6) {
+        res.status(400).json({ error: 'Maximum 6 attachments per request.' });
+        return;
+      }
+
+      let totalBytes = 0;
+      const attachments: StudioAttachment[] = [];
+      for (const item of rawAttachments) {
+        if (!item || typeof item !== 'object') continue;
+        const a = item as Record<string, unknown>;
+        const fileType = typeof a.fileType === 'string' ? (a.fileType as StudioFileType) : null;
+        if (!fileType || !allowedTypes.has(fileType)) {
+          res.status(400).json({ error: 'Unsupported attachment format. Allowed: pdf, docx, txt, csv.' });
+          return;
+        }
+        const sizeBytes = typeof a.sizeBytes === 'number' && Number.isFinite(a.sizeBytes) ? a.sizeBytes : 0;
+        totalBytes += sizeBytes;
+        if (sizeBytes > 10 * 1024 * 1024 || totalBytes > 18 * 1024 * 1024) {
+          res.status(413).json({ error: 'Attachment payload exceeds maximum allowed size.' });
+          return;
+        }
+        const safeName =
+          typeof a.name === 'string'
+            ? a.name.replace(/[\\/:*?"<>|\u0000-\u001F]/g, '_').trim().slice(0, 140) || 'document'
+            : 'document';
+        attachments.push({
+          id: typeof a.id === 'string' && a.id ? a.id.slice(0, 60) : `att-${Date.now()}`,
+          name: safeName,
+          fileType,
+          mimeType: typeof a.mimeType === 'string' ? a.mimeType.slice(0, 120) : 'application/octet-stream',
+          sizeBytes,
+          extractedText: typeof a.extractedText === 'string' ? a.extractedText.slice(0, 45000) : undefined,
+          base64Data: typeof a.base64Data === 'string' ? a.base64Data : undefined,
+        });
+      }
+
+      const tenantId = req.auth!.tenantId;
+      const existingSession = sessionId
+        ? (state.studioSessionsByTenant?.[tenantId] ?? []).find((s) => s.id === sessionId)
+        : undefined;
+
+      const studioResult = await runAgentStudioWithGemini({
+        agent: ctx.agent,
+        group: ctx.group,
+        prompt,
+        attachments,
+        history: existingSession?.messages,
+        existingArtifacts: existingSession?.artifacts,
+      });
+
+      if (!studioResult.ok) {
+        res.status(studioResult.statusCode).json({ error: studioResult.error });
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const userMsg: StudioMessage = {
+        id: `msg-u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        role: 'user',
+        timestamp: now,
+        content: prompt || `Exécution Studio avec ${attachments.length} pièce(s).`,
+        attachments: attachments.map((a) => ({
+          id: a.id,
+          name: a.name,
+          fileType: a.fileType,
+          sizeBytes: a.sizeBytes,
+        })),
+      };
+
+      const assistantMsg: StudioMessage = {
+        id: `msg-a-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        role: 'assistant',
+        timestamp: now,
+        content: studioResult.reply,
+        reasoningSteps: studioResult.reasoningSteps,
+        executedCommands: studioResult.executedCommands,
+        deliverablesCount: studioResult.artifacts.length,
+      };
+
+      const { session, run, nextState, updatedOrg } = await withStoreTransaction(async (txState) => {
+        if (!txState.studioSessionsByTenant) {
+          txState.studioSessionsByTenant = {};
+        }
+        if (!txState.studioSessionsByTenant[tenantId]) {
+          txState.studioSessionsByTenant[tenantId] = [];
+        }
+
+        const list = txState.studioSessionsByTenant[tenantId];
+        let targetSession = existingSession
+          ? list.find((s) => s.id === existingSession.id)
+          : undefined;
+
+        const attSummaries = attachments.map((a) => ({
+          id: a.id,
+          name: a.name,
+          fileType: a.fileType,
+          sizeBytes: a.sizeBytes,
+        }));
+
+        if (targetSession) {
+          targetSession.updatedAt = now;
+          targetSession.messages.push(userMsg, assistantMsg);
+          if (attSummaries.length > 0) {
+            targetSession.attachments = [...targetSession.attachments, ...attSummaries].slice(-16);
+          }
+          if (studioResult.artifacts.length > 0) {
+            const merged = [...targetSession.artifacts];
+            for (const nextArt of studioResult.artifacts) {
+              const existingIdx = merged.findIndex(
+                (m) => m.tabTitle.toLowerCase() === nextArt.tabTitle.toLowerCase()
+              );
+              if (existingIdx >= 0) merged[existingIdx] = nextArt;
+              else merged.push(nextArt);
+            }
+            targetSession.artifacts = merged;
+          }
+        } else {
+          targetSession = {
+            id: `studio-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            agentId: ctx.agent.id,
+            agentName: ctx.agent.name,
+            groupId: ctx.group.id,
+            groupTitle: ctx.group.title,
+            createdAt: now,
+            updatedAt: now,
+            attachments: attSummaries,
+            messages: [userMsg, assistantMsg],
+            artifacts: studioResult.artifacts,
+          };
+          list.unshift(targetSession);
+          if (list.length > 30) list.length = 30;
+        }
+
+        const runRecord = createRunRecord({
+          agentId: ctx.agent.id,
+          agentName: ctx.agent.name,
+          groupId: ctx.group.id,
+          groupTitle: ctx.group.title,
+          status: 'success',
+          durationMs: studioResult.durationMs,
+          summary: studioResult.reply,
+          logs: [
+            `[${new Date().toLocaleTimeString()}] POST /api/orbit-v1/studio/execute`,
+            `[${new Date().toLocaleTimeString()}] Model: ${studioResult.model} (${studioResult.artifacts.length} tab(s))`,
+          ],
+          prompt: prompt || undefined,
+          deliverables: studioResult.artifacts.map((a) => `${a.tabTitle}: ${a.documentTitle}`),
+          model: studioResult.model,
+          studioSessionId: targetSession.id,
+        });
+
+        txState.runHistory.unshift(runRecord);
+        if (txState.runHistory.length > 120) txState.runHistory.length = 120;
+
+        for (const g of txState.groups) {
+          const ag = g.agents.find((a) => a.id === ctx.agent.id);
+          if (ag) {
+            ag.status = 'success';
+            ag.lastRun = 'Just now';
+          }
+        }
+
+        const org = txState.organizations.find((o) => o.id === tenantId) ?? null;
+        if (org) {
+          org.quotaUsed = Math.min(org.quotaLimit, org.quotaUsed + 1);
+        }
+
+        txState.auditLogs.unshift({
+          id: `audit-stu-${Date.now()}`,
+          tenantId,
+          actorId: req.auth!.sub,
+          action: 'studio.execute',
+          target: `${ctx.agent.id} (${attachments.length} files, ${studioResult.artifacts.length} tabs)`,
+          createdAt: now,
+        });
+
+        return {
+          session: targetSession,
+          run: runRecord,
+          nextState: txState,
+          updatedOrg: org,
+        };
+      });
+
+      res.json({
+        session,
+        run,
+        groups: nextState.groups,
+        runHistory: nextState.runHistory,
+        organization: updatedOrg,
+      });
     })
   );
 

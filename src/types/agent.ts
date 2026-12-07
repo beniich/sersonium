@@ -141,6 +141,69 @@ export type RunRecord = {
   nextActions?: string[];
   model?: string;
   reflection?: ServiceReflection;
+  studioSessionId?: string;
+};
+
+export type StudioFileType = 'pdf' | 'docx' | 'txt' | 'csv';
+
+export type StudioAttachment = {
+  id: string;
+  name: string;
+  fileType: StudioFileType;
+  mimeType: string;
+  sizeBytes: number;
+  extractedText?: string;
+  base64Data?: string;
+};
+
+export type StudioReasoningStep = {
+  title: string;
+  detail: string;
+  status: 'done' | 'active' | 'pending';
+};
+
+export type StudioArtifactSection = {
+  type: 'key_value' | 'paragraph' | 'bullets' | 'table';
+  heading: string;
+  body?: string;
+  items?: string[];
+  pairs?: Array<{ label: string; value: string }>;
+  columns?: string[];
+  rows?: string[][];
+};
+
+export type StudioArtifact = {
+  id: string;
+  tabTitle: string;
+  documentTitle: string;
+  organizationHeader?: string;
+  subtitle?: string;
+  badge?: string;
+  sections: StudioArtifactSection[];
+};
+
+export type StudioMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  timestamp: string;
+  content: string;
+  attachments?: Array<Pick<StudioAttachment, 'id' | 'name' | 'fileType' | 'sizeBytes'>>;
+  reasoningSteps?: StudioReasoningStep[];
+  executedCommands?: string[];
+  deliverablesCount?: number;
+};
+
+export type StudioSession = {
+  id: string;
+  agentId: string;
+  agentName: string;
+  groupId: string;
+  groupTitle: string;
+  createdAt: string;
+  updatedAt: string;
+  attachments: Array<Pick<StudioAttachment, 'id' | 'name' | 'fileType' | 'sizeBytes'>>;
+  messages: StudioMessage[];
+  artifacts: StudioArtifact[];
 };
 
 export type OrchestratorStats = {
@@ -204,6 +267,7 @@ export type TimeframeOption = 'today' | '7d' | '30d';
 export type WorkspaceView =
   | 'overview'
   | 'orbit'
+  | 'studio'
   | 'workflows'
   | 'approvals'
   | 'history'

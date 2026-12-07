@@ -819,6 +819,98 @@ test('Service telemetry, refresh probes, stats aggregation & 4-phase reflection 
     assert.ok(scopeBody.reflection.criticalityScore >= 5);
     assert.ok(Array.isArray(scopeBody.reflection.impactedWorkflows));
     assert.equal(scopeBody.reflection.steps.length, 4);
+
+    // Studio Documentaire Double Volet: invalid format rejected + valid CSV execute + follow-up + persistence
+    const badStudioRes = await fetch(`${baseUrl}/api/orbit-v1/studio/execute`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${regData.accessToken}`,
+        'x-csrf-token': regData.csrfToken,
+        'x-request-timestamp': String(Date.now()),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        agentId: 'r1',
+        prompt: 'Test invalid attachment',
+        attachments: [
+          {
+            id: 'att-bad',
+            name: 'malware.exe',
+            fileType: 'exe',
+            mimeType: 'application/octet-stream',
+            sizeBytes: 120,
+          },
+        ],
+      }),
+    });
+    assert.equal(badStudioRes.status, 400);
+
+    const studioExecRes = await fetch(`${baseUrl}/api/orbit-v1/studio/execute`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${regData.accessToken}`,
+        'x-csrf-token': regData.csrfToken,
+        'x-request-timestamp': String(Date.now()),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        agentId: 'r1',
+        prompt: 'Analyse le bordereau CSV et génère les livrables.',
+        attachments: [
+          {
+            id: 'att-csv-1',
+            name: 'bpde-lot1.csv',
+            fileType: 'csv',
+            mimeType: 'text/csv',
+            sizeBytes: 64,
+            extractedText: 'Poste;Montant\nLot CVC;12500\nLot GTB;8400',
+          },
+        ],
+      }),
+    });
+    assert.equal(studioExecRes.status, 200);
+    const studioExecBody = (await studioExecRes.json()) as {
+      session: {
+        id: string;
+        messages: Array<{ role: string; reasoningSteps?: unknown[] }>;
+        artifacts: Array<{ tabTitle: string; sections: unknown[] }>;
+      };
+      run: { studioSessionId?: string };
+    };
+    assert.ok(studioExecBody.session.id.startsWith('studio-'));
+    assert.equal(studioExecBody.session.messages.length, 2);
+    assert.ok(studioExecBody.session.artifacts.length >= 2);
+    assert.equal(studioExecBody.run.studioSessionId, studioExecBody.session.id);
+
+    const studioFollowUpRes = await fetch(`${baseUrl}/api/orbit-v1/studio/execute`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${regData.accessToken}`,
+        'x-csrf-token': regData.csrfToken,
+        'x-request-timestamp': String(Date.now()),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        agentId: 'r1',
+        sessionId: studioExecBody.session.id,
+        prompt: 'Ajoute un résumé financier.',
+        attachments: [],
+      }),
+    });
+    assert.equal(studioFollowUpRes.status, 200);
+    const studioFollowUpBody = (await studioFollowUpRes.json()) as {
+      session: { messages: unknown[] };
+    };
+    assert.equal(studioFollowUpBody.session.messages.length, 4);
+
+    const listSessionsRes = await fetch(`${baseUrl}/api/orbit-v1/studio/sessions`, {
+      headers: { Authorization: `Bearer ${regData.accessToken}` },
+    });
+    assert.equal(listSessionsRes.status, 200);
+    const listSessionsBody = (await listSessionsRes.json()) as {
+      sessions: Array<{ id: string }>;
+    };
+    assert.ok(listSessionsBody.sessions.some((s) => s.id === studioExecBody.session.id));
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await closeKvStore();

@@ -161,6 +161,7 @@ export function createRunRecord(params: {
   nextActions?: string[];
   model?: string;
   reflection?: ServiceReflection;
+  studioSessionId?: string;
 }): RunRecord {
   return {
     id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -178,6 +179,7 @@ export function createRunRecord(params: {
     nextActions: params.nextActions,
     model: params.model,
     reflection: params.reflection,
+    studioSessionId: params.studioSessionId,
   };
 }
 

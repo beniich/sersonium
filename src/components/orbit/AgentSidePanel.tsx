@@ -48,6 +48,7 @@ interface AgentSidePanelProps {
   onDeleteAgent: (agentId: string) => Promise<void> | void;
   onOpenResultModal?: (run: RunRecord) => void;
   onOpenPreviewModal?: (run: RunRecord) => void;
+  onOpenInStudio?: (agentId: string, run?: RunRecord | null) => void;
 }
 
 const STATUS_BADGE_STYLES: Record<AgentStatus, string> = {
@@ -82,6 +83,7 @@ export function AgentSidePanel({
   onDeleteAgent,
   onOpenResultModal,
   onOpenPreviewModal,
+  onOpenInStudio,
 }: AgentSidePanelProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -723,6 +725,16 @@ export function AgentSidePanel({
             {/* Panel Footer — Remove Agent */}
             {!isEditing && (
               <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                {onOpenInStudio && !confirmDelete && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenInStudio(agent.id, lastRun)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0066FF] text-white text-xs font-semibold hover:opacity-95 transition-opacity"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Ouvrir dans le Studio</span>
+                  </button>
+                )}
                 {confirmDelete ? (
                   <>
                     <span className="text-xs text-red-600 dark:text-red-400 font-medium">

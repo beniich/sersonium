@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, XCircle, Trash2, ArrowLeft, Eye, Download } from 'lucide-react';
+import { CheckCircle2, XCircle, Trash2, ArrowLeft, Eye, Download, Sparkles } from 'lucide-react';
 import type { OrchestratorStats, RunRecord } from '../../types/agent';
 
 interface RunHistoryViewProps {
@@ -9,6 +9,7 @@ interface RunHistoryViewProps {
   onBackToOrbit: () => void;
   onSelectRun: (run: RunRecord) => void;
   onPreviewRun?: (run: RunRecord) => void;
+  onOpenInStudio?: (run: RunRecord) => void;
 }
 
 export function RunHistoryView({
@@ -18,6 +19,7 @@ export function RunHistoryView({
   onBackToOrbit,
   onSelectRun,
   onPreviewRun,
+  onOpenInStudio,
 }: RunHistoryViewProps) {
   const [outcomeFilter, setOutcomeFilter] = useState<'all' | 'success' | 'error'>('all');
 
@@ -206,6 +208,18 @@ export function RunHistoryView({
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="inline-flex items-center gap-1.5">
+                        {onOpenInStudio && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenInStudio(run)}
+                            title="Ouvrir dans le Studio"
+                            aria-label={`Studio ${run.agentName}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0066FF] hover:opacity-90 text-xs font-semibold text-white transition-opacity"
+                          >
+                            <Sparkles className="w-3 h-3" />
+                            <span>Studio</span>
+                          </button>
+                        )}
                         {onPreviewRun && (
                           <button
                             type="button"

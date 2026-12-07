@@ -27,6 +27,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Users,
+  Sparkles,
 } from 'lucide-react';
 import {
   SENSORIUM_RUBRIQUES,
@@ -55,6 +56,7 @@ import { OrbitDiagram } from './orbit/OrbitDiagram';
 import { OrbitCommandBar, type CommandFeedbackState } from './orbit/OrbitCommandBar';
 import { AgentSidePanel } from './orbit/AgentSidePanel';
 import { AgentResultModal } from './orbit/AgentResultModal';
+import { AgentStudioView } from './orbit/AgentStudioView';
 import { AgentPreviewModal } from './orbit/AgentPreviewModal';
 import { CreateAgentModal } from './orbit/CreateAgentModal';
 import { CreateWorkflowModal } from './orbit/CreateWorkflowModal';
@@ -106,6 +108,7 @@ const FILTER_OPTIONS: { value: StatusFilter; label: string; dotClass: string }[]
 const VIEW_LABELS: Record<WorkspaceView, { crumb: string; title: string }> = {
   overview: { crumb: 'OVERVIEW', title: 'Overview' },
   orbit: { crumb: 'AGENT ORBIT', title: 'Agent Orbit' },
+  studio: { crumb: 'STUDIO DOCUMENTAIRE', title: 'Agent Studio' },
   services: { crumb: 'SERVICES · 128', title: 'Services & Categories' },
   workflows: { crumb: 'WORKFLOWS', title: 'Workflows' },
   approvals: { crumb: 'APPROVALS', title: 'Needs you' },
@@ -184,6 +187,25 @@ export default function AgentOrbit({
   const [isCreateWorkflowOpen, setIsCreateWorkflowOpen] = useState(false);
   const [selectedRunForConclusion, setSelectedRunForConclusion] = useState<RunRecord | null>(null);
   const [selectedRunForPreview, setSelectedRunForPreview] = useState<RunRecord | null>(null);
+  const [studioContext, setStudioContext] = useState<{
+    agentId?: string | null;
+    sessionId?: string | null;
+    run?: RunRecord | null;
+  }>({});
+
+  const handleOpenInStudio = (params?: {
+    agentId?: string | null;
+    sessionId?: string | null;
+    run?: RunRecord | null;
+  }) => {
+    setStudioContext({
+      agentId: params?.agentId ?? params?.run?.agentId ?? selectedAgentId ?? null,
+      sessionId: params?.sessionId ?? params?.run?.studioSessionId ?? null,
+      run: params?.run ?? null,
+    });
+    setSelectedAgentId(null);
+    handleNavigateView('studio');
+  };
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [commandHistory, setCommandHistory] = useState<string[]>([]);
   const [commandFeedback, setCommandFeedback] = useState<CommandFeedbackState | null>(null);
@@ -2096,6 +2118,14 @@ export default function AgentOrbit({
 
                     {activeView === 'orbit' && (
                       <>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenInStudio()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0066FF] text-white text-xs font-semibold hover:opacity-95 transition-opacity whitespace-nowrap"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                          <span>Studio</span>
+                        </button>
                         <div ref={filterContainerRef} className="relative">
                           <button
                             type="button"
@@ -2284,6 +2314,23 @@ export default function AgentOrbit({
                   </div>
                 )}
 
+                {activeView === 'studio' && (
+                  <AgentStudioView
+                    groups={groups}
+                    initialAgentId={studioContext.agentId}
+                    initialSessionId={studioContext.sessionId}
+                    initialRun={studioContext.run}
+                    onBackToOrbit={() => handleNavigateView('orbit')}
+                    onSessionSynced={(payload) => {
+                      setGroups(payload.groups);
+                      setRunHistory(payload.runHistory);
+                      if (payload.organization) {
+                        syncSessionOrganization(payload.organization);
+                      }
+                    }}
+                  />
+                )}
+
                 {activeView === 'services' && (
                   <ServicesCatalogView
                     groups={groups}
@@ -2333,6 +2380,7 @@ export default function AgentOrbit({
                     onBackToOrbit={() => handleNavigateView('orbit')}
                     onSelectRun={(run) => setSelectedRunForConclusion(run)}
                     onPreviewRun={(run) => setSelectedRunForPreview(run)}
+                    onOpenInStudio={(run) => handleOpenInStudio({ run })}
                   />
                 )}
 
@@ -2385,6 +2433,7 @@ export default function AgentOrbit({
         onDeleteAgent={handleDeleteAgent}
         onOpenResultModal={(run) => setSelectedRunForConclusion(run)}
         onOpenPreviewModal={(run) => setSelectedRunForPreview(run)}
+        onOpenInStudio={(agentId, run) => handleOpenInStudio({ agentId, run })}
       />
 
       {/* Agent Result Conclusion Modal (Google AI Studio style) */}
@@ -2392,6 +2441,7 @@ export default function AgentOrbit({
         run={selectedRunForConclusion}
         onClose={() => setSelectedRunForConclusion(null)}
         onOpenPreview={(run) => setSelectedRunForPreview(run)}
+        onOpenInStudio={(run) => handleOpenInStudio({ run })}
       />
 
       {/* Agent Result Preview Modal (Google AI Studio Preview style) */}

@@ -22,6 +22,7 @@ import type {
   ApprovalItem,
   Group,
   RunRecord,
+  StudioSession,
   WorkflowIconKey,
   WorkflowItem,
   WorkflowStatus,
@@ -136,6 +137,7 @@ export type OrchestratorStoreState = {
   securityPolicies: SecurityPolicy[];
   serviceActivationsByTenant: Record<string, Record<string, ServiceActivationRecord>>;
   agentRecoveryByTenant: Record<string, Record<string, string>>;
+  studioSessionsByTenant: Record<string, StudioSession[]>;
 };
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -191,6 +193,7 @@ function cloneInitialState(): OrchestratorStoreState {
     securityPolicies: seedSecurityPolicies(organizations),
     serviceActivationsByTenant: {},
     agentRecoveryByTenant: {},
+    studioSessionsByTenant: {},
   };
 }
 
@@ -373,6 +376,11 @@ export async function loadStore(): Promise<OrchestratorStoreState> {
           parsed.agentRecoveryByTenant &&
           typeof parsed.agentRecoveryByTenant === 'object'
             ? parsed.agentRecoveryByTenant
+            : {},
+        studioSessionsByTenant:
+          parsed.studioSessionsByTenant &&
+          typeof parsed.studioSessionsByTenant === 'object'
+            ? parsed.studioSessionsByTenant
             : {},
       };
 
