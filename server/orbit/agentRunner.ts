@@ -174,12 +174,12 @@ export async function runAgentWithGemini(params: {
           {
             phase: 'observation',
             title: 'Contexte agent & objectif',
-            detail: `${params.agent.name} — ${params.agent.role}. ${deliverables.length} livrable(s) produit(s).`,
+            detail: `${params.agent.name} — ${params.agent.description}. ${deliverables.length} livrable(s) produit(s).`,
           },
           {
             phase: 'correlation',
             title: 'Corrélation multi-agents',
-            detail: `Pôle ${params.group.title} (${params.group.pillar}) : ${summary}`,
+            detail: `Pôle ${params.group.title} (${params.group.agents.length} agents) : ${summary}`,
           },
           {
             phase: 'risk',
