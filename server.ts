@@ -613,6 +613,14 @@ sensorium_system_uptime_seconds ${snapshot.uptimeSeconds}
     res.redirect("/api/v1/showcase/developers/openapi.json");
   });
 
+  // Rejet JSON 404 explicite pour toute route /api/* non reconnue (avant le fallback HTML SPA)
+  app.all(["/api", "/api/*"], (req: express.Request, res: express.Response) => {
+    res.status(404).json({
+      error: "API route not found.",
+      path: req.originalUrl,
+    });
+  });
+
   // Vite middleware for development or fallback if dist not built
   const distPath = path.join(process.cwd(), "dist");
   const distIndexHtml = path.join(distPath, "index.html");

@@ -911,6 +911,15 @@ test('Service telemetry, refresh probes, stats aggregation & 4-phase reflection 
       sessions: Array<{ id: string }>;
     };
     assert.ok(listSessionsBody.sessions.some((s) => s.id === studioExecBody.session.id));
+
+    // Unknown Orbit API endpoint must return JSON 404 (not HTML)
+    const missingRouteRes = await fetch(`${baseUrl}/api/orbit-v1/route-inexistante`);
+    assert.equal(missingRouteRes.status, 404);
+    assert.ok(
+      (missingRouteRes.headers.get('content-type') ?? '').includes('application/json')
+    );
+    const missingRouteBody = (await missingRouteRes.json()) as { error?: string };
+    assert.ok(missingRouteBody.error);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await closeKvStore();

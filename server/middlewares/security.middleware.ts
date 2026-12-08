@@ -61,15 +61,16 @@ export const securityHeaders = (req: Request, res: Response, next: NextFunction)
 
     const cspDirectives = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://maps.googleapis.com https://*.firebaseapp.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://maps.googleapis.com https://*.firebaseapp.com https://apis.google.com https://accounts.google.com https://*.paypal.com https://*.paypalobjects.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com https://*.googleapis.com",
-      "connect-src 'self' wss: ws: https://api.sensorium.cloud https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.paypal.com",
-      "frame-src 'self' https://*.firebaseapp.com https://*.paypal.com",
+      "img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com https://*.googleapis.com https://*.paypal.com https://*.paypalobjects.com",
+      "connect-src 'self' wss: ws: https://api.sensorium.cloud https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.paypal.com https://*.paypalobjects.com",
+      "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://*.paypal.com",
+      "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",
-      "form-action 'self'",
+      "form-action 'self' https://*.paypal.com",
     ];
     res.setHeader("Content-Security-Policy", cspDirectives.join("; "));
   }

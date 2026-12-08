@@ -1131,6 +1131,14 @@ export function createOrbitApiRouter(): express.Router {
     })
   );
 
+  // Explicit JSON 404 for unknown /api/orbit-v1/* routes
+  router.use((req: Request, res: Response) => {
+    res.status(404).json({
+      error: 'Orbit API endpoint not found.',
+      path: req.originalUrl,
+    });
+  });
+
   // Scoped JSON error handler for /api/orbit-v1
   router.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     const message = err instanceof Error ? err.message : 'Internal server error.';
