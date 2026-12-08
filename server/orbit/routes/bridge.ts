@@ -304,6 +304,48 @@ bridgeRouter.post(
 );
 
 bridgeRouter.post(
+  '/activate-free-monthly',
+  authenticateToken,
+  requireTenant,
+  requireRole('Owner', 'Admin'),
+  csrfProtection,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const tenantId = req.auth!.tenantId;
+
+    const outcome = await withStoreTransaction(async (state) => {
+      const { org } = await applyPlanToOrganizationInStore(state, {
+        tenantId,
+        planCode: 'FREE_MONTHLY',
+        cycle: 'monthly',
+        subscriptionStatus: 'active',
+        actorId: req.auth!.sub,
+      });
+
+      if (!org) {
+        return { errorStatus: 404 as const, error: 'Organization not found.' };
+      }
+
+      org.passDaysLeft = 30;
+      org.passHoursLeft = 0;
+      org.quotaLimit = 0;
+      org.quotaUsed = 0;
+      org.trialType = '1-month-free-no-ai';
+      return { organization: org };
+    });
+
+    if ('error' in outcome && typeof outcome.errorStatus === 'number') {
+      res.status(outcome.errorStatus).json({ error: outcome.error });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      organization: outcome.organization,
+    });
+  })
+);
+
+bridgeRouter.post(
   '/cancel-subscription',
   authenticateToken,
   requireTenant,

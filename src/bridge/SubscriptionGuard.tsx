@@ -136,7 +136,7 @@ export const SubscriptionGuard: React.FC<SubscriptionGuardProps> = ({
       {/* Halos lumineux de fond */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[500px] bg-gradient-to-tr from-indigo-600/15 via-purple-600/10 to-transparent blur-[120px] pointer-events-none" />
 
-      <div className="relative z-10 max-w-4xl w-full flex flex-col items-center text-center gap-6">
+      <div className="relative z-10 max-w-6xl w-full flex flex-col items-center text-center gap-6">
         
         {/* Badge statut */}
         <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full border border-indigo-500/30 bg-indigo-950/40 backdrop-blur-md shadow-inner">
@@ -156,8 +156,47 @@ export const SubscriptionGuard: React.FC<SubscriptionGuardProps> = ({
           </p>
         </div>
 
-        {/* 3 Cartes de Plans du Pont */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full text-left mt-4">
+        {/* 4 Cartes de Plans du Pont */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 w-full text-left mt-4">
+
+          {/* Plan 0 : Free 1 Mois Sans Quota IA */}
+          <div className="p-6 rounded-2xl border border-emerald-500/30 bg-emerald-950/15 backdrop-blur-md flex flex-col justify-between hover:border-emerald-400/60 transition-all">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-emerald-400 font-['Space_Grotesk']">
+                  Free · 1 Mois
+                </div>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500/20 text-emerald-300">
+                  Sans Quota IA
+                </span>
+              </div>
+              <h3 className="text-xl font-bold text-white mt-1">Accès Essentiel</h3>
+              <div className="mt-4 flex items-baseline gap-1">
+                <span className="text-3xl font-extrabold text-white">0 €</span>
+                <span className="text-xs text-slate-400">/ 1 mois (30 jours)</span>
+              </div>
+              <ul className="mt-6 space-y-2 text-xs text-slate-300">
+                <li className="flex items-center gap-2">✓ Accès Cockpit ERP &amp; CAFM (30 jours)</li>
+                <li className="flex items-center gap-2">✓ Catalogue 128 services &amp; télémétrie</li>
+                <li className="flex items-center gap-2 text-amber-300">• 0 jeton IA (sans quota IA)</li>
+              </ul>
+            </div>
+            <button
+              onClick={async () => {
+                try {
+                  await apiClient.post('/bridge/activate-free-monthly', {});
+                } catch {
+                  // Fallback local en mode démo si non connecté backend v1
+                }
+                TrialService.activate1MonthFreeNoAi();
+                if (onSelectPlan) onSelectPlan('FREE_MONTHLY');
+                refreshSubscription();
+              }}
+              className="mt-6 w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all text-center cursor-pointer"
+            >
+              Activer Free 1 Mois (0 €)
+            </button>
+          </div>
           
           {/* Plan 1 : Starter */}
           <div className="p-6 rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md flex flex-col justify-between hover:border-indigo-500/40 transition-all">

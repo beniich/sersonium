@@ -66,21 +66,36 @@ export class SubscriptionBridgeService {
       const activeSub = org.subscriptions?.[0];
 
       const tier = (activeSub?.plan?.code || org.plan || "FREE").toUpperCase();
-      const isPaidTier = tier !== "FREE";
+      const isFreeMonthly = tier === "FREE_MONTHLY";
+      const isPaidTier = tier !== "FREE" && !isFreeMonthly;
+      const isNotExpired = org.subscriptionExpiresAt
+        ? org.subscriptionExpiresAt.getTime() > Date.now()
+        : true;
 
       // Vérification double : via la relation Subscription ou via les champs rétrocompatibles de l'Organization
-      const isLegacyActive = org.subscriptionStatus === "active" && isPaidTier;
-      const isModernActive = activeSub != null && activeSub.status === "active" && isPaidTier;
+      const isLegacyActive =
+        (org.subscriptionStatus === "active" || org.subscriptionStatus === "trialing") &&
+        (isPaidTier || (isFreeMonthly && isNotExpired));
+      const isModernActive =
+        activeSub != null && activeSub.status === "active" && (isPaidTier || (isFreeMonthly && isNotExpired));
 
       const hasAccess = isModernActive || isLegacyActive;
-      const planName = activeSub?.plan?.name || (tier === "PRO" ? "Hypervision Twin" : tier === "ENTERPRISE" ? "Sovereign Fleet" : "BIM Foundation");
+      const planName =
+        activeSub?.plan?.name ||
+        (isFreeMonthly
+          ? "Free 1 Mois (Sans Quota IA)"
+          : tier === "PRO"
+          ? "Hypervision Twin"
+          : tier === "ENTERPRISE"
+          ? "Sovereign Fleet"
+          : "BIM Foundation");
 
       return {
         hasAccess,
         tier,
-        status: hasAccess ? "active" : (org.subscriptionStatus || "none"),
+        status: hasAccess ? (org.subscriptionStatus === "trialing" ? "trialing" : "active") : (org.subscriptionStatus || "none"),
         planName,
-        tokenBalance: user.tokens,
+        tokenBalance: isFreeMonthly ? 0 : user.tokens,
         has3dDigitalTwin: activeSub?.plan?.has3dDigitalTwin ?? (tier === "PRO" || tier === "ENTERPRISE"),
         hasRealtimeKafka: activeSub?.plan?.hasRealtimeKafka ?? (tier === "PRO" || tier === "ENTERPRISE"),
         hasZtnaHardware: activeSub?.plan?.hasZtnaHardware ?? (tier === "ENTERPRISE"),
@@ -162,6 +177,48 @@ export class SubscriptionBridgeService {
     } catch (err: any) {
       console.error("[SubscriptionBridgeService] Activate License Error:", err);
       return { success: false, message: err.message || "Erreur interne lors de la validation." };
+    }
+  }
+
+  /**
+   * Active le plan Free 1 Mois (30 jours) sans quota IA (0 jeton IA).
+   */
+  static async activateFreeMonthlyPlan(uid: string): Promise<{ success: boolean; message: string; expiresAt?: string }> {
+    try {
+      const user = await rawPrisma.user.findFirst({
+        where: {
+          OR: [{ firebaseUid: uid }, { id: uid }, { email: uid }],
+        },
+        include: { organization: true },
+      });
+
+      if (!user || !user.organization) {
+        return { success: false, message: "Utilisateur ou organisation introuvable." };
+      }
+
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      await rawPrisma.organization.update({
+        where: { id: user.organization.id },
+        data: {
+          plan: "FREE_MONTHLY",
+          subscriptionStatus: "trialing",
+          subscriptionExpiresAt: expiresAt,
+        },
+      });
+
+      await rawPrisma.user.update({
+        where: { id: user.id },
+        data: { tokens: 0 },
+      });
+
+      return {
+        success: true,
+        message: "Plan Free 1 Mois (sans quota IA) activé pour 30 jours.",
+        expiresAt: expiresAt.toISOString(),
+      };
+    } catch (err: any) {
+      console.error("[SubscriptionBridgeService] Activate Free Monthly Error:", err);
+      return { success: false, message: err.message || "Erreur interne lors de l'activation." };
     }
   }
 }

@@ -58,6 +58,43 @@ export class TrialService {
   }
 
   /**
+   * Active le Plan Free 1 Mois (30 jours) sans quota de jetons IA (0 jeton IA)
+   */
+  public static activate1MonthFreeNoAi(): { expiresAt: string; daysLeft: number } {
+    const days = 30;
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+    const activatedAt = new Date().toISOString();
+
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(TRIAL_KEY, expiresAt);
+      localStorage.setItem(TRIAL_ACTIVATED_KEY, activatedAt);
+      localStorage.setItem(TIER_KEY, 'free_monthly');
+      localStorage.setItem(USER_TIER_KEY, 'free_monthly');
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('sensorium:subscription_changed', {
+          detail: {
+            tier: 'free_monthly',
+            planName: 'Free 1 Mois (Sans Quota IA)',
+            tokenBalance: 0,
+            expiresAt,
+          },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent('sensorium:quota_updated', {
+          detail: { tier: 'free_monthly', tokenBalance: 0 },
+        })
+      );
+      window.dispatchEvent(new CustomEvent('sensorium:trial_updated', { detail: { expiresAt } }));
+    }
+
+    return { expiresAt, daysLeft: days };
+  }
+
+  /**
    * Calcule le statut en temps réel du Pass Découverte
    */
   public static getTrialStatus(): TrialStatus {

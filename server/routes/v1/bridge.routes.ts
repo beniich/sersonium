@@ -130,4 +130,28 @@ router.post("/verify-license", async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * POST /api/v1/bridge/activate-free-monthly
+ * Activation du plan Free 1 Mois (30 jours) sans quota IA (0 jeton)
+ */
+router.post("/activate-free-monthly", authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const uid = req.user?.firebaseUid || req.user?.userId || req.user?.email;
+    if (!uid) {
+      res.status(401).json({ success: false, error: "Authentification requise." });
+      return;
+    }
+
+    const result = await SubscriptionBridgeService.activateFreeMonthlyPlan(uid);
+    if (!result.success) {
+      res.status(400).json({ success: false, error: result.message });
+      return;
+    }
+
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 export default router;

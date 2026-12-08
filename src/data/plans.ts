@@ -1,6 +1,6 @@
 import type { OrgPlan } from './organizations.ts';
 
-export type PlanCode = 'FREE' | 'PASS' | 'PRO' | 'ENTERPRISE';
+export type PlanCode = 'FREE' | 'FREE_MONTHLY' | 'PASS' | 'PRO' | 'ENTERPRISE';
 
 export type BillingCycle = 'monthly' | 'annual' | 'yearly';
 
@@ -33,6 +33,24 @@ export const PLANS: Record<PlanCode, PlanDefinition> = {
     maxUsers: 2,
     description: 'Essential access for exploring 36 AI agents and basic workflow runs.',
     features: ['36 AI Agents Orbit', '10,000 requests monthly quota', 'Standard community support'],
+  },
+  FREE_MONTHLY: {
+    code: 'FREE_MONTHLY',
+    name: 'Free 1 Mois (Sans IA)',
+    displayName: 'Free 1 Mois (Sans Quota IA)',
+    tierRank: 0,
+    priceMonthly: 0,
+    priceMonthlyEur: 0,
+    priceAnnual: 0,
+    priceYearlyEur: 0,
+    quotaLimit: 0,
+    maxUsers: 2,
+    description: 'Accès Cockpit ERP & CAFM pendant 1 mois (30 jours) sans quota de jetons IA.',
+    features: [
+      'Accès Cockpit ERP & CAFM (30 jours)',
+      'Catalogue 128 services & télémétrie',
+      '0 jeton IA (sans quota IA)',
+    ],
   },
   PASS: {
     code: 'PASS',
@@ -79,7 +97,7 @@ export const PLANS: Record<PlanCode, PlanDefinition> = {
 };
 
 export const PLAN_BY_CODE: Record<string, PlanDefinition> = PLANS;
-export const PLAN_CATALOG: PlanDefinition[] = [PLANS.FREE, PLANS.PASS, PLANS.ENTERPRISE];
+export const PLAN_CATALOG: PlanDefinition[] = [PLANS.FREE_MONTHLY, PLANS.FREE, PLANS.PASS, PLANS.ENTERPRISE];
 
 export function normalizeBillingCycle(cycle?: unknown): 'monthly' | 'yearly' {
   if (typeof cycle === 'string') {
@@ -94,6 +112,7 @@ export function normalizeBillingCycle(cycle?: unknown): 'monthly' | 'yearly' {
 export function normalizePlanCode(code?: string): PlanCode {
   if (!code) return 'FREE';
   const upper = code.toUpperCase();
+  if (upper === 'FREE_MONTHLY' || upper === 'FREE_NO_AI') return 'FREE_MONTHLY';
   if (upper === 'PRO') return 'PRO';
   if (upper === 'PASS' || upper === 'ACTIVE PASS' || upper === 'ACTIVE') return 'PASS';
   if (upper === 'ENTERPRISE' || upper === 'ENTERPRISE M') return 'ENTERPRISE';
@@ -120,7 +139,7 @@ export type PlanId = 'free' | 'silver' | 'pro' | 'enterprise';
 export interface PlanDefinitionERP {
   id: PlanId;
   tier: PlanId;
-  tierKey: 'FREE' | 'STARTER' | 'SILVER' | 'PRO' | 'ENTERPRISE';
+  tierKey: 'FREE' | 'FREE_MONTHLY' | 'STARTER' | 'SILVER' | 'PRO' | 'ENTERPRISE';
   name: string;
   tagline: string;
   price: number;
@@ -140,24 +159,24 @@ export const ERP_PLANS: PlanDefinitionERP[] = [
   {
     id: 'free',
     tier: 'free',
-    tierKey: 'FREE',
-    name: 'Free Trial',
-    tagline: 'Idéal pour évaluer la plateforme',
+    tierKey: 'FREE_MONTHLY',
+    name: 'Free 1 Mois (Sans IA)',
+    tagline: 'Accès Cockpit 30 jours sans quota IA',
     price: 0,
     yearlyPrice: 0,
-    period: 'par mois',
-    badgeLabel: 'Gratuit',
+    period: '1 mois',
+    badgeLabel: 'Gratuit · 1 Mois',
     features: [
-      'Accès vitrine en lecture seule',
-      '10 000 jetons IA / mois',
+      'Accès Cockpit ERP & CAFM (30 jours)',
+      'Catalogue 128 services & télémétrie',
+      '0 jeton IA (sans quota IA)',
       'Support communauté (48h)',
-      '1 nœud Edge simulé',
     ],
-    limitations: ["Pas d'accès Cockpit", 'Pas de temps réel Kafka'],
-    badgeColor: 'text-slate-400',
-    accentColor: '#64748b',
-    borderClass: 'border-slate-500/20',
-    buttonLabel: 'Commencer gratuitement',
+    limitations: ['Sans quota de jetons IA (0 jeton)', 'Pas de temps réel Kafka'],
+    badgeColor: 'text-emerald-400',
+    accentColor: '#10b981',
+    borderClass: 'border-emerald-500/30',
+    buttonLabel: 'Activer Free 1 Mois (0 €)',
   },
   {
     id: 'silver',

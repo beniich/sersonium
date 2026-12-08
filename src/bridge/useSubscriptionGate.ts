@@ -45,7 +45,7 @@ if (typeof window !== 'undefined') {
   );
 }
 
-export type SubscriptionTier = 'FREE' | 'STARTER' | 'SILVER' | 'PRO' | 'ENTERPRISE';
+export type SubscriptionTier = 'FREE' | 'FREE_MONTHLY' | 'STARTER' | 'SILVER' | 'PRO' | 'ENTERPRISE';
 
 export type SubscriptionStatus = 
   | 'loading'
@@ -104,16 +104,21 @@ export function useSubscriptionGate(user: User | null | undefined) {
       const trialExpires = localStorage.getItem('sensorium_trial_expires_at');
       const isTrialActive = trialExpires ? Date.now() < new Date(trialExpires).getTime() : false;
 
-      if (isTrialActive || savedTier === 'ENTERPRISE') {
+      if (isTrialActive || savedTier === 'ENTERPRISE' || savedTier === 'FREE_MONTHLY') {
+        const isFreeMonthly = savedTier === 'FREE_MONTHLY';
         setSubState({
           status: isTrialActive ? 'trialing' : 'active',
-          tier: 'ENTERPRISE',
-          planName: isTrialActive ? 'Pass Découverte 10 Jours (Mode Démo)' : 'Plan Enterprise (Mode Démo)',
+          tier: isFreeMonthly ? 'FREE_MONTHLY' : 'ENTERPRISE',
+          planName: isFreeMonthly
+            ? 'Free 1 Mois (Sans Quota IA)'
+            : isTrialActive
+            ? 'Pass Découverte 10 Jours (Mode Démo)'
+            : 'Plan Enterprise (Mode Démo)',
           hasAccessToCockpit: true,
-          has3dDigitalTwin: true,
-          hasRealtimeKafka: true,
-          hasZtnaHardware: true,
-          tokenBalance: 2000000,
+          has3dDigitalTwin: !isFreeMonthly,
+          hasRealtimeKafka: !isFreeMonthly,
+          hasZtnaHardware: !isFreeMonthly,
+          tokenBalance: isFreeMonthly ? 0 : 2000000,
           expiresAt: trialExpires,
           isLoading: false,
         });
@@ -176,11 +181,11 @@ export function useSubscriptionGate(user: User | null | undefined) {
           status: data.status || 'none',
           tier,
           planName: data.planName || 'Plan Inconnu',
-          hasAccessToCockpit: isActive && tier !== 'FREE',
+          hasAccessToCockpit: isActive && (tier === 'FREE_MONTHLY' || tier !== 'FREE'),
           has3dDigitalTwin: data.has3dDigitalTwin ?? (tier === 'PRO' || tier === 'ENTERPRISE'),
           hasRealtimeKafka: data.hasRealtimeKafka ?? (tier === 'PRO' || tier === 'ENTERPRISE'),
           hasZtnaHardware: data.hasZtnaHardware ?? (tier === 'ENTERPRISE'),
-          tokenBalance: data.tokenBalance || 1000,
+          tokenBalance: tier === 'FREE_MONTHLY' ? 0 : (data.tokenBalance ?? 1000),
           expiresAt: data.expiresAt || null,
           isLoading: false,
         });

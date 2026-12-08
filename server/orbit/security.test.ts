@@ -920,6 +920,43 @@ test('Service telemetry, refresh probes, stats aggregation & 4-phase reflection 
     );
     const missingRouteBody = (await missingRouteRes.json()) as { error?: string };
     assert.ok(missingRouteBody.error);
+
+    // Activate 1-month FREE_MONTHLY plan without AI quota (quotaLimit = 0)
+    const freeMonthlyRes = await fetch(
+      `${baseUrl}/api/orbit-v1/bridge/activate-free-monthly`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${regData.accessToken}`,
+          'x-csrf-token': regData.csrfToken,
+          'x-request-timestamp': String(Date.now()),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      }
+    );
+    assert.equal(freeMonthlyRes.status, 200);
+    const freeMonthlyBody = (await freeMonthlyRes.json()) as {
+      ok: boolean;
+      organization: { planCode: string; quotaLimit: number; passDaysLeft: number };
+    };
+    assert.equal(freeMonthlyBody.ok, true);
+    assert.equal(freeMonthlyBody.organization.planCode, 'FREE_MONTHLY');
+    assert.equal(freeMonthlyBody.organization.quotaLimit, 0);
+    assert.equal(freeMonthlyBody.organization.passDaysLeft, 30);
+
+    // AI agent execution must be blocked (402) when AI quota is 0
+    const blockedAiRun = await fetch(`${baseUrl}/api/orbit-v1/agents/r1/run`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${regData.accessToken}`,
+        'x-csrf-token': regData.csrfToken,
+        'x-request-timestamp': String(Date.now()),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ prompt: 'Should fail without AI quota' }),
+    });
+    assert.equal(blockedAiRun.status, 402);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await closeKvStore();
