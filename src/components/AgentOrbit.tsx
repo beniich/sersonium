@@ -2493,6 +2493,7 @@ export default function AgentOrbit({
                     runningWorkflowId={runningWorkflowId}
                     decidingApprovalId={decidingApprovalId}
                     onOpenRunLog={() => handleNavigateView('history')}
+                    onOpenOrbit={() => handleNavigateView('orbit')}
                     onOpenAllWorkflows={() => handleNavigateView('workflows')}
                     onOpenApprovalsQueue={() => handleNavigateView('approvals')}
                     onRunWorkflow={handleRunWorkflow}

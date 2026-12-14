@@ -9,6 +9,7 @@ import type {
   WorkflowStatus,
 } from '../../types/agent';
 import { RunsMatrixChart } from './RunsMatrixChart';
+import { TrendAnalysisModule } from './TrendAnalysisModule';
 import { WorkflowIcon } from './WorkflowIcon';
 
 interface FieldnoteOverviewProps {
@@ -20,6 +21,7 @@ interface FieldnoteOverviewProps {
   runningWorkflowId: string | null;
   decidingApprovalId: string | null;
   onOpenRunLog: () => void;
+  onOpenOrbit?: () => void;
   onOpenAllWorkflows: () => void;
   onOpenApprovalsQueue: () => void;
   onRunWorkflow: (workflow: WorkflowItem) => void;
@@ -36,6 +38,7 @@ export function FieldnoteOverview({
   runningWorkflowId,
   decidingApprovalId,
   onOpenRunLog,
+  onOpenOrbit,
   onOpenAllWorkflows,
   onOpenApprovalsQueue,
   onRunWorkflow,
@@ -75,6 +78,12 @@ export function FieldnoteOverview({
         approvals={approvals}
         stats={stats}
         onOpenRunLog={onOpenRunLog}
+      />
+
+      <TrendAnalysisModule
+        runHistory={runHistory}
+        onOpenRunLog={onOpenRunLog}
+        onOpenOrbit={onOpenOrbit}
       />
 
       {/* Bottom Split Grid */}

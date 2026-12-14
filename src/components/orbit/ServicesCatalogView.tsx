@@ -23,7 +23,10 @@ import {
   Table,
   ArrowUpDown,
   BarChart3,
+  Box,
 } from 'lucide-react';
+import { ThreeBimTwinViewer } from './ThreeBimTwinViewer';
+import type { EnrichedSensoriumService } from '../../utils/servicesAnalytics';
 import {
   ResponsiveContainer,
   BarChart,
@@ -104,7 +107,7 @@ export function ServicesCatalogView({
   const [reflectingId, setReflectingId] = useState<string | null>(null);
 
   // View mode (Categories vs All 128 Roles), Recharts toggle, Cluster Diagnostic & Sorting
-  const [viewMode, setViewMode] = useState<'categories' | 'roles'>('categories');
+  const [viewMode, setViewMode] = useState<'categories' | 'roles' | 'twin'>('categories');
   const [showCharts, setShowCharts] = useState(true);
   const [selectedClusterDiag, setSelectedClusterDiag] = useState('');
   const [sortKey, setSortKey] = useState<
@@ -931,6 +934,18 @@ export function ServicesCatalogView({
                 <Table className="w-3.5 h-3.5" />
                 <span>All 128 Roles</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('twin')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                  viewMode === 'twin'
+                    ? 'bg-white dark:bg-[#141518] text-[#111317] dark:text-white shadow-sm'
+                    : 'text-[#8E929C]'
+                }`}
+              >
+                <Box className="w-3.5 h-3.5" />
+                <span>Jumeau BIM 3D</span>
+              </button>
             </div>
 
             <button
@@ -1299,8 +1314,37 @@ export function ServicesCatalogView({
         </section>
       )}
 
-      {/* View Content: All 128 Roles Matrix OR Rubriques & Services Accordion Cards */}
-      {viewMode === 'roles' ? (
+      {/* View Content: 3D BIM Twin OR All 128 Roles Matrix OR Rubriques & Services Accordion Cards */}
+      {viewMode === 'twin' ? (
+        <ThreeBimTwinViewer
+          services={filteredRubriques.flatMap((r) =>
+            r.services.map(
+              (svc): EnrichedSensoriumService => ({
+                ...svc,
+                rubriqueId: r.id,
+                rubriqueTitle: r.title,
+                rubriqueCluster: r.cluster,
+                pillar: r.pillar,
+                previousLatencyMs: svc.latencyMs,
+                latencyDeltaMs: 0,
+                uptimePct: svc.status === 'online' ? 99.98 : svc.status === 'degraded' ? 97.4 : 99.1,
+                errorRatePct: svc.status === 'degraded' ? 1.8 : 0.05,
+                lastCheckedAt: new Date().toISOString(),
+              })
+            )
+          )}
+          onSelectService={(svcId) => {
+            for (const rub of filteredRubriques) {
+              const found = rub.services.find((s) => s.id === svcId);
+              if (found) {
+                setViewMode('categories');
+                setExpandedIds((prev) => new Set(prev).add(rub.id));
+                break;
+              }
+            }
+          }}
+        />
+      ) : viewMode === 'roles' ? (
         <section
           aria-label="All 128 Roles Matrix"
           className="bg-white dark:bg-[#1e2023] rounded-[18px] shadow-[0_12px_30px_-8px_rgba(0,0,0,0.04)] dark:shadow-[0_12px_30px_-8px_rgba(0,0,0,0.45)] border border-white dark:border-white/[0.06] overflow-hidden"
