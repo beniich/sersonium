@@ -142,6 +142,7 @@ export type RunRecord = {
   model?: string;
   reflection?: ServiceReflection;
   studioSessionId?: string;
+  workflowId?: string;
 };
 
 export type StudioFileType = 'pdf' | 'docx' | 'txt' | 'csv';
@@ -258,6 +259,7 @@ export type ApprovalItem = {
   locked?: boolean;
   status: ApprovalStatus;
   decidedAt?: string;
+  createdAt?: string;
   workflowId?: string;
   agentId?: string;
 };
@@ -268,11 +270,18 @@ export type WorkspaceView =
   | 'overview'
   | 'orbit'
   | 'studio'
+  | 'claims'
+  | 'cafm-settings'
+  | 'inventory'
+  | 'inventory-settings'
   | 'workflows'
   | 'approvals'
   | 'history'
   | 'services'
-  | 'users';
+  | 'users'
+  | 'profile'
+  | 'vitrine'
+  | 'calculator';
 
 export type SensoriumRubriqueIconKey =
   | 'globe'

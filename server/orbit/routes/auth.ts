@@ -1,4 +1,5 @@
 import express from 'express';
+import type { AvatarAccent } from '../../../src/data/organizations.ts';
 import { deriveOrgInitials } from '../../../src/utils/organizations.ts';
 import { type PlanCode, PLAN_BY_CODE, normalizePlanCode, planCodeToOrgPlanLabel } from '../../../src/data/plans.ts';
 import {
@@ -27,6 +28,19 @@ import {
   toPublicMember,
   withStoreTransaction,
 } from '../store.ts';
+
+const ALLOWED_AVATAR_ACCENTS = new Set<AvatarAccent>(['slate', 'cobalt', 'emerald', 'terracotta']);
+const SAFE_RASTER_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_AVATAR_DATA_URL_CHARS = 350_000;
+
+function isValidTimeZone(tz: string): boolean {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const authRouter = express.Router();
 
@@ -528,6 +542,218 @@ authRouter.post(
       trialAlreadyUsed: outcome.trialAlreadyUsed,
       trialDurationHours: 24,
     });
+  })
+);
+
+authRouter.patch(
+  '/me',
+  authenticateToken,
+  requireTenant,
+  csrfProtection,
+  authRateLimit,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+
+    const rawName = typeof body.name === 'string' ? body.name.trim() : undefined;
+    const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : undefined;
+    const jobTitle =
+      typeof body.jobTitle === 'string' ? body.jobTitle.trim().slice(0, 80) : undefined;
+    const department =
+      typeof body.department === 'string' ? body.department.trim().slice(0, 80) : undefined;
+    const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 32) : undefined;
+    const location =
+      typeof body.location === 'string' ? body.location.trim().slice(0, 100) : undefined;
+    const bio = typeof body.bio === 'string' ? body.bio.trim().slice(0, 400) : undefined;
+
+    if (rawName !== undefined && (rawName.length === 0 || rawName.length > 80)) {
+      res.status(400).json({ error: 'Full name must be between 1 and 80 characters.' });
+      return;
+    }
+    if (rawEmail !== undefined && !isValidEmail(rawEmail)) {
+      res.status(400).json({ error: 'Please provide a valid work email address.' });
+      return;
+    }
+    if (phone !== undefined && phone.length > 0 && !/^[+\d\s().-]{3,32}$/.test(phone)) {
+      res.status(400).json({ error: 'Please provide a valid phone number format.' });
+      return;
+    }
+
+    let nextAvatarDataUrl: string | null | undefined;
+    if (body.avatarDataUrl === null) {
+      nextAvatarDataUrl = null;
+    } else if (typeof body.avatarDataUrl === 'string') {
+      const trimmedAvatar = body.avatarDataUrl.trim();
+      if (trimmedAvatar.length === 0) {
+        nextAvatarDataUrl = null;
+      } else if (
+        trimmedAvatar.length > MAX_AVATAR_DATA_URL_CHARS ||
+        !SAFE_RASTER_DATA_URL_RE.test(trimmedAvatar)
+      ) {
+        res.status(400).json({
+          error: 'Avatar must be a PNG, JPEG, or WebP image under 250 KB.',
+        });
+        return;
+      } else {
+        nextAvatarDataUrl = trimmedAvatar;
+      }
+    }
+
+    let nextAccent: AvatarAccent | undefined;
+    if (typeof body.avatarAccent === 'string') {
+      if (!ALLOWED_AVATAR_ACCENTS.has(body.avatarAccent as AvatarAccent)) {
+        res.status(400).json({ error: 'Invalid avatar accent selection.' });
+        return;
+      }
+      nextAccent = body.avatarAccent as AvatarAccent;
+    }
+
+    let nextLanguage: 'fr' | 'en' | undefined;
+    if (typeof body.language === 'string') {
+      if (body.language !== 'fr' && body.language !== 'en') {
+        res.status(400).json({ error: 'Supported languages are French (fr) and English (en).' });
+        return;
+      }
+      nextLanguage = body.language;
+    }
+
+    let nextTimezone: string | undefined;
+    if (typeof body.timezone === 'string') {
+      const tz = body.timezone.trim().slice(0, 60);
+      if (!tz || !isValidTimeZone(tz)) {
+        res.status(400).json({ error: 'Invalid IANA timezone identifier.' });
+        return;
+      }
+      nextTimezone = tz;
+    }
+
+    let nextNotifications:
+      | { emailDigest: boolean; approvalAlerts: boolean; securityAlerts: boolean }
+      | undefined;
+    if (body.notifications && typeof body.notifications === 'object') {
+      const n = body.notifications as Record<string, unknown>;
+      nextNotifications = {
+        emailDigest: Boolean(n.emailDigest),
+        approvalAlerts: Boolean(n.approvalAlerts),
+        securityAlerts: Boolean(n.securityAlerts),
+      };
+    }
+
+    const outcome = await withStoreTransaction((state) => {
+      const user = state.users.find(
+        (u) => u.id === req.auth!.sub && u.tenantId === req.auth!.tenantId && u.isActive
+      );
+      if (!user) {
+        return { errorStatus: 404 as const, error: 'User account not found.' };
+      }
+
+      if (rawEmail !== undefined && rawEmail !== user.email.toLowerCase()) {
+        const duplicate = state.users.some(
+          (u) => u.id !== user.id && u.email.toLowerCase() === rawEmail
+        );
+        if (duplicate) {
+          return {
+            errorStatus: 409 as const,
+            error: 'Another account already uses this email address.',
+          };
+        }
+        user.email = rawEmail;
+      }
+
+      if (rawName !== undefined) {
+        user.name = rawName;
+        user.initials = deriveOrgInitials(rawName);
+      }
+      if (jobTitle !== undefined) user.jobTitle = jobTitle;
+      if (department !== undefined) user.department = department;
+      if (phone !== undefined) user.phone = phone;
+      if (location !== undefined) user.location = location;
+      if (bio !== undefined) user.bio = bio;
+      if (nextAvatarDataUrl !== undefined) user.avatarDataUrl = nextAvatarDataUrl;
+      if (nextAccent !== undefined) user.avatarAccent = nextAccent;
+      if (nextLanguage !== undefined) user.language = nextLanguage;
+      if (nextTimezone !== undefined) user.timezone = nextTimezone;
+      if (nextNotifications !== undefined) user.notifications = nextNotifications;
+
+      recordAuditLog(state, {
+        tenantId: user.tenantId,
+        actorId: user.id,
+        action: 'USER_PROFILE_UPDATED',
+        target: user.email,
+      });
+
+      return { user };
+    });
+
+    if ('error' in outcome && typeof outcome.errorStatus === 'number') {
+      res.status(outcome.errorStatus).json({ error: outcome.error });
+      return;
+    }
+
+    const accessToken = issueAccessToken(outcome.user);
+    res.json({
+      user: toPublicMember(outcome.user),
+      accessToken,
+    });
+  })
+);
+
+authRouter.post(
+  '/change-password',
+  authenticateToken,
+  requireTenant,
+  csrfProtection,
+  authRateLimit,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const currentPassword =
+      typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      res.status(400).json({ error: 'New password must be between 8 and 128 characters.' });
+      return;
+    }
+
+    const store = await loadStore();
+    const user = store.users.find(
+      (u) => u.id === req.auth!.sub && u.tenantId === req.auth!.tenantId && u.isActive
+    );
+    if (!user) {
+      res.status(404).json({ error: 'User account not found.' });
+      return;
+    }
+
+    if (user.passwordHash) {
+      if (!currentPassword) {
+        res.status(400).json({ error: 'Current password is required.' });
+        return;
+      }
+      const valid = await verifyPassword(currentPassword, user.passwordHash);
+      if (!valid) {
+        res.status(401).json({ error: 'Current password is incorrect.' });
+        return;
+      }
+      if (currentPassword === newPassword) {
+        res.status(400).json({ error: 'New password must differ from current password.' });
+        return;
+      }
+    }
+
+    const nextHash = await hashPassword(newPassword);
+
+    await withStoreTransaction((state) => {
+      const target = state.users.find((u) => u.id === user.id && u.tenantId === user.tenantId);
+      if (!target) return;
+      target.passwordHash = nextHash;
+      recordAuditLog(state, {
+        tenantId: target.tenantId,
+        actorId: target.id,
+        action: 'USER_PASSWORD_CHANGED',
+        target: target.email,
+      });
+    });
+
+    res.json({ ok: true, hasPassword: true });
   })
 );
 

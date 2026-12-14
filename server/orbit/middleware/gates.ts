@@ -177,3 +177,5 @@ export async function requireTokenQuota(
     });
   }
 }
+
+export const requireActiveSubscription = requirePlanTier('FREE');

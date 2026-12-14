@@ -31,6 +31,8 @@ import { bridgeRouter, syncTrialCounters } from './routes/bridge.ts';
 import { iamRouter } from './routes/iam.ts';
 import { billingManageRouter, paypalRouter, unifiedPayPalWebhookHandler } from './routes/paypal.ts';
 import { securityRouter } from './routes/security.ts';
+import { claimsRouter } from './routes/claims.ts';
+import { inventoryRouter } from './routes/inventory.ts';
 import {
   buildOperationalActionPlan,
   computeServiceStats,
@@ -194,6 +196,8 @@ export function createOrbitApiRouter(): express.Router {
   router.use('/paypal', paypalRouter);
   router.use('/manage', billingManageRouter);
   router.use('/security', securityRouter);
+  router.use('/claims', claimsRouter);
+  router.use('/inventory', inventoryRouter);
 
   // Authenticated Tenant Organization Creation & Switching
   router.get(

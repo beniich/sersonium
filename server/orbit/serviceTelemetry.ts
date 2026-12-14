@@ -97,6 +97,10 @@ function isGeminiConfigured(): boolean {
   return Boolean(key && key.length > 0 && key !== 'MY_GEMINI_API_KEY');
 }
 
+export function isAiConfigured(): boolean {
+  return isGeminiConfigured();
+}
+
 function getLinkedAgentErrorState(
   agentId: string,
   store: OrchestratorStoreState,

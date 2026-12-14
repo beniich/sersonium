@@ -62,7 +62,7 @@ export async function verifyGoogleIdentity(params: {
         name?: string;
       };
       const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
-      if (!email || !isValidEmail(email) || data.email_verified === false) {
+      if (!email || !isValidEmail(email) || data.email_verified !== true) {
         throw new Error('Google account email is missing or unverified.');
       }
       return {
@@ -109,7 +109,7 @@ export async function verifyGoogleIdentity(params: {
     const userInfo = payload.users?.[0];
     const email =
       typeof userInfo?.email === 'string' ? userInfo.email.trim().toLowerCase() : '';
-    if (!email || !isValidEmail(email) || userInfo?.emailVerified === false) {
+    if (!email || !isValidEmail(email) || userInfo?.emailVerified !== true) {
       throw new Error('Google account email is missing or unverified.');
     }
 

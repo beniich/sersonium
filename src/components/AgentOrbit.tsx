@@ -28,6 +28,13 @@ import {
   PanelLeftOpen,
   Users,
   Sparkles,
+  ClipboardList,
+  SlidersHorizontal,
+  Warehouse,
+  QrCode,
+  Calculator,
+  Globe,
+  User,
 } from 'lucide-react';
 import {
   SENSORIUM_RUBRIQUES,
@@ -72,11 +79,46 @@ import { TelemetryStripBar } from './orbit/TelemetryStripBar';
 import { TopBarModals } from './orbit/TopBarModals';
 import { MultiUsersView } from './orbit/MultiUsersView';
 import { WorkspaceAccessGate } from './orbit/WorkspaceAccessGate';
+import { CafmClaimsView } from './orbit/CafmClaimsView';
+import { CafmSettingsView } from './orbit/CafmSettingsView';
+import { InventoryManagerView } from './orbit/InventoryManagerView';
+import { InventorySettingsView } from './orbit/InventorySettingsView';
+import { ProfileView } from './orbit/ProfileView';
+import { QuotaCalculatorView } from './orbit/QuotaCalculatorView';
+import { ShowcaseVitrineView } from './orbit/ShowcaseVitrineView';
+import { ServicePlacard } from './orbit/ServicePlacard';
+import { ServiceDiagramModal } from './orbit/ServiceDiagramModal';
+import {
+  type CafmClaim,
+  type CafmSettings,
+  buildDefaultCafmSettings,
+} from '../data/cafmClaims';
+import {
+  type InventoryItem,
+  type InventoryMovement,
+  type InventorySettings,
+  buildDefaultInventorySettings,
+} from '../data/inventoryStock';
+import {
+  type ServicePlacardPrefs,
+  loadPlacardPrefs,
+  resolvePlacardViewKey,
+  resolveServicePlacardGuide,
+  savePlacardPrefs,
+  setPlacardExpandedForKey,
+  setPlacardHiddenForKey,
+} from '../data/servicePlacards';
+import {
+  type ServiceDiagramSpec,
+  resolveServiceDiagramSpec,
+} from '../data/serviceDiagrams';
 import type { OrgMember, OrgPlan, Organization } from '../data/organizations';
 import {
   type AuthSessionSnapshot,
   authApi,
+  claimsApi,
   getAuthSnapshot,
+  inventoryApi,
   orgsApi,
   secureFetch,
   servicesApi,
@@ -110,10 +152,17 @@ const VIEW_LABELS: Record<WorkspaceView, { crumb: string; title: string }> = {
   orbit: { crumb: 'AGENT ORBIT', title: 'Agent Orbit' },
   studio: { crumb: 'STUDIO DOCUMENTAIRE', title: 'Agent Studio' },
   services: { crumb: 'SERVICES · 128', title: 'Services & Categories' },
+  claims: { crumb: 'CAFM · WORK CENTER', title: 'CAFM Claims' },
+  'cafm-settings': { crumb: 'CAFM · SUPERADMIN', title: 'CAFM Settings' },
+  inventory: { crumb: 'INVENTORY · LOGISTICS', title: 'Spare Parts & Stock Manager' },
+  'inventory-settings': { crumb: 'STOCK · QR & SETTINGS', title: 'Stock & QR Settings' },
   workflows: { crumb: 'WORKFLOWS', title: 'Workflows' },
   approvals: { crumb: 'APPROVALS', title: 'Needs you' },
   history: { crumb: 'RUN HISTORY', title: 'Run history' },
   users: { crumb: 'MULTI-USERS', title: 'Multi-User Manager' },
+  profile: { crumb: 'USER PROFILE', title: 'My Profile' },
+  vitrine: { crumb: 'SHOWCASE', title: 'SENSORIUM CAFM PRO Showcase' },
+  calculator: { crumb: 'QUOTA CALCULATOR', title: 'Token & API Quota Calculator' },
 };
 
 export default function AgentOrbit({
@@ -187,6 +236,22 @@ export default function AgentOrbit({
   const [isCreateWorkflowOpen, setIsCreateWorkflowOpen] = useState(false);
   const [selectedRunForConclusion, setSelectedRunForConclusion] = useState<RunRecord | null>(null);
   const [selectedRunForPreview, setSelectedRunForPreview] = useState<RunRecord | null>(null);
+  const [claims, setClaims] = useState<CafmClaim[]>([]);
+  const [cafmSettings, setCafmSettings] = useState<CafmSettings>(() =>
+    buildDefaultCafmSettings()
+  );
+  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
+  const [inventoryMovements, setInventoryMovements] = useState<InventoryMovement[]>([]);
+  const [inventorySettings, setInventorySettings] = useState<InventorySettings>(() =>
+    buildDefaultInventorySettings()
+  );
+  const [initialScannedSku, setInitialScannedSku] = useState<string | null>(null);
+  const [initialOpenScanner, setInitialOpenScanner] = useState(false);
+  const [initialOpenPrintSheet, setInitialOpenPrintSheet] = useState(false);
+  const [placardPrefs, setPlacardPrefs] = useState<ServicePlacardPrefs>(() =>
+    loadPlacardPrefs()
+  );
+  const [activeDiagramSpec, setActiveDiagramSpec] = useState<ServiceDiagramSpec | null>(null);
   const [studioContext, setStudioContext] = useState<{
     agentId?: string | null;
     sessionId?: string | null;
@@ -428,6 +493,58 @@ export default function AgentOrbit({
     }
     return null;
   }, [groups, selectedAgentId]);
+
+  useEffect(() => {
+    if (groups.length === 0) return;
+    let cancelled = false;
+    Promise.all([
+      claimsApi.list().catch(() => null),
+      inventoryApi.list().catch(() => null),
+    ]).then(([claimsRes, invRes]) => {
+      if (cancelled) return;
+      if (claimsRes) {
+        setClaims(claimsRes.claims);
+        if (claimsRes.settings) setCafmSettings(claimsRes.settings);
+      }
+      if (invRes) {
+        setInventoryItems(invRes.items);
+        setInventoryMovements(invRes.movements);
+        if (invRes.settings) setInventorySettings(invRes.settings);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [groups.length, activeOrg?.id]);
+
+  const placardKey = useMemo(
+    () => resolvePlacardViewKey(activeView, isWorkspaceUnlocked),
+    [activeView, isWorkspaceUnlocked]
+  );
+
+  const placardGuide = useMemo(
+    () =>
+      resolveServicePlacardGuide({
+        activeView,
+        isWorkspaceUnlocked,
+        orbitMode: 'constellation',
+        selectedRubriqueId,
+        selectedPillar,
+      }),
+    [activeView, isWorkspaceUnlocked, selectedRubriqueId, selectedPillar]
+  );
+
+  const placardDiagramSpec = useMemo(
+    () =>
+      resolveServiceDiagramSpec({
+        activeView,
+        isWorkspaceUnlocked,
+        orbitMode: 'constellation',
+        selectedRubriqueId,
+        selectedPillar,
+      }),
+    [activeView, isWorkspaceUnlocked, selectedRubriqueId, selectedPillar]
+  );
 
   const stats = useMemo(
     () => computeOrchestratorStats(groups, runHistory),
@@ -1346,6 +1463,72 @@ export default function AgentOrbit({
 
             <button
               type="button"
+              onClick={() => handleNavigateView('claims')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                activeView === 'claims' || activeView === 'cafm-settings'
+                  ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
+                  : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <ClipboardList className="w-4 h-4" />
+                <span>CAFM Claims</span>
+              </span>
+              <span className="text-[11px] text-[#8E929C] font-normal tabular-nums">
+                {claims.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateView('inventory')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                activeView === 'inventory' || activeView === 'inventory-settings'
+                  ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
+                  : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Warehouse className="w-4 h-4" />
+                <span>Stock &amp; QR</span>
+              </span>
+              <span className="text-[11px] text-[#8E929C] font-normal tabular-nums">
+                {inventoryItems.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateView('calculator')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                activeView === 'calculator'
+                  ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
+                  : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Calculator className="w-4 h-4" />
+                <span>Quota Calc</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateView('profile')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                activeView === 'profile'
+                  ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
+                  : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <User className="w-4 h-4" />
+                <span>My Profile</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => handleNavigateView('history')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
                 activeView === 'history'
@@ -1677,6 +1860,36 @@ export default function AgentOrbit({
               id: 'users' as WorkspaceView,
               label: `Multi-users (${members.length})`,
               icon: Users,
+            },
+            {
+              id: 'claims' as WorkspaceView,
+              label: `CAFM Claims (${claims.length})`,
+              icon: ClipboardList,
+            },
+            {
+              id: 'inventory' as WorkspaceView,
+              label: `Stock & Inventory (${inventoryItems.length})`,
+              icon: Warehouse,
+            },
+            {
+              id: 'inventory-settings' as WorkspaceView,
+              label: 'Stock & QR Settings',
+              icon: QrCode,
+            },
+            {
+              id: 'calculator' as WorkspaceView,
+              label: 'Quota Calculator',
+              icon: Calculator,
+            },
+            {
+              id: 'vitrine' as WorkspaceView,
+              label: 'Showcase Vitrine',
+              icon: Globe,
+            },
+            {
+              id: 'profile' as WorkspaceView,
+              label: 'My Profile',
+              icon: User,
             },
           ].map((item) => {
             const Icon = item.icon;
@@ -2314,6 +2527,53 @@ export default function AgentOrbit({
                   </div>
                 )}
 
+                {placardGuide &&
+                  !placardPrefs.hiddenByKey?.[placardKey] &&
+                  activeView !== 'studio' &&
+                  activeView !== 'vitrine' && (
+                    <div className="mb-3">
+                      <ServicePlacard
+                        guide={placardGuide}
+                        diagramSpec={placardDiagramSpec}
+                        isDark={isDark}
+                        isExpanded={Boolean(placardPrefs.expandedByKey?.[placardKey])}
+                        onToggleExpanded={() => {
+                          const next = setPlacardExpandedForKey(
+                            placardPrefs,
+                            placardKey,
+                            !placardPrefs.expandedByKey?.[placardKey]
+                          );
+                          setPlacardPrefs(next);
+                          savePlacardPrefs(next);
+                        }}
+                        onHide={() => {
+                          const next = setPlacardHiddenForKey(placardPrefs, placardKey, true);
+                          setPlacardPrefs(next);
+                          savePlacardPrefs(next);
+                        }}
+                        onOpenDiagram={() => setActiveDiagramSpec(placardDiagramSpec)}
+                        onRunAction={(actionId) => {
+                          if (actionId === 'open-orbit') handleNavigateView('orbit');
+                          else if (actionId === 'open-orbit-studio') handleNavigateView('studio');
+                          else if (actionId === 'open-services') handleNavigateView('services');
+                          else if (actionId === 'open-claims') handleNavigateView('claims');
+                          else if (actionId === 'open-cafm-settings') handleNavigateView('cafm-settings');
+                          else if (actionId === 'open-inventory') handleNavigateView('inventory');
+                          else if (actionId === 'open-inventory-settings') handleNavigateView('inventory-settings');
+                          else if (actionId === 'open-approvals') handleNavigateView('approvals');
+                          else if (actionId === 'open-history') handleNavigateView('history');
+                          else if (actionId === 'open-users') handleNavigateView('users');
+                          else if (actionId === 'open-calculator') handleNavigateView('calculator');
+                          else if (actionId === 'open-vitrine') handleNavigateView('vitrine');
+                        }}
+                        onSelectSubService={(sub) => {
+                          if (sub.targetView) handleNavigateView(sub.targetView);
+                          else handleNavigateView('services');
+                        }}
+                      />
+                    </div>
+                  )}
+
                 {activeView === 'studio' && (
                   <AgentStudioView
                     groups={groups}
@@ -2381,6 +2641,111 @@ export default function AgentOrbit({
                     onSelectRun={(run) => setSelectedRunForConclusion(run)}
                     onPreviewRun={(run) => setSelectedRunForPreview(run)}
                     onOpenInStudio={(run) => handleOpenInStudio({ run })}
+                  />
+                )}
+
+                {activeView === 'claims' && (
+                  <CafmClaimsView
+                    claims={claims}
+                    cafmSettings={cafmSettings}
+                    currentUser={authSession.user}
+                    aiConfigured={true}
+                    onClaimsChange={setClaims}
+                    onApprovalsChange={setApprovals}
+                    onOpenSettings={() => handleNavigateView('cafm-settings')}
+                    onOpenInventory={() => handleNavigateView('inventory')}
+                    onNotify={(tone, message) => setActionBanner({ tone, message })}
+                  />
+                )}
+
+                {activeView === 'cafm-settings' && (
+                  <CafmSettingsView
+                    settings={cafmSettings}
+                    claims={claims}
+                    currentUser={authSession.user}
+                    onSettingsChange={setCafmSettings}
+                    onClaimsChange={setClaims}
+                    onBackToClaims={() => handleNavigateView('claims')}
+                    onNotify={(tone, message) => setActionBanner({ tone, message })}
+                  />
+                )}
+
+                {activeView === 'inventory' && (
+                  <InventoryManagerView
+                    items={inventoryItems}
+                    movements={inventoryMovements}
+                    settings={inventorySettings}
+                    currentUser={authSession.user}
+                    organizationName={activeOrg?.name}
+                    initialScannedSku={initialScannedSku}
+                    onConsumeInitialScannedSku={() => setInitialScannedSku(null)}
+                    initialOpenScanner={initialOpenScanner}
+                    onConsumeInitialOpenScanner={() => setInitialOpenScanner(false)}
+                    initialOpenPrintSheet={initialOpenPrintSheet}
+                    onConsumeInitialOpenPrintSheet={() => setInitialOpenPrintSheet(false)}
+                    onOpenSettings={() => handleNavigateView('inventory-settings')}
+                    onItemsChange={setInventoryItems}
+                    onMovementsChange={setInventoryMovements}
+                    onNotify={(tone, message) => setActionBanner({ tone, message })}
+                  />
+                )}
+
+                {activeView === 'inventory-settings' && (
+                  <InventorySettingsView
+                    settings={inventorySettings}
+                    items={inventoryItems}
+                    currentUser={authSession.user}
+                    organizationName={activeOrg?.name}
+                    onSettingsChange={setInventorySettings}
+                    onItemsChange={setInventoryItems}
+                    onMovementsChange={setInventoryMovements}
+                    onBackToInventory={() => handleNavigateView('inventory')}
+                    onOpenScanner={() => {
+                      setInitialOpenScanner(true);
+                      handleNavigateView('inventory');
+                    }}
+                    onOpenPrintSheet={() => {
+                      setInitialOpenPrintSheet(true);
+                      handleNavigateView('inventory');
+                    }}
+                    onNotify={(tone, message) => setActionBanner({ tone, message })}
+                  />
+                )}
+
+                {activeView === 'profile' && authSession.user && (
+                  <ProfileView
+                    user={authSession.user}
+                    activeOrg={activeOrg}
+                    isGoogleConnected={isGoogleConnected}
+                    connectedEmail={connectedEmail}
+                    isDark={isDark}
+                    onToggleDark={handleToggleTheme}
+                    onUserUpdated={() => {
+                      void authApi.me().catch(() => null);
+                    }}
+                    onOpenGoogleModal={() => setTopBarModal('google')}
+                    onOpenSubscriptionModal={() => setTopBarModal('subscription')}
+                    onLogout={handleLogoutUser}
+                    onNotify={(tone, message) => setActionBanner({ tone, message })}
+                  />
+                )}
+
+                {activeView === 'calculator' && (
+                  <QuotaCalculatorView
+                    onOpenSubscription={() => setTopBarModal('subscription')}
+                    onNavigateOrbit={() => handleNavigateView('orbit')}
+                  />
+                )}
+
+                {activeView === 'vitrine' && (
+                  <ShowcaseVitrineView
+                    isWorkspaceUnlocked={isWorkspaceUnlocked}
+                    onAccessPlatform={() => handleNavigateView('overview')}
+                    onStartGmailTrial={() => setTopBarModal('google')}
+                    onExplorePillar={(pillar) => {
+                      setSelectedPillar(pillar);
+                      handleNavigateView('services');
+                    }}
                   />
                 )}
 
@@ -2465,6 +2830,12 @@ export default function AgentOrbit({
         groups={groups}
         onClose={() => setIsCreateWorkflowOpen(false)}
         onCreate={handleCreateWorkflow}
+      />
+
+      <ServiceDiagramModal
+        spec={activeDiagramSpec}
+        isDark={isDark}
+        onClose={() => setActiveDiagramSpec(null)}
       />
 
       <CommandPaletteModal

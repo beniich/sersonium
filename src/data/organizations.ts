@@ -8,6 +8,14 @@ export type OrgPlan =
   | 'Starter'
   | 'Staging';
 
+export type AvatarAccent = 'slate' | 'cobalt' | 'emerald' | 'terracotta';
+
+export interface UserNotificationPreferences {
+  emailDigest: boolean;
+  approvalAlerts: boolean;
+  securityAlerts: boolean;
+}
+
 export interface Organization {
   id: string;
   name: string;
@@ -41,8 +49,22 @@ export interface OrgMember {
   tenantId: string;
   initials: string;
   isActive: boolean;
+  hasPassword?: boolean;
+  googleConnected?: boolean;
+  googleEmail?: string | null;
   lastActive?: string;
   lastLoginAt?: string | null;
+  createdAt?: string;
+  jobTitle?: string;
+  department?: string;
+  phone?: string;
+  location?: string;
+  bio?: string;
+  avatarDataUrl?: string | null;
+  avatarAccent?: AvatarAccent;
+  language?: 'fr' | 'en';
+  timezone?: string;
+  notifications?: UserNotificationPreferences;
 }
 
 export const INITIAL_ORGANIZATIONS: Organization[] = [

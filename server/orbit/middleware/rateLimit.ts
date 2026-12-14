@@ -7,12 +7,7 @@ export function rateLimit(options: {
   windowSeconds: number;
 }) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const ip =
-      (typeof req.headers['x-forwarded-for'] === 'string'
-        ? req.headers['x-forwarded-for'].split(',')[0]?.trim()
-        : undefined) ||
-      req.ip ||
-      'unknown';
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
     const key = `rl:${options.keyPrefix}:${ip}`;
     try {
       const count = await kvIncrWithWindow(key, options.windowSeconds);

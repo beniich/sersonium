@@ -5,9 +5,27 @@ import { initialGroups } from '../../src/data/initialGroups.ts';
 import {
   INITIAL_MEMBERS,
   INITIAL_ORGANIZATIONS,
+  type AvatarAccent,
   type OrgMember,
   type Organization,
+  type UserNotificationPreferences,
 } from '../../src/data/organizations.ts';
+import {
+  type CafmClaim,
+  type CafmSettings,
+  buildDefaultCafmSettings,
+  buildSeedClaims,
+  normalizeCafmSettings,
+} from '../../src/data/cafmClaims.ts';
+import {
+  type InventoryItem,
+  type InventoryMovement,
+  type InventorySettings,
+  buildDefaultInventorySettings,
+  buildSeedInventory,
+  buildSeedInventoryMovements,
+  normalizeInventorySettings,
+} from '../../src/data/inventoryStock.ts';
 import {
   type BillingCycle,
   PLAN_BY_CODE,
@@ -50,6 +68,16 @@ export interface StoredUser {
   googleEmail?: string | null;
   lastLoginAt?: string | null;
   createdAt: string;
+  jobTitle?: string;
+  department?: string;
+  phone?: string;
+  location?: string;
+  bio?: string;
+  avatarDataUrl?: string | null;
+  avatarAccent?: AvatarAccent;
+  language?: 'fr' | 'en';
+  timezone?: string;
+  notifications?: UserNotificationPreferences;
 }
 
 export interface StoredInvitation {
@@ -122,6 +150,18 @@ export interface ServiceActivationRecord {
   latencyMs: number;
 }
 
+export interface TenantWorkspaceState {
+  groups: Group[];
+  runHistory: RunRecord[];
+  workflows: WorkflowItem[];
+  approvals: ApprovalItem[];
+  claims: CafmClaim[];
+  cafmSettings: CafmSettings;
+  inventory: InventoryItem[];
+  inventoryMovements: InventoryMovement[];
+  inventorySettings: InventorySettings;
+}
+
 export type OrchestratorStoreState = {
   groups: Group[];
   runHistory: RunRecord[];
@@ -138,6 +178,7 @@ export type OrchestratorStoreState = {
   serviceActivationsByTenant: Record<string, Record<string, ServiceActivationRecord>>;
   agentRecoveryByTenant: Record<string, Record<string, string>>;
   studioSessionsByTenant: Record<string, StudioSession[]>;
+  tenantWorkspaces?: Record<string, TenantWorkspaceState>;
 };
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -382,6 +423,10 @@ export async function loadStore(): Promise<OrchestratorStoreState> {
           typeof parsed.studioSessionsByTenant === 'object'
             ? parsed.studioSessionsByTenant
             : {},
+        tenantWorkspaces:
+          parsed.tenantWorkspaces && typeof parsed.tenantWorkspaces === 'object'
+            ? parsed.tenantWorkspaces
+            : {},
       };
 
       if (needsMigration) {
@@ -396,6 +441,45 @@ export async function loadStore(): Promise<OrchestratorStoreState> {
   memoryCache = cloneInitialState();
   await persistState(memoryCache);
   return memoryCache;
+}
+
+export function getOrInitTenantWorkspace(
+  state: OrchestratorStoreState,
+  tenantId: string
+): TenantWorkspaceState {
+  if (!state.tenantWorkspaces) {
+    state.tenantWorkspaces = {};
+  }
+  const existing = state.tenantWorkspaces[tenantId];
+  if (existing) {
+    if (!Array.isArray(existing.claims)) {
+      existing.claims = buildSeedClaims(tenantId);
+    }
+    if (!Array.isArray(existing.inventory)) {
+      existing.inventory = buildSeedInventory(tenantId);
+    }
+    if (!Array.isArray(existing.inventoryMovements)) {
+      existing.inventoryMovements = buildSeedInventoryMovements(tenantId);
+    }
+    existing.cafmSettings = normalizeCafmSettings(existing.cafmSettings);
+    existing.inventorySettings = normalizeInventorySettings(existing.inventorySettings);
+    return existing;
+  }
+
+  const nowMs = Date.now();
+  const created: TenantWorkspaceState = {
+    groups: state.groups,
+    runHistory: state.runHistory,
+    workflows: state.workflows,
+    approvals: state.approvals,
+    claims: buildSeedClaims(tenantId, nowMs),
+    cafmSettings: buildDefaultCafmSettings(new Date(nowMs).toISOString()),
+    inventory: buildSeedInventory(tenantId, nowMs),
+    inventoryMovements: buildSeedInventoryMovements(tenantId, nowMs),
+    inventorySettings: buildDefaultInventorySettings(new Date(nowMs).toISOString()),
+  };
+  state.tenantWorkspaces[tenantId] = created;
+  return created;
 }
 
 export async function withStoreTransaction<T>(
@@ -420,7 +504,21 @@ export function toPublicMember(u: StoredUser): OrgMember {
     initials: u.initials,
     tenantId: u.tenantId,
     isActive: u.isActive,
+    hasPassword: Boolean(u.passwordHash),
+    googleConnected: Boolean(u.googleConnected),
+    googleEmail: u.googleEmail ?? null,
     lastLoginAt: u.lastLoginAt ?? null,
+    createdAt: u.createdAt,
+    jobTitle: u.jobTitle,
+    department: u.department,
+    phone: u.phone,
+    location: u.location,
+    bio: u.bio,
+    avatarDataUrl: u.avatarDataUrl ?? null,
+    avatarAccent: u.avatarAccent,
+    language: u.language,
+    timezone: u.timezone,
+    notifications: u.notifications,
   };
 }
 

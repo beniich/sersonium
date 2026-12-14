@@ -211,6 +211,13 @@ iamRouter.patch(
         return { errorStatus: 404 as const, error: 'Member not found in this organization.' };
       }
 
+      if ((rawRole === 'Owner' || member.role === 'Owner') && req.auth!.role !== 'Owner') {
+        return {
+          errorStatus: 403 as const,
+          error: 'Only an organization Owner can assign or modify the Owner role.',
+        };
+      }
+
       if (member.role === 'Owner' && rawRole !== 'Owner') {
         const ownersCount = state.users.filter(
           (u) => u.tenantId === tenantId && u.isActive && u.role === 'Owner'
@@ -261,6 +268,13 @@ iamRouter.delete(
       );
       if (!member) {
         return { errorStatus: 404 as const, error: 'Member not found in this organization.' };
+      }
+
+      if ((rawRole === 'Owner' || member.role === 'Owner') && req.auth!.role !== 'Owner') {
+        return {
+          errorStatus: 403 as const,
+          error: 'Only an organization Owner can assign or modify the Owner role.',
+        };
       }
       if (member.role === 'Owner') {
         return { errorStatus: 403 as const, error: 'The organization owner cannot be removed.' };

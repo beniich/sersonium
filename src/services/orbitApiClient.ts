@@ -1,4 +1,37 @@
-import type { OrgMember, Organization } from '../data/organizations';
+import type {
+  AvatarAccent,
+  OrgMember,
+  Organization,
+  UserNotificationPreferences,
+} from '../data/organizations';
+import type {
+  CafmClaim,
+  CafmDefaultParams,
+  CafmRubriqueConfig,
+  CafmSettings,
+  CafmSiteConfig,
+  CafmSlaRule,
+  CafmTeamConfig,
+  ClaimAiTriage,
+  ClaimCategory,
+  ClaimImpact,
+  ClaimPriority,
+  ClaimStatus,
+  ClaimUrgency,
+  ClaimsKpiSummary,
+} from '../data/cafmClaims';
+import type {
+  InventoryCategory,
+  InventoryCategoryConfig,
+  InventoryItem,
+  InventoryKpis,
+  InventoryMovement,
+  InventoryMovementKind,
+  InventoryQrConfig,
+  InventorySettings,
+  InventorySkuRule,
+  InventoryWarehouseConfig,
+} from '../data/inventoryStock';
 import type { BillingCycle, PlanCode, PlanDefinition } from '../data/plans';
 import type {
   ApprovalItem,
@@ -315,6 +348,52 @@ export const authApi = {
       googleConnected: Boolean(data.googleConnected),
       googleEmail: data.googleEmail ?? null,
     };
+  },
+
+  async updateProfile(params: {
+    name?: string;
+    email?: string;
+    jobTitle?: string;
+    department?: string;
+    phone?: string;
+    location?: string;
+    bio?: string;
+    avatarDataUrl?: string | null;
+    avatarAccent?: AvatarAccent;
+    language?: 'fr' | 'en';
+    timezone?: string;
+    notifications?: UserNotificationPreferences;
+  }): Promise<{ user: OrgMember; accessToken: string }> {
+    const res = await secureFetch('/api/orbit-v1/auth/me', {
+      method: 'PATCH',
+      body: JSON.stringify(params),
+    });
+    const data = await parseJsonOrThrow<{ user: OrgMember; accessToken: string }>(res);
+    setAuthSession({
+      accessToken: data.accessToken,
+      csrfToken: csrfToken || '',
+      user: data.user,
+    });
+    return data;
+  },
+
+  async changePassword(params: {
+    currentPassword?: string;
+    newPassword: string;
+  }): Promise<{ ok: boolean; hasPassword: boolean }> {
+    const res = await secureFetch('/api/orbit-v1/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+    const data = await parseJsonOrThrow<{ ok: boolean; hasPassword: boolean }>(res);
+    if (sessionUser && accessToken) {
+      setAuthSession({
+        accessToken,
+        csrfToken: csrfToken || '',
+        user: { ...sessionUser, hasPassword: data.hasPassword },
+      });
+    }
+    return data;
   },
 
   async logout(): Promise<void> {
@@ -831,3 +910,321 @@ export const studioApi = {
     }>(res);
   },
 };
+
+export const claimsApi = {
+  async list(): Promise<{ claims: CafmClaim[]; kpis: ClaimsKpiSummary }> {
+    const res = await secureFetch('/api/orbit-v1/claims');
+    return parseJsonOrThrow(res);
+  },
+
+  async create(params: {
+    title: string;
+    description: string;
+    category: ClaimCategory;
+    impact: ClaimImpact;
+    urgency: ClaimUrgency;
+    priority?: ClaimPriority;
+    siteName: string;
+    building: string;
+    floor: string;
+    zone: string;
+    assetTag: string;
+    assetName: string;
+    requesterName?: string;
+    requesterEmail?: string;
+    assigneeName?: string | null;
+    assigneeTeam?: string | null;
+    estimatedCostEur?: number;
+  }): Promise<{ claim: CafmClaim; claims: CafmClaim[]; kpis: ClaimsKpiSummary }> {
+    const res = await secureFetch('/api/orbit-v1/claims', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async update(
+    id: string,
+    updates: Partial<{
+      title: string;
+      description: string;
+      category: ClaimCategory;
+      priority: ClaimPriority;
+      impact: ClaimImpact;
+      urgency: ClaimUrgency;
+      siteName: string;
+      building: string;
+      floor: string;
+      zone: string;
+      assetTag: string;
+      assetName: string;
+      assigneeName: string | null;
+      assigneeTeam: string | null;
+      estimatedCostEur: number;
+      actualCostEur: number;
+      escalated: boolean;
+      rootCause: string;
+      resolutionNotes: string;
+      csatRating: number | null;
+    }>
+  ): Promise<{ claim: CafmClaim; claims: CafmClaim[]; kpis: ClaimsKpiSummary }> {
+    const res = await secureFetch(`/api/orbit-v1/claims/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async transition(
+    id: string,
+    params: {
+      status: ClaimStatus;
+      note?: string;
+      rootCause?: string;
+      resolutionNotes?: string;
+      actualCostEur?: number;
+    }
+  ): Promise<{ claim: CafmClaim; claims: CafmClaim[]; kpis: ClaimsKpiSummary }> {
+    const res = await secureFetch(`/api/orbit-v1/claims/${encodeURIComponent(id)}/transition`, {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async addComment(
+    id: string,
+    message: string
+  ): Promise<{ claim: CafmClaim; claims: CafmClaim[] }> {
+    const res = await secureFetch(`/api/orbit-v1/claims/${encodeURIComponent(id)}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async createWorkOrder(
+    id: string,
+    params?: {
+      assigneeName?: string;
+      assigneeTeam?: string;
+      estimatedCostEur?: number;
+    }
+  ): Promise<{
+    claim: CafmClaim;
+    claims: CafmClaim[];
+    approvals: ApprovalItem[];
+    workOrderId: string;
+    kpis: ClaimsKpiSummary;
+  }> {
+    const res = await secureFetch(`/api/orbit-v1/claims/${encodeURIComponent(id)}/work-order`, {
+      method: 'POST',
+      body: JSON.stringify(params ?? {}),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async runAiTriage(
+    id: string
+  ): Promise<{ claim: CafmClaim; claims: CafmClaim[]; triage: ClaimAiTriage }> {
+    const res = await secureFetch(`/api/orbit-v1/claims/${encodeURIComponent(id)}/ai-triage`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async remove(
+    id: string
+  ): Promise<{ ok: boolean; claims: CafmClaim[]; kpis: ClaimsKpiSummary }> {
+    const res = await secureFetch(`/api/orbit-v1/claims/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async getSettings(): Promise<{
+    settings: CafmSettings;
+    isSuperadmin: boolean;
+    role: string;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/claims/settings');
+    return parseJsonOrThrow(res);
+  },
+
+  async updateSettings(params: {
+    rubriques: CafmRubriqueConfig[];
+    sites: CafmSiteConfig[];
+    teams: CafmTeamConfig[];
+    slaRules: Record<ClaimPriority, CafmSlaRule>;
+    defaults?: CafmDefaultParams;
+    approvalThresholdEur: number;
+    autoEscalateP1: boolean;
+    allowManualPriorityOverride: boolean;
+    renames?: Array<{ from: string; to: string }>;
+  }): Promise<{
+    settings: CafmSettings;
+    claims: CafmClaim[];
+    kpis: ClaimsKpiSummary;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/claims/settings', {
+      method: 'PUT',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async resetSettings(): Promise<{
+    settings: CafmSettings;
+    claims: CafmClaim[];
+    kpis: ClaimsKpiSummary;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/claims/settings/reset', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    return parseJsonOrThrow(res);
+  },
+};
+
+export const inventoryApi = {
+  async list(): Promise<{
+    items: InventoryItem[];
+    movements: InventoryMovement[];
+    kpis: InventoryKpis;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/inventory');
+    return parseJsonOrThrow(res);
+  },
+
+  async create(params: {
+    sku?: string;
+    name: string;
+    category: InventoryCategory;
+    quantity: number;
+    minThreshold: number;
+    unitCostEur: number;
+    location: string;
+    supplier: string;
+  }): Promise<{
+    item: InventoryItem;
+    items: InventoryItem[];
+    movements: InventoryMovement[];
+    kpis: InventoryKpis;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/inventory', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async update(
+    id: string,
+    updates: Partial<{
+      sku: string;
+      name: string;
+      category: InventoryCategory;
+      quantity: number;
+      minThreshold: number;
+      unitCostEur: number;
+      location: string;
+      supplier: string;
+    }>
+  ): Promise<{
+    item: InventoryItem;
+    items: InventoryItem[];
+    movements: InventoryMovement[];
+    kpis: InventoryKpis;
+  }> {
+    const res = await secureFetch(`/api/orbit-v1/inventory/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async adjust(
+    id: string,
+    params: {
+      delta: number;
+      kind?: InventoryMovementKind;
+      reason?: string;
+      workOrderRef?: string | null;
+    }
+  ): Promise<{
+    item: InventoryItem;
+    movement: InventoryMovement;
+    items: InventoryItem[];
+    movements: InventoryMovement[];
+    kpis: InventoryKpis;
+  }> {
+    const res = await secureFetch(`/api/orbit-v1/inventory/${encodeURIComponent(id)}/adjust`, {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async remove(id: string): Promise<{
+    ok: boolean;
+    items: InventoryItem[];
+    movements: InventoryMovement[];
+    kpis: InventoryKpis;
+  }> {
+    const res = await secureFetch(`/api/orbit-v1/inventory/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async getSettings(): Promise<{
+    settings: InventorySettings;
+    isSuperadmin: boolean;
+    role: string;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/inventory/settings');
+    return parseJsonOrThrow(res);
+  },
+
+  async updateSettings(params: {
+    categories: InventoryCategoryConfig[];
+    warehouses: InventoryWarehouseConfig[];
+    defaultCategory: string;
+    defaultWarehouse: string;
+    defaultMinThreshold: number;
+    requireWorkOrderOnOut: boolean;
+    skuRule: InventorySkuRule;
+    qrConfig: InventoryQrConfig;
+    categoryRenames?: Array<{ from: string; to: string }>;
+    warehouseRenames?: Array<{ from: string; to: string }>;
+  }): Promise<{
+    settings: InventorySettings;
+    items: InventoryItem[];
+    movements: InventoryMovement[];
+    kpis: InventoryKpis;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/inventory/settings', {
+      method: 'PUT',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async resetSettings(): Promise<{
+    settings: InventorySettings;
+    items: InventoryItem[];
+    movements: InventoryMovement[];
+    kpis: InventoryKpis;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/inventory/settings/reset', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    return parseJsonOrThrow(res);
+  },
+};
+
+
+
+

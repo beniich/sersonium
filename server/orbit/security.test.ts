@@ -957,6 +957,138 @@ test('Service telemetry, refresh probes, stats aggregation & 4-phase reflection 
       body: JSON.stringify({ prompt: 'Should fail without AI quota' }),
     });
     assert.equal(blockedAiRun.status, 402);
+
+    // Merged CAFM Claims & Inventory modules work under FREE_MONTHLY (without AI)
+    const claimsListRes = await fetch(`${baseUrl}/api/orbit-v1/claims`, {
+      headers: { Authorization: `Bearer ${regData.accessToken}` },
+    });
+    assert.equal(claimsListRes.status, 200);
+    const claimsListBody = (await claimsListRes.json()) as { claims: unknown[] };
+    assert.ok(Array.isArray(claimsListBody.claims));
+
+    const claimCreateRes = await fetch(`${baseUrl}/api/orbit-v1/claims`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${regData.accessToken}`,
+        'x-csrf-token': regData.csrfToken,
+        'x-request-timestamp': String(Date.now()),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        title: 'Fuite CTA niveau 2',
+        description: 'Pression chute sur centrale traitement air.',
+        category: 'HVAC',
+        impact: 'high',
+        urgency: 'urgent',
+        siteName: 'Campus Nord',
+      }),
+    });
+    assert.equal(claimCreateRes.status, 201);
+    const claimCreateBody = (await claimCreateRes.json()) as {
+      claim: { id: string; title: string };
+    };
+    assert.equal(claimCreateBody.claim.title, 'Fuite CTA niveau 2');
+
+    const invListRes = await fetch(`${baseUrl}/api/orbit-v1/inventory`, {
+      headers: { Authorization: `Bearer ${regData.accessToken}` },
+    });
+    assert.equal(invListRes.status, 200);
+    const invListBody = (await invListRes.json()) as { items: unknown[] };
+    assert.ok(Array.isArray(invListBody.items));
+
+    const invCreateRes = await fetch(`${baseUrl}/api/orbit-v1/inventory`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${regData.accessToken}`,
+        'x-csrf-token': regData.csrfToken,
+        'x-request-timestamp': String(Date.now()),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        sku: 'FLT-F7-TEST',
+        name: 'Filtre F7 CTA',
+        category: 'HVAC',
+        quantity: 12,
+        minThreshold: 4,
+        unitCostEur: 45,
+        warehouse: 'Magasin Central',
+      }),
+    });
+    assert.equal(invCreateRes.status, 201);
+    const invCreateBody = (await invCreateRes.json()) as {
+      item: { id: string; sku: string };
+    };
+    assert.equal(invCreateBody.item.sku, 'FLT-F7-TEST');
+
+    // Profile PATCH /api/orbit-v1/auth/me updates user profile
+    const profilePatchRes = await fetch(`${baseUrl}/api/orbit-v1/auth/me`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${regData.accessToken}`,
+        'x-csrf-token': regData.csrfToken,
+        'x-request-timestamp': String(Date.now()),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        jobTitle: 'Directeur Exploitation',
+        location: 'Lyon, FR',
+        avatarAccent: 'emerald',
+      }),
+    });
+    assert.equal(profilePatchRes.status, 200);
+    const profilePatchBody = (await profilePatchRes.json()) as {
+      user: { jobTitle?: string; location?: string; avatarAccent?: string };
+    };
+    assert.equal(profilePatchBody.user.jobTitle, 'Directeur Exploitation');
+    assert.equal(profilePatchBody.user.location, 'Lyon, FR');
+    assert.equal(profilePatchBody.user.avatarAccent, 'emerald');
+
+    // Admin cannot escalate a member (or themselves) to Owner (403)
+    const adminPasswordHash = await hashPassword('Password!123');
+    const adminUserId = 'usr-admin-esc-test';
+    await withStoreTransaction((state) => {
+      state.users.push({
+        id: adminUserId,
+        name: 'Admin Escalation Test',
+        email: 'admin-esc@studio.test',
+        passwordHash: adminPasswordHash,
+        role: 'Admin',
+        tenantId: regData.organization.id,
+        initials: 'AE',
+        isActive: true,
+        createdAt: new Date().toISOString(),
+        lastActive: 'Just now',
+      });
+    });
+
+    const adminLoginRes = await fetch(`${baseUrl}/api/orbit-v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'admin-esc@studio.test',
+        password: 'Password!123',
+      }),
+    });
+    assert.equal(adminLoginRes.status, 200);
+    const adminLoginBody = (await adminLoginRes.json()) as {
+      accessToken: string;
+      csrfToken: string;
+    };
+
+    const escalateRes = await fetch(
+      `${baseUrl}/api/orbit-v1/iam/members/${adminUserId}/role`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${adminLoginBody.accessToken}`,
+          'x-csrf-token': adminLoginBody.csrfToken,
+          'x-request-timestamp': String(Date.now()),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ role: 'Owner' }),
+      }
+    );
+    assert.equal(escalateRes.status, 403);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await closeKvStore();
