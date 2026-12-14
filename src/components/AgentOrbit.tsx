@@ -1465,7 +1465,7 @@ export default function AgentOrbit({
               type="button"
               onClick={() => handleNavigateView('claims')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
-                activeView === 'claims' || activeView === 'cafm-settings'
+                activeView === 'claims'
                   ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
                   : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
               }`}
@@ -1481,9 +1481,24 @@ export default function AgentOrbit({
 
             <button
               type="button"
+              onClick={() => handleNavigateView('cafm-settings')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                activeView === 'cafm-settings'
+                  ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
+                  : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <SlidersHorizontal className="w-4 h-4" />
+                <span>CAFM Settings</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => handleNavigateView('inventory')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
-                activeView === 'inventory' || activeView === 'inventory-settings'
+                activeView === 'inventory'
                   ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
                   : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
               }`}
@@ -1494,6 +1509,36 @@ export default function AgentOrbit({
               </span>
               <span className="text-[11px] text-[#8E929C] font-normal tabular-nums">
                 {inventoryItems.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateView('inventory-settings')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                activeView === 'inventory-settings'
+                  ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
+                  : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <QrCode className="w-4 h-4" />
+                <span>Stock &amp; QR Settings</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateView('vitrine')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                activeView === 'vitrine'
+                  ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
+                  : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Globe className="w-4 h-4" />
+                <span>Showcase Vitrine</span>
               </span>
             </button>
 
@@ -1867,6 +1912,11 @@ export default function AgentOrbit({
               icon: ClipboardList,
             },
             {
+              id: 'cafm-settings' as WorkspaceView,
+              label: 'CAFM Settings (Superadmin)',
+              icon: SlidersHorizontal,
+            },
+            {
               id: 'inventory' as WorkspaceView,
               label: `Stock & Inventory (${inventoryItems.length})`,
               icon: Warehouse,
@@ -2056,6 +2106,21 @@ export default function AgentOrbit({
                   id: 'services' as WorkspaceView,
                   label: `Services (${SENSORIUM_TOTAL_SERVICES})`,
                   icon: Layers,
+                },
+                {
+                  id: 'claims' as WorkspaceView,
+                  label: `CAFM Claims (${claims.length})`,
+                  icon: ClipboardList,
+                },
+                {
+                  id: 'inventory' as WorkspaceView,
+                  label: `Stock & Inventory (${inventoryItems.length})`,
+                  icon: Warehouse,
+                },
+                {
+                  id: 'inventory-settings' as WorkspaceView,
+                  label: 'Stock & QR Settings',
+                  icon: QrCode,
                 },
                 { id: 'history' as WorkspaceView, label: 'Run History', icon: BarChart3 },
               ].map((dockItem) => {
