@@ -1,5 +1,4 @@
-import express from 'express';
-import { getOrInitTenantWorkspace, loadStore } from '../store.ts';
+﻿import express from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   CLAIM_CATEGORIES,
@@ -17,31 +16,32 @@ import {
   type ClaimUrgency,
   computeClaimsKpis,
   normalizeCafmSettings,
-} from '../../../src/data/cafmClaims.ts';
+} from '../../../src/data/cafmClaims';
 import {
   type AuthenticatedRequest,
   authenticateToken,
   csrfProtection,
   requireRole,
   requireTenant,
-} from '../middleware/auth.ts';
-import { isProductionEnv } from '../config/security.ts';
-import { asyncHandler } from '../middleware/asyncHandler.ts';
-import { requireActiveSubscription, requireTokenQuota } from '../middleware/gates.ts';
-import { rateLimit } from '../middleware/rateLimit.ts';
-import { isAiConfigured } from '../serviceTelemetry.ts';
+} from '../middleware/auth';
+import { isProductionEnv } from '../config/security';
+import { asyncHandler } from '../middleware/asyncHandler';
+import { requireActiveSubscription, requireTokenQuota } from '../middleware/gates';
+import { rateLimit } from '../middleware/rateLimit';
+import { isAiConfigured } from '../services/serviceTelemetry';
 import {
   addClaimCommentInStore,
   attachClaimAiTriageInStore,
   createClaimInStore,
   createWorkOrderFromClaimInStore,
   deleteClaimInStore,
-  
+  getOrInitTenantWorkspace,
+  loadStore,
   resetCafmSettingsInStore,
   transitionClaimInStore,
   updateCafmSettingsInStore,
   updateClaimInStore,
-} from '../claimsInventoryStore.ts';
+} from '../store';
 
 export const claimsRouter = express.Router();
 

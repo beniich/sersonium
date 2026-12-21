@@ -1,13 +1,6 @@
-export type OrgPlan =
-  | 'FREE'
-  | 'Active Pass'
-  | 'Enterprise M'
-  | 'Free'
-  | 'Pro'
-  | 'Enterprise'
-  | 'Starter'
-  | 'Staging';
+import type { PlanCode } from './plans';
 
+export type OrgPlan = 'Free' | 'Starter' | 'Staging' | 'Active Pass' | 'Pro' | 'Enterprise';
 export type AvatarAccent = 'slate' | 'cobalt' | 'emerald' | 'terracotta';
 
 export interface UserNotificationPreferences {
@@ -19,40 +12,37 @@ export interface UserNotificationPreferences {
 export interface Organization {
   id: string;
   name: string;
-  plan: OrgPlan;
-  planCode?: string;
   initials: string;
-  quotaLimit: number;
-  quotaUsed: number;
-  passActive?: boolean;
-  passExpiresAt?: string;
-  subscriptionStatus?: string;
-  subscriptionCycle?: string;
-  subscriptionExpiresAt?: string | null;
-  paypalSubscriptionId?: string | null;
+  plan: OrgPlan;
+  planCode?: PlanCode;
   membersCount: number;
-  trialUsedAt?: string | null;
-  trialEndsAt?: string | null;
-  trialType?: 'gmail_24h' | 'discovery_10d' | null;
-  gmailTrialUsedAt?: string | null;
-  gmailTrialEmail?: string | null;
+  quotaUsed: number;
+  quotaLimit: number;
   passDaysLeft?: number;
   passHoursLeft?: number;
-  accentTone?: string;
+  accentTone?: 'lime' | 'neutral';
+  subscriptionStatus?: 'active' | 'trialing' | 'pending' | 'canceled' | 'inactive' | 'past_due';
+  subscriptionCycle?: 'monthly' | 'yearly';
+  subscriptionExpiresAt?: string | null;
+  paypalSubscriptionId?: string | null;
+  trialType?: '7d_card' | 'gmail_7d' | 'none' | string | null;
+  trialUsedAt?: string | null;
+  trialEndsAt?: string | null;
+  gmailTrialUsedAt?: string | null;
+  gmailTrialEmail?: string | null;
 }
 
 export interface OrgMember {
   id: string;
+  tenantId: string;
   name: string;
   email: string;
-  role: 'Owner' | 'Admin' | 'Member' | 'Operator' | 'Viewer';
-  tenantId: string;
+  role: 'Owner' | 'Admin' | 'Operator' | 'Viewer' | 'Member';
   initials: string;
   isActive: boolean;
   hasPassword?: boolean;
   googleConnected?: boolean;
   googleEmail?: string | null;
-  lastActive?: string;
   lastLoginAt?: string | null;
   createdAt?: string;
   jobTitle?: string;
@@ -69,105 +59,95 @@ export interface OrgMember {
 
 export const INITIAL_ORGANIZATIONS: Organization[] = [
   {
-    id: 'org-enterprise-m',
+    id: 'org-entreprise-m',
     name: 'Enterprise M',
-    plan: 'Enterprise M',
-    planCode: 'ENTERPRISE',
     initials: 'EM',
-    quotaLimit: 1000000,
-    quotaUsed: 154000,
-    passActive: true,
-    passExpiresAt: '2026-12-31T23:59:59Z',
-    subscriptionStatus: 'active',
-    membersCount: 4,
-    passDaysLeft: 10,
-    passHoursLeft: 12,
-  },
-  {
-    id: 'org-alpha-labs',
-    name: 'Alpha Labs AI',
-    plan: 'Active Pass',
-    planCode: 'PASS',
-    initials: 'AL',
+    plan: 'Enterprise',
+    planCode: 'ENTERPRISE',
+    membersCount: 42,
+    quotaUsed: 14200,
     quotaLimit: 100000,
-    quotaUsed: 38200,
-    passActive: true,
-    passExpiresAt: '2026-12-10T12:00:00Z',
+    passDaysLeft: 28,
+    passHoursLeft: 12,
+    accentTone: 'lime',
     subscriptionStatus: 'active',
-    membersCount: 2,
-    passDaysLeft: 7,
-    passHoursLeft: 4,
+    subscriptionCycle: 'monthly',
   },
   {
-    id: 'org-nexus-corp',
-    name: 'Nexus Corp',
-    plan: 'FREE',
+    id: 'org-studio-nova',
+    name: 'Studio Nova',
+    initials: 'SN',
+    plan: 'Pro',
+    planCode: 'PRO',
+    membersCount: 12,
+    quotaUsed: 6400,
+    quotaLimit: 25000,
+    passDaysLeft: 18,
+    passHoursLeft: 4,
+    accentTone: 'neutral',
+    subscriptionStatus: 'active',
+    subscriptionCycle: 'monthly',
+  },
+  {
+    id: 'org-acme-staging',
+    name: 'Acme Corp Dev',
+    initials: 'AC',
+    plan: 'Staging',
+    planCode: 'PASS',
+    membersCount: 6,
+    quotaUsed: 2100,
+    quotaLimit: 50000,
+    passDaysLeft: 9,
+    passHoursLeft: 16,
+    accentTone: 'neutral',
+    subscriptionStatus: 'trialing',
+    subscriptionCycle: 'monthly',
+  },
+  {
+    id: 'org-personal',
+    name: 'Personal / Sandbox',
+    initials: 'PS',
+    plan: 'Free',
     planCode: 'FREE',
-    initials: 'NC',
-    quotaLimit: 10000,
-    quotaUsed: 2150,
-    passActive: false,
-    subscriptionStatus: 'free',
     membersCount: 1,
+    quotaUsed: 120,
+    quotaLimit: 10000,
     passDaysLeft: 0,
     passHoursLeft: 0,
-  },
-  {
-    id: 'org-vanguard',
-    name: 'Vanguard Media',
-    plan: 'Active Pass',
-    planCode: 'PASS',
-    initials: 'VM',
-    quotaLimit: 100000,
-    quotaUsed: 78900,
-    passActive: true,
-    passExpiresAt: '2026-12-15T18:30:00Z',
+    accentTone: 'neutral',
     subscriptionStatus: 'active',
-    membersCount: 3,
-    passDaysLeft: 9,
-    passHoursLeft: 22,
+    subscriptionCycle: 'monthly',
   },
 ];
 
 export const INITIAL_MEMBERS: OrgMember[] = [
   {
-    id: 'usr-dana',
-    name: 'Dana Kim',
-    email: 'dana.kim@sensorium.test',
+    id: 'mem-1',
+    tenantId: 'org-entreprise-m',
+    name: 'Alexandre Benichou',
+    email: 'beniich.contact@gmail.com',
     role: 'Owner',
-    tenantId: 'org-enterprise-m',
-    initials: 'DK',
+    initials: 'AB',
     isActive: true,
-    lastActive: 'Just now',
+    googleConnected: true,
+    googleEmail: 'beniich.contact@gmail.com',
   },
   {
-    id: 'usr-alex',
-    name: 'Alex Rivera',
-    email: 'alex@alphalabs.test',
+    id: 'mem-2',
+    tenantId: 'org-entreprise-m',
+    name: 'Camille Laurent',
+    email: 'camille@sensorium-cafm.io',
     role: 'Admin',
-    tenantId: 'org-alpha-labs',
-    initials: 'AR',
+    initials: 'CL',
     isActive: true,
-    lastActive: '5m ago',
   },
   {
-    id: 'usr-sarah',
-    name: 'Sarah Chen',
-    email: 'sarah@nexuscorp.test',
-    role: 'Member',
-    tenantId: 'org-nexus-corp',
-    initials: 'SC',
-    isActive: false,
-    lastActive: '2h ago',
-  },
-  {
-    id: 'usr-marc',
-    name: 'Marc Vane',
-    email: 'marc@vanguard.test',
-    role: 'Admin',
-    tenantId: 'org-vanguard',
-    initials: 'MV',
+    id: 'mem-3',
+    tenantId: 'org-entreprise-m',
+    name: 'Thomas Moreau',
+    email: 'thomas@sensorium-cafm.io',
+    role: 'Operator',
+    initials: 'TM',
     isActive: true,
-    lastActive: '12m ago',
   },
 ];

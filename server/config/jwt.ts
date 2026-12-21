@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import { CookieOptions } from "express";
+import { CookieOptions, Request } from "express";
 import crypto from "crypto";
 import { UserPayload, JWTPayload } from "../types/auth.js";
 
@@ -145,15 +145,64 @@ export function revokeTokenFamily(familyId: string): void {
 }
 
 /**
+ * Détermine si les cookies doivent porter l'attribut Secure.
+ * Ne force jamais Secure sur HTTP localhost (ex: http://localhost:3000 en mode NODE_ENV=production),
+ * afin d'éviter le rejet des cookies HttpOnly / CSRF par le navigateur en tests locaux.
+ */
+export function shouldUseSecureCookie(req?: Request): boolean {
+  if (process.env.COOKIE_SECURE === "true") return true;
+  if (process.env.COOKIE_SECURE === "false") return false;
+  if (process.env.NODE_ENV !== "production") return false;
+
+  if (req) {
+    const forwardedProto = String(req.headers["x-forwarded-proto"] || "")
+      .split(",")[0]
+      .trim()
+      .toLowerCase();
+    const isHttps = req.secure || forwardedProto === "https";
+    const hostHeader = String(req.headers.host || req.hostname || "").toLowerCase();
+    const isLocalHost =
+      hostHeader.startsWith("localhost") ||
+      hostHeader.startsWith("127.0.0.1") ||
+      hostHeader.startsWith("sensorium.local");
+    if (isLocalHost && !isHttps) return false;
+    return isHttps;
+  }
+
+  return true;
+}
+
+/**
  * Cookie options for HttpOnly, Secure, SameSite refresh token
  */
-export function getRefreshTokenCookieOptions(): CookieOptions {
-  const isProduction = process.env.NODE_ENV === "production";
+export function getRefreshTokenCookieOptions(req?: Request): CookieOptions {
+  const secure = shouldUseSecureCookie(req);
   return {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? "strict" : "lax",
+    secure,
+    sameSite: secure ? "strict" : "lax",
     maxAge: 7 * 24 * 60 * 60 * 1000,
-    path: "/api/v1/auth"
+    path: "/"
+  };
+}
+
+export function getAccessTokenCookieOptions(req?: Request): CookieOptions {
+  const secure = shouldUseSecureCookie(req);
+  return {
+    httpOnly: true,
+    secure,
+    sameSite: secure ? "strict" : "lax",
+    maxAge: 15 * 60 * 1000,
+    path: "/"
+  };
+}
+
+export function getCsrfCookieOptions(req?: Request): CookieOptions {
+  const secure = shouldUseSecureCookie(req);
+  return {
+    httpOnly: false,
+    secure,
+    sameSite: "lax",
+    path: "/"
   };
 }

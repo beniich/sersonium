@@ -31,6 +31,10 @@ const VIEW_ALIASES: { keywords: string[]; view: WorkspaceView; label: string }[]
   { keywords: ['overview', 'accueil', 'dashboard'], view: 'overview', label: 'Overview' },
   { keywords: ['orbit', 'agents'], view: 'orbit', label: 'Agent Orbit' },
   { keywords: ['services', 'categories', 'catalog', 'catalogue'], view: 'services', label: 'Services & Categories' },
+  { keywords: ['cafm settings', 'parametres cafm', 'paramètres cafm', 'rubriques cafm', 'sla settings', 'superadmin cafm'], view: 'cafm-settings', label: 'CAFM Settings' },
+  { keywords: ['stock settings', 'parametres stock', 'paramètres stock', 'qr settings', 'code qr', 'qr code', 'etiquettes qr', 'étiquettes qr'], view: 'inventory-settings', label: 'Stock & QR Settings' },
+  { keywords: ['stock', 'inventory', 'inventaire', 'pieces detachees', 'pièces détachées'], view: 'inventory', label: 'Stock & Inventory' },
+  { keywords: ['claims', 'reclamations', 'réclamations', 'tickets', 'cafm', 'gmao'], view: 'claims', label: 'CAFM Claims' },
   { keywords: ['workflows', 'workflow'], view: 'workflows', label: 'Workflows' },
   { keywords: ['approvals', 'approval', 'needs you', 'validations'], view: 'approvals', label: 'Approvals' },
   { keywords: ['history', 'historique', 'logs', 'runs'], view: 'history', label: 'Run history' },
@@ -61,7 +65,7 @@ const KEYWORD_AGENT_HINTS: { keywords: string[]; agentId: string }[] = [
   // 3. The loop (l1-l6)
   { keywords: ['post analyst', 'analytics', 'watch time', 'retention', 'metrics'], agentId: 'l1' },
   { keywords: ['stripe', 'revenue', 'mrr', 'revenu', 'attribution'], agentId: 'l2' },
-  { keywords: ['call tracker', 'transcript', 'zoom', 'retranscription'], agentId: 'l3' },
+  { keywords: ['call tracker', 'archive', 'call', 'transcript', 'zoom', 'retranscription'], agentId: 'l3' },
   { keywords: ['email analyst', 'open rate', 'click attribution', 'taux ouverture'], agentId: 'l4' },
   { keywords: ['weekly', 'report', 'digest', 'hebdo'], agentId: 'l5' },
   { keywords: ['loop feeder', 'feedback loop', 'winning angle', 'réinjecte'], agentId: 'l6' },
@@ -136,7 +140,13 @@ function findGroupMatch(query: string, groups: Group[]): Group | null {
   for (const g of groups) {
     const titleLower = g.title.toLowerCase();
     const idLower = g.id.toLowerCase();
-    if (q === titleLower || q === idLower || q.includes(titleLower) || q.includes(idLower)) {
+    if (
+      q === titleLower ||
+      q === idLower ||
+      q.startsWith(titleLower + ' ') ||
+      q.includes(' ' + titleLower + ' ') ||
+      q.endsWith(' ' + titleLower)
+    ) {
       return g;
     }
   }
@@ -425,8 +435,6 @@ export function parseOrbitOrder(
         prompt: brief || `Execute ${grp.title} pillar pipeline`,
       };
     }
-
-    return { type: 'unknown', raw };
   }
 
   // 12. Pinned agent from the 36-agent dialogue selector takes priority for free-form prompts

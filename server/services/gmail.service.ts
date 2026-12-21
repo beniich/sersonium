@@ -19,24 +19,49 @@ export class GmailService {
   constructor() {
     this.clientId = googleAuthConfig.clientId;
     this.clientSecret = googleAuthConfig.clientSecret;
-    this.redirectUri = process.env.NODE_ENV === 'production' 
-      ? googleAuthConfig.redirectUris.production 
-      : googleAuthConfig.redirectUris.development;
+    this.redirectUri =
+      process.env.GOOGLE_REDIRECT_URI ||
+      (process.env.NODE_ENV === 'production' && !process.env.APP_URL?.includes('localhost')
+        ? googleAuthConfig.redirectUris.production
+        : process.env.APP_URL
+        ? `${process.env.APP_URL.replace(/\/$/, '')}/api/v1/auth/google/callback`
+        : googleAuthConfig.redirectUris.development);
+  }
+
+  public isServerOAuthConfigured(): boolean {
+    return Boolean(this.clientId && this.clientSecret);
+  }
+
+  public resolveRedirectUri(originBase?: string): string {
+    if (originBase) {
+      return `${originBase.replace(/\/$/, '')}/api/v1/auth/google/callback`;
+    }
+    return this.redirectUri;
   }
 
   /**
    * Génère l'URL d'autorisation Google OAuth 2.0 pour authentifier l'utilisateur
    * ou demander les permissions de l'API Gmail
    */
-  public getAuthorizationUrl(includeGmailScope: boolean = false, state?: string): string {
+  public getAuthorizationUrl(
+    includeGmailScope: boolean = false,
+    state?: string,
+    originBase?: string
+  ): string {
+    if (!this.isServerOAuthConfigured()) {
+      throw new Error("OAuth serveur Google non configuré (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET manquant).");
+    }
+
     const scopes = [
       ...googleAuthConfig.scopes.auth,
       ...(includeGmailScope ? googleAuthConfig.scopes.gmail : [])
     ].join(' ');
 
+    const redirectUri = this.resolveRedirectUri(originBase);
+
     const params = new URLSearchParams({
       client_id: this.clientId,
-      redirect_uri: this.redirectUri,
+      redirect_uri: redirectUri,
       response_type: 'code',
       scope: scopes,
       access_type: 'offline', // Permet d'obtenir un refresh_token
@@ -50,13 +75,22 @@ export class GmailService {
   /**
    * Échange le code d'autorisation Google contre un Access Token et un Refresh Token
    */
-  public async exchangeCodeForTokens(code: string): Promise<{
+  public async exchangeCodeForTokens(
+    code: string,
+    originBase?: string
+  ): Promise<{
     access_token: string;
     refresh_token?: string;
     expires_in: number;
     id_token: string;
     token_type: string;
   }> {
+    if (!this.isServerOAuthConfigured()) {
+      throw new Error("OAuth serveur Google non configuré.");
+    }
+
+    const redirectUri = this.resolveRedirectUri(originBase);
+
     const response = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: {
@@ -66,7 +100,7 @@ export class GmailService {
         code,
         client_id: this.clientId,
         client_secret: this.clientSecret,
-        redirect_uri: this.redirectUri,
+        redirect_uri: redirectUri,
         grant_type: 'authorization_code'
       })
     });

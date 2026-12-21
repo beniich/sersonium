@@ -2,6 +2,7 @@ import { Response } from "express";
 import crypto from "crypto";
 import { AuthenticatedRequest } from "../types/auth.js";
 import { rawPrisma } from "../db/prisma.js";
+import { hashPassword } from "../services/password.service.js";
 
 // Limites d'utilisateurs par forfait (Sovereign Multi-Tenant Isolation)
 const PLAN_USER_LIMITS: Record<string, number> = {
@@ -340,6 +341,273 @@ export const cancelInvitation = async (req: AuthenticatedRequest, res: Response)
   } catch (err: any) {
     console.error("[iam.controller] cancelInvitation error:", err);
     res.status(500).json({ success: false, error: "Erreur lors de la révocation de l'invitation." });
+  }
+};
+
+const ALLOWED_DB_ROLES = new Set(["admin", "operator", "technician", "auditor", "viewer"]);
+
+function normalizeDbRole(role?: string): string {
+  const r = String(role || "viewer").trim().toLowerCase();
+  if (r === "owner") return "admin";
+  if (r === "member") return "technician";
+  return ALLOWED_DB_ROLES.has(r) ? r : "viewer";
+}
+
+/**
+ * GET /api/v1/iam/users
+ * Gestionnaire de base de données utilisateurs (Prisma).
+ */
+export const listUsersDatabase = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const tenantId = req.tenantId || req.user?.tenantId;
+    if (!tenantId) {
+      res.status(401).json({ success: false, error: "Tenant non authentifié." });
+      return;
+    }
+
+    const scope = "tenant";
+    const search = typeof req.query.search === "string" ? req.query.search.trim().toLowerCase() : "";
+    const roleFilter = typeof req.query.role === "string" ? req.query.role.trim().toLowerCase() : "";
+    const statusFilter = typeof req.query.status === "string" ? req.query.status.trim().toLowerCase() : "";
+
+    const where: Record<string, any> = {
+      tenantId,
+    };
+    if (roleFilter && roleFilter !== "all") {
+      where.role = normalizeDbRole(roleFilter);
+    }
+    if (statusFilter === "active") {
+      where.isActive = true;
+    } else if (statusFilter === "inactive") {
+      where.isActive = false;
+    }
+
+    const users = await rawPrisma.user.findMany({
+      where,
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        tokens: true,
+        isActive: true,
+        tenantId: true,
+        lastLoginAt: true,
+        createdAt: true,
+        updatedAt: true,
+        organization: {
+          select: { id: true, name: true, plan: true, subscriptionStatus: true }
+        }
+      },
+      orderBy: { createdAt: "desc" }
+    });
+
+    const filtered = search
+      ? users.filter(
+          (u) =>
+            u.email.toLowerCase().includes(search) ||
+            (u.name || "").toLowerCase().includes(search) ||
+            (u.organization?.name || "").toLowerCase().includes(search)
+        )
+      : users;
+
+    const stats = {
+      total: filtered.length,
+      active: filtered.filter((u) => u.isActive).length,
+      inactive: filtered.filter((u) => !u.isActive).length,
+      totalTokens: filtered.reduce((acc, u) => acc + (u.tokens || 0), 0),
+    };
+
+    res.status(200).json({
+      success: true,
+      data: {
+        scope,
+        stats,
+        users: filtered,
+      }
+    });
+  } catch (err: any) {
+    console.error("[iam.controller] listUsersDatabase error:", err);
+    res.status(500).json({ success: false, error: "Impossible de charger la base utilisateurs." });
+  }
+};
+
+/**
+ * POST /api/v1/iam/users
+ * Crée un utilisateur directement dans la base Prisma.
+ */
+export const createUserDatabase = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const tenantId = req.tenantId || req.user?.tenantId;
+    if (!tenantId || req.user?.role !== "admin") {
+      res.status(403).json({ success: false, error: "Action réservée aux administrateurs." });
+      return;
+    }
+
+    const { name, email, password, role, tokens, isActive } = req.body || {};
+    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const trimmedName = typeof name === "string" ? name.trim() : "";
+
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      res.status(400).json({ success: false, error: "Adresse email invalide." });
+      return;
+    }
+    if (!trimmedName) {
+      res.status(400).json({ success: false, error: "Le nom est requis." });
+      return;
+    }
+    if (typeof password !== "string" || password.length < 8) {
+      res.status(400).json({ success: false, error: "Le mot de passe doit contenir au moins 8 caractères." });
+      return;
+    }
+
+    const existing = await rawPrisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (existing) {
+      res.status(409).json({ success: false, error: "Un utilisateur avec cet email existe déjà." });
+      return;
+    }
+
+    const passwordHash = await hashPassword(password);
+    const parsedTokens = Number.isFinite(Number(tokens)) ? Math.max(0, Math.round(Number(tokens))) : 1000;
+
+    const created = await rawPrisma.user.create({
+      data: {
+        email: normalizedEmail,
+        name: trimmedName,
+        passwordHash,
+        role: normalizeDbRole(role),
+        tokens: parsedTokens,
+        isActive: isActive !== false,
+        tenantId,
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        tokens: true,
+        isActive: true,
+        tenantId: true,
+        lastLoginAt: true,
+        createdAt: true,
+        updatedAt: true,
+        organization: {
+          select: { id: true, name: true, plan: true, subscriptionStatus: true }
+        }
+      }
+    });
+
+    res.status(201).json({ success: true, data: { user: created } });
+  } catch (err: any) {
+    console.error("[iam.controller] createUserDatabase error:", err);
+    res.status(500).json({ success: false, error: "Impossible de créer l'utilisateur." });
+  }
+};
+
+/**
+ * PATCH /api/v1/iam/users/:userId
+ * Met à jour un utilisateur dans la base Prisma.
+ */
+export const updateUserDatabase = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const tenantId = req.tenantId || req.user?.tenantId;
+    if (!tenantId || req.user?.role !== "admin") {
+      res.status(403).json({ success: false, error: "Action réservée aux administrateurs." });
+      return;
+    }
+
+    const { userId } = req.params;
+    const { name, email, role, tokens, isActive, newPassword } = req.body || {};
+
+    const existing = await rawPrisma.user.findUnique({ where: { id: userId } });
+    if (!existing) {
+      res.status(404).json({ success: false, error: "Utilisateur introuvable." });
+      return;
+    }
+    if (existing.tenantId !== tenantId) {
+      res.status(403).json({ success: false, error: "Accès refusé : isolation multi-tenant." });
+      return;
+    }
+
+    const updateData: Record<string, any> = {};
+    if (typeof name === "string" && name.trim()) updateData.name = name.trim();
+    if (typeof email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      updateData.email = email.trim().toLowerCase();
+    }
+    if (typeof role === "string") updateData.role = normalizeDbRole(role);
+    if (typeof isActive === "boolean") updateData.isActive = isActive;
+    if (tokens !== undefined && Number.isFinite(Number(tokens))) {
+      updateData.tokens = Math.max(0, Math.round(Number(tokens)));
+    }
+    if (typeof newPassword === "string" && newPassword.trim().length > 0) {
+      if (newPassword.length < 8) {
+        res.status(400).json({ success: false, error: "Le nouveau mot de passe doit contenir au moins 8 caractères." });
+        return;
+      }
+      updateData.passwordHash = await hashPassword(newPassword);
+    }
+
+    const updated = await rawPrisma.user.update({
+      where: { id: userId },
+      data: updateData,
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        tokens: true,
+        isActive: true,
+        tenantId: true,
+        lastLoginAt: true,
+        createdAt: true,
+        updatedAt: true,
+        organization: {
+          select: { id: true, name: true, plan: true, subscriptionStatus: true }
+        }
+      }
+    });
+
+    res.status(200).json({ success: true, data: { user: updated } });
+  } catch (err: any) {
+    console.error("[iam.controller] updateUserDatabase error:", err);
+    res.status(500).json({ success: false, error: "Impossible de mettre à jour l'utilisateur." });
+  }
+};
+
+/**
+ * DELETE /api/v1/iam/users/:userId
+ * Supprime définitivement un utilisateur de la base Prisma.
+ */
+export const deleteUserDatabase = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const tenantId = req.tenantId || req.user?.tenantId;
+    if (!tenantId || req.user?.role !== "admin") {
+      res.status(403).json({ success: false, error: "Action réservée aux administrateurs." });
+      return;
+    }
+
+    const { userId } = req.params;
+    if (userId === req.user.userId) {
+      res.status(400).json({ success: false, error: "Vous ne pouvez pas supprimer votre propre compte." });
+      return;
+    }
+
+    const existing = await rawPrisma.user.findUnique({ where: { id: userId } });
+    if (!existing) {
+      res.status(404).json({ success: false, error: "Utilisateur introuvable." });
+      return;
+    }
+    if (existing.tenantId !== tenantId) {
+      res.status(403).json({ success: false, error: "Accès refusé : isolation multi-tenant." });
+      return;
+    }
+
+    await rawPrisma.user.delete({ where: { id: userId } });
+
+    res.status(200).json({ success: true, data: { deletedId: userId } });
+  } catch (err: any) {
+    console.error("[iam.controller] deleteUserDatabase error:", err);
+    res.status(500).json({ success: false, error: "Impossible de supprimer l'utilisateur." });
   }
 };
 

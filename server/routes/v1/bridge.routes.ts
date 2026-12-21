@@ -154,4 +154,63 @@ router.post("/activate-free-monthly", authenticateToken, async (req: Authenticat
   }
 });
 
+/**
+ * POST /api/v1/bridge/activate-trial
+ * Activation du Pass Découverte 10 jours avec quota IA
+ */
+router.post("/activate-trial", authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const uid = req.user?.firebaseUid || req.user?.userId || req.user?.email;
+    if (!uid) {
+      res.status(401).json({ success: false, error: "Authentification requise." });
+      return;
+    }
+
+    const result = await SubscriptionBridgeService.activateTrialPass(uid, 10);
+    if (!result.success) {
+      res.status(400).json({ success: false, error: result.message });
+      return;
+    }
+
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/v1/bridge/activate-plan
+ * Activation persistée d'un forfait (STARTER, SILVER, PRO, ENTERPRISE, PASS, FREE_MONTHLY)
+ */
+router.post("/activate-plan", authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const uid = req.user?.firebaseUid || req.user?.userId || req.user?.email;
+    if (!uid) {
+      res.status(401).json({ success: false, error: "Authentification requise." });
+      return;
+    }
+
+    const { planCode, cycle, paymentRef } = req.body || {};
+    if (!planCode) {
+      res.status(400).json({ success: false, error: "Paramètre planCode requis." });
+      return;
+    }
+
+    const result = await SubscriptionBridgeService.activatePlan(uid, {
+      planCode: String(planCode),
+      cycle: typeof cycle === "string" ? cycle : undefined,
+      paymentRef: typeof paymentRef === "string" ? paymentRef : undefined,
+    });
+
+    if (!result.success) {
+      res.status(400).json({ success: false, error: result.message });
+      return;
+    }
+
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 export default router;

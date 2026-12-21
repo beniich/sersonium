@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+﻿import crypto from 'node:crypto';
 import express, { type Request, type Response } from 'express';
 import {
   type BillingCycle,
@@ -7,22 +7,22 @@ import {
   getPlanAmountEur,
   normalizeBillingCycle,
   normalizePlanCode,
-} from '../../../src/data/plans.ts';
-import { getPayPalRuntimeConfig, isProductionEnv } from '../config/security.ts';
+} from '../../../src/data/plans';
+import { getPayPalRuntimeConfig, isProductionEnv } from '../config/security';
 import {
   type AuthenticatedRequest,
   authenticateToken,
   csrfProtection,
   requireRole,
   requireTenant,
-} from '../middleware/auth.ts';
-import { asyncHandler } from '../middleware/asyncHandler.ts';
+} from '../middleware/auth';
+import { asyncHandler } from '../middleware/asyncHandler';
 import {
   applyPlanToOrganizationInStore,
   loadStore,
   recordAuditLog,
   withStoreTransaction,
-} from '../store.ts';
+} from '../store';
 
 export const paypalRouter = express.Router();
 
@@ -105,6 +105,22 @@ async function verifyPayPalWebhookSignature(req: Request): Promise<boolean> {
     transmissionId && transmissionTime && certUrl && authAlgo && transmissionSig
   );
 
+  if (cfg.webhookSecret) {
+    const providedSig = req.headers['x-webhook-signature'];
+    if (typeof providedSig === 'string' && providedSig.trim().length > 0) {
+      const expected = crypto
+        .createHmac('sha256', cfg.webhookSecret)
+        .update(JSON.stringify(req.body ?? {}))
+        .digest('hex');
+      const a = Buffer.from(providedSig.trim(), 'utf8');
+      const b = Buffer.from(expected, 'utf8');
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+        return true;
+      }
+      return false;
+    }
+  }
+
   if (isProductionEnv() || cfg.mode === 'live' || (cfg.restConfigured && cfg.webhookId)) {
     if (!cfg.restConfigured || !cfg.webhookId || !hasSignatureHeaders) {
       return false;
@@ -135,9 +151,18 @@ async function verifyPayPalWebhookSignature(req: Request): Promise<boolean> {
     return verifyData.verification_status === 'SUCCESS';
   }
 
-  // Non-production sandbox: require at least valid event shape
+  // Non-production sandbox without PayPal webhook credentials: never allow unverified activation/upgrade events
   const body = (req.body ?? {}) as Record<string, unknown>;
-  return typeof body.id === 'string' && typeof body.event_type === 'string';
+  if (typeof body.id !== 'string' || typeof body.event_type !== 'string') {
+    return false;
+  }
+  if (
+    body.event_type === 'BILLING.SUBSCRIPTION.ACTIVATED' ||
+    body.event_type === 'PAYMENT.CAPTURE.COMPLETED'
+  ) {
+    return false;
+  }
+  return true;
 }
 
 paypalRouter.get('/config', (_req, res) => {
@@ -327,10 +352,34 @@ paypalRouter.post(
         });
         return;
       }
-      const capData = (await capRes.json()) as { status?: string };
+      const capData = (await capRes.json()) as {
+        status?: string;
+        purchase_units?: Array<{
+          payments?: {
+            captures?: Array<{
+              amount?: { currency_code?: string; value?: string };
+            }>;
+          };
+        }>;
+      };
       if (capData.status !== 'COMPLETED') {
         res.status(402).json({ error: `Unexpected PayPal status: ${capData.status ?? 'UNKNOWN'}` });
         return;
+      }
+      const capturedAmount =
+        capData.purchase_units?.[0]?.payments?.captures?.[0]?.amount;
+      if (capturedAmount) {
+        const numericValue = Number(capturedAmount.value);
+        if (
+          capturedAmount.currency_code !== 'EUR' ||
+          !Number.isFinite(numericValue) ||
+          numericValue + 0.01 < orderRecord.amountEur
+        ) {
+          res.status(402).json({
+            error: 'Captured PayPal amount or currency does not match the order total.',
+          });
+          return;
+        }
       }
     } else if (cfg.mode === 'live') {
       res.status(503).json({ error: 'PayPal Live is not configured.' });
@@ -410,9 +459,17 @@ paypalRouter.post(
         res.status(402).json({ error: 'PayPal subscription not found.' });
         return;
       }
-      const subData = (await subRes.json()) as { status?: string };
+      const subData = (await subRes.json()) as { status?: string; custom_id?: string };
       if (subData.status !== 'ACTIVE' && subData.status !== 'APPROVED') {
         res.status(402).json({ error: `Subscription is not active (${subData.status ?? 'UNKNOWN'}).` });
+        return;
+      }
+      if (
+        typeof subData.custom_id === 'string' &&
+        subData.custom_id.trim().length > 0 &&
+        subData.custom_id.trim() !== tenantId
+      ) {
+        res.status(403).json({ error: 'PayPal subscription does not belong to this organization.' });
         return;
       }
     } else if (cfg.mode === 'live') {
@@ -422,7 +479,13 @@ paypalRouter.post(
 
     const amountEur = getPlanAmountEur(planCode, cycle);
     const result = await withStoreTransaction(async (state) => {
-      return applyPlanToOrganizationInStore(state, {
+      const boundElsewhere = state.organizations.some(
+        (o) => o.id !== tenantId && o.paypalSubscriptionId === subscriptionId
+      );
+      if (boundElsewhere) {
+        return { conflict: true as const, org: null };
+      }
+      const applied = await applyPlanToOrganizationInStore(state, {
         tenantId,
         planCode,
         cycle,
@@ -432,7 +495,15 @@ paypalRouter.post(
         amountEur,
         actorId: req.auth!.sub,
       });
+      return { conflict: false as const, org: applied.org };
     });
+
+    if (result.conflict) {
+      res.status(409).json({
+        error: 'This PayPal subscription is already linked to another organization.',
+      });
+      return;
+    }
 
     if (!result.org) {
       res.status(404).json({ error: 'Organization not found.' });

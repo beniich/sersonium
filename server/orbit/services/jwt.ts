@@ -1,6 +1,6 @@
-import crypto from 'node:crypto';
-import { getCsrfSecret, getJwtSecret } from '../config/security.ts';
-import { kvDel, kvGet, kvSet } from './redisStore.ts';
+﻿import crypto from 'node:crypto';
+import { getCsrfSecret, getJwtSecret } from '../config/security';
+import { kvDel, kvGet, kvSet } from './redisStore';
 
 export type MemberRole = 'Owner' | 'Admin' | 'Member' | 'Operator' | 'Viewer';
 

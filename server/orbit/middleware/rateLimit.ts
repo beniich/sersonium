@@ -1,5 +1,5 @@
-import type { NextFunction, Request, Response } from 'express';
-import { kvIncrWithWindow } from '../services/redisStore.ts';
+﻿import type { NextFunction, Request, Response } from 'express';
+import { kvIncrWithWindow } from '../services/redisStore';
 
 export function rateLimit(options: {
   keyPrefix: string;

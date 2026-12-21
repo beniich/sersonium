@@ -2,6 +2,8 @@ import { Router } from "express";
 import { 
   register,
   login, 
+  demoLogin,
+  syncOrbitSession,
   refreshSession, 
   logout, 
   getProfile, 
@@ -14,7 +16,7 @@ import { authenticateToken } from "../../middlewares/auth.middleware.js";
 import { requireTenant } from "../../middlewares/tenant.middleware.js";
 import { validateRequest } from "../../middlewares/validate.middleware.js";
 import { strictRateLimiter } from "../../middlewares/rateLimit.middleware.js";
-import { loginSchema, registerSchema } from "../../schemas/auth.schema.js";
+import { demoLoginSchema, loginSchema, registerSchema } from "../../schemas/auth.schema.js";
 
 const router = Router();
 
@@ -27,6 +29,12 @@ router.get("/google/callback", handleGoogleCallback);
 
 // Inscription souveraine directe
 router.post("/register", strictRateLimiter, validateRequest({ body: registerSchema }), register);
+
+// Session Démo sandboxée persistée (débloque Cockpit + Orbit)
+router.post("/demo", strictRateLimiter, validateRequest({ body: demoLoginSchema }), demoLogin);
+
+// Synchronisation vérifiée Orbit -> ERP v1
+router.post("/sync-orbit", strictRateLimiter, syncOrbitSession);
 
 // Routes publiques d'authentification blindées par Rate-Limiter strict (anti-brute force) et validation Zod
 router.post("/login", strictRateLimiter, validateRequest({ body: loginSchema }), login);

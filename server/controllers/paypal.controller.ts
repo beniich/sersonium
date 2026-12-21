@@ -109,11 +109,21 @@ export async function captureSubscriptionOrder(req: Request, res: Response) {
       });
 
       if (matchedPlan) {
-        await rawPrisma.subscription.create({
-          data: {
+        await rawPrisma.subscription.upsert({
+          where: { providerSubId: effectiveSubId },
+          update: {
+            planId: matchedPlan.id,
+            status: "active",
+            billingCycle: cycle,
+            currentPeriodStart: new Date(),
+            currentPeriodEnd: expiresAt,
+          },
+          create: {
             tenantId,
             planId: matchedPlan.id,
-            paypalSubscriptionId: effectiveSubId,
+            provider: "paypal",
+            providerSubId: effectiveSubId,
+            billingCycle: cycle,
             status: "active",
             currentPeriodStart: new Date(),
             currentPeriodEnd: expiresAt,
@@ -226,11 +236,21 @@ export async function captureSubscriptionOrder(req: Request, res: Response) {
     });
 
     if (proPlan) {
-      await rawPrisma.subscription.create({
-        data: {
+      await rawPrisma.subscription.upsert({
+        where: { providerSubId: effectiveOrderId! },
+        update: {
+          planId: proPlan.id,
+          status: "active",
+          billingCycle: cycle,
+          currentPeriodStart: new Date(),
+          currentPeriodEnd: expiresAt,
+        },
+        create: {
           tenantId,
           planId: proPlan.id,
-          paypalSubscriptionId: effectiveOrderId,
+          provider: "paypal",
+          providerSubId: effectiveOrderId!,
+          billingCycle: cycle,
           status: "active",
           currentPeriodStart: new Date(),
           currentPeriodEnd: expiresAt,

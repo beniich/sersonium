@@ -29,8 +29,9 @@ export const requireActiveSubscription = (minimumTier: "STARTER" | "PRO" | "ENTE
         where: { id: tenantId },
         include: {
           subscriptions: {
-            where: { status: "active" },
+            where: { status: { in: ["active", "trialing"] } },
             include: { plan: true },
+            orderBy: { createdAt: "desc" },
             take: 1,
           },
         },
@@ -49,7 +50,14 @@ export const requireActiveSubscription = (minimumTier: "STARTER" | "PRO" | "ENTE
 
       const activeSub = org.subscriptions?.[0];
       const currentTier = (activeSub?.plan?.code || org.plan || "FREE").toUpperCase();
-      const isSubActive = (activeSub?.status === "active") || (org.subscriptionStatus === "active");
+      const expiresAt = activeSub?.trialEndsAt || activeSub?.currentPeriodEnd || org.subscriptionExpiresAt;
+      const isNotExpired = expiresAt ? expiresAt.getTime() > Date.now() : true;
+      const isSubActive =
+        (activeSub?.status === "active" ||
+          activeSub?.status === "trialing" ||
+          org.subscriptionStatus === "active" ||
+          org.subscriptionStatus === "trialing") &&
+        isNotExpired;
 
       // Mode Découverte Gratuit : permet l'accès initial (création jusqu'à 2 équipements et analyse de base)
       if (currentTier === "FREE") {
@@ -85,7 +93,7 @@ export const requireActiveSubscription = (minimumTier: "STARTER" | "PRO" | "ENTE
         return;
       }
 
-      // Vérification du statut pour les forfaits payants
+      // Vérification du statut pour les forfaits payants, essais ou Free 1 Mois
       if (!isSubActive) {
         // Enregistrer le refus dans le journal d'accès
         rawPrisma.accessGateLog.create({
@@ -103,10 +111,10 @@ export const requireActiveSubscription = (minimumTier: "STARTER" | "PRO" | "ENTE
           success: false,
           error: {
             code: "PAYMENT_REQUIRED",
-            message: "Accès au Cockpit réservé aux abonnements actifs. Veuillez souscrire à une offre.",
+            message: "Accès au Cockpit réservé aux abonnements actifs ou essais en cours. Veuillez souscrire à une offre.",
             currentTier,
             subscriptionStatus: org.subscriptionStatus,
-            upgradeUrl: "/site/tarifs.html",
+            upgradeUrl: "/pricing",
           },
         });
         return;
@@ -115,7 +123,10 @@ export const requireActiveSubscription = (minimumTier: "STARTER" | "PRO" | "ENTE
       // Vérification du niveau de forfait
       const tierRank: Record<string, number> = {
         FREE: 0,
+        FREE_MONTHLY: 1,
         STARTER: 1,
+        SILVER: 1,
+        PASS: 2,
         PRO: 2,
         ENTERPRISE: 3,
       };

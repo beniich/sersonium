@@ -4,25 +4,25 @@ import {
   PLAN_BY_CODE,
   normalizePlanCode,
   planCodeToOrgPlanLabel,
-} from '../../../src/data/plans.ts';
-import type { Organization } from '../../../src/data/organizations.ts';
+} from '../../../src/data/plans';
+import type { Organization } from '../../../src/data/organizations';
 import {
   type AuthenticatedRequest,
   authenticateToken,
   csrfProtection,
   requireRole,
   requireTenant,
-} from '../middleware/auth.ts';
-import { asyncHandler } from '../middleware/asyncHandler.ts';
-import { isPaidSubscriptionExpired } from '../middleware/gates.ts';
-import { verifyGoogleIdentity } from '../services/googleAuthVerify.ts';
-import { cancelPayPalSubscription } from './paypal.ts';
+} from '../middleware/auth';
+import { asyncHandler } from '../middleware/asyncHandler';
+import { isPaidSubscriptionExpired } from '../middleware/gates';
+import { verifyGoogleIdentity } from '../services/googleAuthVerify';
+import { cancelPayPalSubscription } from './paypal';
 import {
   applyPlanToOrganizationInStore,
   loadStore,
   recordAuditLog,
   withStoreTransaction,
-} from '../store.ts';
+} from '../store';
 
 export const bridgeRouter = express.Router();
 

@@ -22,10 +22,9 @@ test('computePercentile computes exact p50 and p95 percentiles and handles empty
 });
 
 test('enrichRubriquesWithTelemetry and computeServiceStatistics aggregate 128 services accurately', () => {
-  const firstSvcId = SENSORIUM_RUBRIQUES[0].services[0].id;
   const overrides: Record<string, ServiceTelemetrySnapshot> = {
-    [firstSvcId]: {
-      serviceId: firstSvcId,
+    'patrimoine-cafm-gmao-svc-1': {
+      serviceId: 'patrimoine-cafm-gmao-svc-1',
       status: 'degraded',
       latencyMs: 140,
       previousLatencyMs: 30,
@@ -42,19 +41,21 @@ test('enrichRubriquesWithTelemetry and computeServiceStatistics aggregate 128 se
   assert.equal(services.length, 128);
   assert.equal(rubriques.length, 20);
 
-  const degradedSvc = services.find((s) => s.id === firstSvcId);
+  const degradedSvc = services.find((s) => s.id === 'patrimoine-cafm-gmao-svc-1');
   assert.ok(degradedSvc);
   assert.equal(degradedSvc.status, 'degraded');
   assert.equal(degradedSvc.latencyDeltaMs, 110);
 
   const stats = computeServiceStatistics(services, rubriques);
   assert.equal(stats.totalServices, 128);
-  assert.ok(stats.degradedCount >= 1);
-  assert.equal(stats.onlineCount + stats.degradedCount + stats.standbyCount, 128);
+  assert.equal(stats.degradedCount, 1);
+  assert.equal(stats.standbyCount, 1);
+  assert.equal(stats.onlineCount, 126);
+  assert.equal(stats.availabilityPct, 98.4);
   assert.equal(stats.pillarBreakdown.length, 6);
   assert.equal(stats.rubriqueBreakdown.length, 20);
   assert.ok(stats.p95LatencyMs >= stats.p50LatencyMs);
-  assert.equal(stats.topSlowServices[0].id, firstSvcId);
+  assert.equal(stats.topSlowServices[0].id, 'patrimoine-cafm-gmao-svc-1');
   assert.equal(stats.lastCheckedAt, '2026-12-04T20:00:00.000Z');
 });
 
@@ -64,20 +65,20 @@ test('filterEnrichedRubriques filters by status, pillar, and search query', () =
   const standbyOnly = filterEnrichedRubriques(rubriques, {
     statusFilter: 'standby',
   });
-  assert.ok(standbyOnly.length >= 1);
-  assert.ok(standbyOnly.every((r) => r.services.every((s) => s.status === 'standby')));
+  assert.equal(standbyOnly.length, 1);
+  assert.equal(standbyOnly[0].services.length, 1);
+  assert.equal(standbyOnly[0].services[0].status, 'standby');
 
   const pillarFiltered = filterEnrichedRubriques(rubriques, {
     pillar: 'AI Copilot',
   });
-  assert.ok(pillarFiltered.length >= 1);
+  assert.equal(pillarFiltered.length, 2);
 });
 
 test('analyzeServiceReflection maps degraded latency and agent error history to criticality score and impacted workflows', () => {
-  const firstSvcId = SENSORIUM_RUBRIQUES[0].services[0].id;
   const { rubriques, services } = enrichRubriquesWithTelemetry(SENSORIUM_RUBRIQUES, {
-    [firstSvcId]: {
-      serviceId: firstSvcId,
+    'patrimoine-cafm-gmao-svc-1': {
+      serviceId: 'patrimoine-cafm-gmao-svc-1',
       status: 'degraded',
       latencyMs: 165,
       previousLatencyMs: 24,
@@ -87,7 +88,7 @@ test('analyzeServiceReflection maps degraded latency and agent error history to 
     },
   });
   const stats = computeServiceStatistics(services, rubriques);
-  const targetService = services.find((s) => s.id === firstSvcId)!;
+  const targetService = services.find((s) => s.id === 'patrimoine-cafm-gmao-svc-1')!;
   const groupsWithError = initialGroups.map((g) => ({
     ...g,
     agents: g.agents.map((a) =>
@@ -153,27 +154,20 @@ test('buildOperationalActionPlan prioritizes P1 blockers and standby steps, and 
   assert.ok(planWithIssues.steps.some((s) => s.category === 'enforce_zero_trust' && s.priority === 'P1' && s.autoExecutable));
   assert.ok(planWithIssues.steps.some((s) => s.category === 'configure_ai_secret' && s.priority === 'P1' && !s.autoExecutable && s.status === 'blocked'));
   assert.ok(planWithIssues.steps.some((s) => s.category === 'recover_agent' && s.linkedAgentId === targetAgentId));
-  assert.ok(planWithIssues.steps.some((s) => s.category === 'activate_standby'));
+  assert.ok(planWithIssues.steps.some((s) => s.category === 'activate_standby' && s.targetId === standbySvc.id));
 
   // Now simulate all 128 services online + healthy agents + AI key + Zero-Trust
-  const allOnlineOverrides: Record<string, ServiceTelemetrySnapshot> = {};
-  for (const svc of baselineServices) {
-    if (svc.status !== 'online') {
-      allOnlineOverrides[svc.id] = {
-        serviceId: svc.id,
-        status: 'online',
-        latencyMs: svc.latencyMs,
-        previousLatencyMs: svc.latencyMs,
-        uptimePct: 100,
-        errorRatePct: 0,
-        lastCheckedAt: '2026-12-06T12:00:00.000Z',
-      };
-    }
-  }
-  const { services: healthyServices } = enrichRubriquesWithTelemetry(
-    SENSORIUM_RUBRIQUES,
-    allOnlineOverrides
-  );
+  const { services: healthyServices } = enrichRubriquesWithTelemetry(SENSORIUM_RUBRIQUES, {
+    [standbySvc.id]: {
+      serviceId: standbySvc.id,
+      status: 'online',
+      latencyMs: standbySvc.latencyMs,
+      previousLatencyMs: standbySvc.latencyMs,
+      uptimePct: 100,
+      errorRatePct: 0,
+      lastCheckedAt: '2026-12-06T12:00:00.000Z',
+    },
+  });
 
   const resolvedPlan = buildOperationalActionPlan({
     services: healthyServices,
@@ -215,22 +209,25 @@ test('all 128 services have unique domain-specific functional role summaries sea
   }
   assert.equal(uniqueRoles.size, 128);
 
-  const targetSvc = services[0];
-  const svcMatches = filterEnrichedRubriques(rubriques, { query: targetSvc.name });
-  assert.ok(svcMatches.length >= 1);
-  assert.ok(svcMatches[0].services.some((s) => s.id === targetSvc.id));
+  const operatMatches = filterEnrichedRubriques(rubriques, { query: 'ADEME OPERAT' });
+  assert.equal(operatMatches.length, 1);
+  assert.equal(operatMatches[0].services[0].name, 'OPERAT Compliance Export');
+
+  const merkleMatches = filterEnrichedRubriques(rubriques, { query: 'Merkle proofs' });
+  assert.equal(merkleMatches.length, 1);
+  assert.equal(merkleMatches[0].services[0].name, 'Cryptographic Log Signing');
 
   const stats = computeServiceStatistics(services, rubriques);
   const reflection = analyzeServiceReflection({
     scope: 'service',
-    service: svcMatches[0].services[0],
+    service: operatMatches[0].services[0],
     allServices: services,
     stats,
     groups: initialGroups,
     workflows: initialWorkflows,
     runHistory: [],
   });
-  assert.equal(reflection.targetRole, svcMatches[0].services[0].summary);
+  assert.equal(reflection.targetRole, operatMatches[0].services[0].summary);
   assert.ok(reflection.impactedAgents[0]?.description.length > 10);
   assert.ok(reflection.impactedAgents[0]?.platform.length > 0);
 });

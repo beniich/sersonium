@@ -1,15 +1,15 @@
 import express from 'express';
-import type { AvatarAccent } from '../../../src/data/organizations.ts';
-import { deriveOrgInitials } from '../../../src/utils/organizations.ts';
-import { type PlanCode, PLAN_BY_CODE, normalizePlanCode, planCodeToOrgPlanLabel } from '../../../src/data/plans.ts';
+import type { AvatarAccent } from '../../../src/data/organizations';
+import { deriveOrgInitials } from '../../../src/utils/organizations';
+import { type PlanCode, PLAN_BY_CODE, normalizePlanCode, planCodeToOrgPlanLabel } from '../../../src/data/plans';
 import {
   type AuthenticatedRequest,
   authenticateToken,
   csrfProtection,
   requireTenant,
-} from '../middleware/auth.ts';
-import { asyncHandler } from '../middleware/asyncHandler.ts';
-import { rateLimit } from '../middleware/rateLimit.ts';
+} from '../middleware/auth';
+import { asyncHandler } from '../middleware/asyncHandler';
+import { rateLimit } from '../middleware/rateLimit';
 import {
   type MemberRole,
   issueAccessToken,
@@ -18,16 +18,83 @@ import {
   revokeRefreshToken,
   rotateRefreshToken,
   verifyAccessToken,
-} from '../services/jwt.ts';
-import { verifyGoogleIdentity } from '../services/googleAuthVerify.ts';
-import { hashPassword, hashToken, verifyPassword } from '../services/password.ts';
+} from '../services/jwt';
+import { verifyAccessToken as verifyV1AccessToken } from '../../config/jwt.js';
+import { rawPrisma } from '../../db/prisma.js';
+import { verifyGoogleIdentity } from '../services/googleAuthVerify';
+import { hashPassword, hashToken, verifyPassword } from '../services/password';
 import {
   type StoredUser,
   loadStore,
   recordAuditLog,
   toPublicMember,
   withStoreTransaction,
-} from '../store.ts';
+} from '../store';
+
+const ORBIT_REFRESH_COOKIE_NAME = 'orbit_refresh_token';
+
+function extractCookie(req: express.Request, name: string): string {
+  const cookies = (req as express.Request & { cookies?: Record<string, string> }).cookies;
+  if (cookies && typeof cookies[name] === 'string' && cookies[name].trim()) {
+    return cookies[name].trim();
+  }
+  const rawHeader = req.headers.cookie;
+  if (!rawHeader) return '';
+  for (const part of rawHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === name) {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return '';
+}
+
+function shouldUseSecureOrbitCookie(req: express.Request): boolean {
+  if (process.env.COOKIE_SECURE === 'true') return true;
+  if (process.env.COOKIE_SECURE === 'false') return false;
+  if (process.env.NODE_ENV !== 'production') return false;
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const isHttps = req.secure || proto === 'https';
+  const host = String(req.headers.host || req.hostname || '').toLowerCase();
+  const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1') || host.startsWith('sensorium.local');
+  if (isLocal && !isHttps) return false;
+  return isHttps;
+}
+
+function setOrbitRefreshCookie(req: express.Request, res: express.Response, refreshToken: string): void {
+  const secure = shouldUseSecureOrbitCookie(req);
+  res.cookie(ORBIT_REFRESH_COOKIE_NAME, refreshToken, {
+    httpOnly: true,
+    secure,
+    sameSite: secure ? 'strict' : 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    path: '/',
+  });
+}
+
+function clearOrbitRefreshCookie(req: express.Request, res: express.Response): void {
+  const secure = shouldUseSecureOrbitCookie(req);
+  res.clearCookie(ORBIT_REFRESH_COOKIE_NAME, {
+    httpOnly: true,
+    secure,
+    sameSite: secure ? 'strict' : 'lax',
+    path: '/',
+  });
+}
+
+export const authRouter = express.Router();
+
+const authRateLimit = rateLimit({
+  keyPrefix: 'auth',
+  maxRequests: 30,
+  windowSeconds: 60,
+});
+
+function isValidEmail(email: string): boolean {
+  return email.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
 
 const ALLOWED_AVATAR_ACCENTS = new Set<AvatarAccent>(['slate', 'cobalt', 'emerald', 'terracotta']);
 const SAFE_RASTER_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -40,18 +107,6 @@ function isValidTimeZone(tz: string): boolean {
   } catch {
     return false;
   }
-}
-
-export const authRouter = express.Router();
-
-const authRateLimit = rateLimit({
-  keyPrefix: 'auth',
-  maxRequests: 30,
-  windowSeconds: 60,
-});
-
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
 authRouter.post(
@@ -127,17 +182,18 @@ authRouter.post(
           targetOrg = invitedOrg;
         } else {
           const planDef = PLAN_BY_CODE[requestedPlan];
+          const mustRequireCheckout = requireSubscription || planDef.code !== 'FREE';
           targetOrg = {
             id: `org-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             name: organizationName,
             initials: deriveOrgInitials(organizationName),
             plan: planCodeToOrgPlanLabel(planDef.code),
             planCode: planDef.code,
-            subscriptionStatus: requireSubscription ? 'pending' : 'active',
+            subscriptionStatus: mustRequireCheckout ? 'pending' : 'active',
             subscriptionCycle: 'monthly',
             membersCount: 1,
             quotaUsed: 0,
-            quotaLimit: requireSubscription ? 0 : planDef.quotaLimit,
+            quotaLimit: mustRequireCheckout ? 0 : planDef.quotaLimit,
             passDaysLeft: 0,
             passHoursLeft: 0,
             accentTone: 'neutral',
@@ -265,8 +321,9 @@ authRouter.post(
   authRateLimit,
   asyncHandler(async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const refreshToken =
+    const bodyRefreshToken =
       typeof body.refreshToken === 'string' ? body.refreshToken.trim() : '';
+    const refreshToken = bodyRefreshToken || extractCookie(req, ORBIT_REFRESH_COOKIE_NAME);
 
     if (!refreshToken) {
       res.status(400).json({ error: 'Missing refresh token.' });
@@ -275,6 +332,7 @@ authRouter.post(
 
     const rotated = await rotateRefreshToken(refreshToken);
     if (!rotated.ok) {
+      clearOrbitRefreshCookie(req, res);
       res.status(401).json({
         error:
           rotated.reason === 'reused'
@@ -289,12 +347,14 @@ authRouter.post(
     const org = store.organizations.find((o) => o.id === rotated.tenantId);
 
     if (!user || !org) {
+      clearOrbitRefreshCookie(req, res);
       res.status(401).json({ error: 'User or organization not found.' });
       return;
     }
 
     const accessToken = issueAccessToken(user);
     const csrfToken = issueCsrfToken(user.id);
+    setOrbitRefreshCookie(req, res, rotated.nextRefreshToken);
 
     res.json({
       accessToken,
@@ -310,12 +370,282 @@ authRouter.post(
   '/logout',
   asyncHandler(async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const refreshToken =
+    const bodyToken =
       typeof body.refreshToken === 'string' ? body.refreshToken.trim() : '';
+    const refreshToken = bodyToken || extractCookie(req, ORBIT_REFRESH_COOKIE_NAME);
     if (refreshToken) {
       await revokeRefreshToken(refreshToken);
     }
+    clearOrbitRefreshCookie(req, res);
     res.json({ ok: true });
+  })
+);
+
+authRouter.post(
+  '/demo',
+  authRateLimit,
+  asyncHandler(async (req, res) => {
+    const outcome = await withStoreTransaction((state) => {
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const endsAt = new Date(nowMs + 10 * 24 * 60 * 60 * 1000).toISOString();
+
+      let org = state.organizations.find((o) => o.id === 'org-demo-sandbox');
+      if (!org) {
+        org = {
+          id: 'org-demo-sandbox',
+          name: 'SENSORIUM Demo Workspace',
+          initials: 'SD',
+          plan: planCodeToOrgPlanLabel('ENTERPRISE'),
+          planCode: 'ENTERPRISE',
+          subscriptionStatus: 'trialing',
+          subscriptionCycle: 'monthly',
+          trialType: 'discovery_10d',
+          trialUsedAt: nowIso,
+          trialEndsAt: endsAt,
+          membersCount: 1,
+          quotaUsed: 0,
+          quotaLimit: PLAN_BY_CODE.ENTERPRISE.quotaLimit,
+          passDaysLeft: 10,
+          passHoursLeft: 0,
+          accentTone: 'neutral',
+        };
+        state.organizations.push(org);
+        state.securityPolicies.push({
+          tenantId: org.id,
+          zeroTrustEnforced: true,
+          mfaRequired: false,
+          wafMode: 'blocking',
+          updatedAt: nowIso,
+        });
+      } else {
+        org.planCode = 'ENTERPRISE';
+        org.plan = planCodeToOrgPlanLabel('ENTERPRISE');
+        org.subscriptionStatus = 'trialing';
+        org.trialType = 'discovery_10d';
+        org.trialEndsAt = endsAt;
+        org.passDaysLeft = 10;
+        org.passHoursLeft = 0;
+        org.quotaLimit = Math.max(org.quotaLimit, PLAN_BY_CODE.ENTERPRISE.quotaLimit);
+      }
+
+      const demoEmail = 'demo-operator@demo.sensorium.local';
+      let user = state.users.find((u) => u.email.toLowerCase() === demoEmail);
+      if (!user) {
+        user = {
+          id: 'usr-demo-sandbox',
+          tenantId: org.id,
+          name: 'Demo Operator',
+          email: demoEmail,
+          initials: 'DO',
+          role: 'Owner',
+          passwordHash: null,
+          isActive: true,
+          googleConnected: false,
+          googleEmail: null,
+          lastLoginAt: nowIso,
+          createdAt: nowIso,
+        };
+        state.users.push(user);
+      } else {
+        user.tenantId = org.id;
+        user.role = 'Owner';
+        user.isActive = true;
+        user.lastLoginAt = nowIso;
+      }
+
+      recordAuditLog(state, {
+        tenantId: org.id,
+        actorId: user.id,
+        action: 'DEMO_SESSION_STARTED',
+        target: demoEmail,
+      });
+
+      return { user, organization: org };
+    });
+
+    const accessToken = issueAccessToken(outcome.user);
+    const { refreshToken } = await issueRefreshToken(outcome.user.id, outcome.organization.id);
+    const csrfToken = issueCsrfToken(outcome.user.id);
+    setOrbitRefreshCookie(req, res, refreshToken);
+
+    res.json({
+      accessToken,
+      refreshToken,
+      csrfToken,
+      user: toPublicMember(outcome.user),
+      organization: outcome.organization,
+    });
+  })
+);
+
+authRouter.post(
+  '/sync-v1',
+  authRateLimit,
+  asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const authHeader = req.headers.authorization;
+    const headerToken =
+      authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const v1Token =
+      (typeof body.v1AccessToken === 'string' ? body.v1AccessToken.trim() : '') ||
+      headerToken ||
+      extractCookie(req, 'sensorium_access_token');
+
+    if (!v1Token) {
+      res.status(401).json({ error: 'Jeton de session Sensorium v1 manquant.' });
+      return;
+    }
+
+    let decodedV1: ReturnType<typeof verifyV1AccessToken>;
+    try {
+      decodedV1 = verifyV1AccessToken(v1Token);
+    } catch {
+      res.status(401).json({ error: 'Jeton de session Sensorium v1 invalide ou expiré.' });
+      return;
+    }
+
+    const normalizedEmail = decodedV1.email.trim().toLowerCase();
+    let v1Plan = String(decodedV1.subscriptionTier || 'free').toUpperCase();
+    let v1Status = 'inactive';
+    let v1ExpiresIso: string | undefined;
+    let v1OrgName = decodedV1.organizationName || `${normalizedEmail.split('@')[0]} Workspace`;
+
+    try {
+      const dbOrg = await rawPrisma.organization.findUnique({
+        where: { id: decodedV1.tenantId },
+      });
+      if (dbOrg) {
+        v1Plan = String(dbOrg.plan || v1Plan).toUpperCase();
+        v1Status = String(dbOrg.subscriptionStatus || 'inactive').toLowerCase();
+        v1ExpiresIso = dbOrg.subscriptionExpiresAt ? dbOrg.subscriptionExpiresAt.toISOString() : undefined;
+        v1OrgName = dbOrg.name || v1OrgName;
+      }
+    } catch {
+      // Fall back to JWT metadata if DB unreachable
+    }
+
+    const mappedPlanCode: PlanCode =
+      v1Plan === 'FREE_MONTHLY'
+        ? 'FREE_MONTHLY'
+        : v1Plan === 'ENTERPRISE'
+        ? 'ENTERPRISE'
+        : v1Plan === 'PRO'
+        ? 'PRO'
+        : v1Plan === 'PASS' || v1Plan === 'SILVER' || v1Plan === 'STARTER'
+        ? 'PASS'
+        : 'FREE';
+
+    const v1HasAccess =
+      mappedPlanCode !== 'FREE' &&
+      (v1Status === 'active' || v1Status === 'trialing') &&
+      (!v1ExpiresIso || Date.parse(v1ExpiresIso) > Date.now());
+
+    const outcome = await withStoreTransaction((state) => {
+      const nowIso = new Date().toISOString();
+      let user = state.users.find((u) => u.email.toLowerCase() === normalizedEmail && u.isActive);
+      let org = user ? state.organizations.find((o) => o.id === user!.tenantId) : undefined;
+
+      if (!user || !org) {
+        const planDef = PLAN_BY_CODE[mappedPlanCode];
+        org = {
+          id: `org-v1-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: v1OrgName,
+          initials: deriveOrgInitials(v1OrgName),
+          plan: planCodeToOrgPlanLabel(mappedPlanCode),
+          planCode: mappedPlanCode,
+          subscriptionStatus: v1HasAccess
+            ? v1Status === 'trialing'
+              ? 'trialing'
+              : 'active'
+            : 'pending',
+          subscriptionCycle: 'monthly',
+          trialType: v1Status === 'trialing' ? 'discovery_10d' : null,
+          trialEndsAt: v1Status === 'trialing' ? v1ExpiresIso : undefined,
+          subscriptionExpiresAt: v1Status === 'active' ? v1ExpiresIso : undefined,
+          membersCount: 1,
+          quotaUsed: 0,
+          quotaLimit: v1HasAccess
+            ? mappedPlanCode === 'FREE_MONTHLY'
+              ? 0
+              : planDef.quotaLimit
+            : 0,
+          passDaysLeft: mappedPlanCode === 'FREE_MONTHLY' ? 30 : v1Status === 'trialing' ? 10 : 0,
+          passHoursLeft: 0,
+          accentTone: 'neutral',
+        };
+        state.organizations.push(org);
+        state.securityPolicies.push({
+          tenantId: org.id,
+          zeroTrustEnforced: true,
+          mfaRequired: mappedPlanCode === 'ENTERPRISE',
+          wafMode: 'blocking',
+          updatedAt: nowIso,
+        });
+
+        const mappedRole: MemberRole =
+          decodedV1.role === 'admin'
+            ? 'Owner'
+            : decodedV1.role === 'operator'
+            ? 'Operator'
+            : 'Viewer';
+
+        user = {
+          id: `usr-v1-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          tenantId: org.id,
+          name: normalizedEmail.split('@')[0] || 'Utilisateur',
+          email: normalizedEmail,
+          initials: deriveOrgInitials(normalizedEmail.split('@')[0] || 'U'),
+          role: mappedRole,
+          passwordHash: null,
+          isActive: true,
+          googleConnected: Boolean(decodedV1.firebaseUid),
+          googleEmail: decodedV1.firebaseUid ? normalizedEmail : null,
+          lastLoginAt: nowIso,
+          createdAt: nowIso,
+        };
+        state.users.push(user);
+      } else {
+        user.lastLoginAt = nowIso;
+        if (decodedV1.firebaseUid) {
+          user.googleConnected = true;
+          user.googleEmail = normalizedEmail;
+        }
+        if (v1HasAccess) {
+          const planDef = PLAN_BY_CODE[mappedPlanCode];
+          org.planCode = mappedPlanCode;
+          org.plan = planCodeToOrgPlanLabel(mappedPlanCode);
+          org.subscriptionStatus = v1Status === 'trialing' ? 'trialing' : 'active';
+          if (v1Status === 'trialing' && v1ExpiresIso) {
+            org.trialEndsAt = v1ExpiresIso;
+            org.trialType = 'discovery_10d';
+          } else if (v1ExpiresIso) {
+            org.subscriptionExpiresAt = v1ExpiresIso;
+          }
+          org.quotaLimit =
+            mappedPlanCode === 'FREE_MONTHLY'
+              ? 0
+              : Math.max(org.quotaLimit, planDef.quotaLimit);
+        }
+      }
+
+      return { user, organization: org };
+    });
+
+    const accessToken = issueAccessToken(outcome.user);
+    const { refreshToken } = await issueRefreshToken(outcome.user.id, outcome.organization.id);
+    const csrfToken = issueCsrfToken(outcome.user.id);
+    setOrbitRefreshCookie(req, res, refreshToken);
+
+    res.json({
+      accessToken,
+      refreshToken,
+      csrfToken,
+      user: toPublicMember(outcome.user),
+      organization: outcome.organization,
+      googleConnected: Boolean(outcome.user.googleConnected),
+      googleEmail: outcome.user.googleEmail ?? null,
+    });
   })
 );
 
@@ -340,211 +670,6 @@ authRouter.get(
   })
 );
 
-authRouter.post(
-  '/google-link',
-  authenticateToken,
-  requireTenant,
-  csrfProtection,
-  asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const connected = Boolean(body.connected);
-    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : null;
-
-    const updated = await withStoreTransaction((state) => {
-      const user = state.users.find(
-        (u) => u.id === req.auth!.sub && u.tenantId === req.auth!.tenantId
-      );
-      if (!user) return null;
-      user.googleConnected = connected;
-      user.googleEmail = connected ? email || user.email : null;
-      recordAuditLog(state, {
-        tenantId: user.tenantId,
-        actorId: user.id,
-        action: connected ? 'GOOGLE_LINKED' : 'GOOGLE_UNLINKED',
-        target: user.googleEmail ?? 'none',
-      });
-      return user;
-    });
-
-    if (!updated) {
-      res.status(404).json({ error: 'User not found.' });
-      return;
-    }
-
-    res.json({
-      googleConnected: Boolean(updated.googleConnected),
-      googleEmail: updated.googleEmail ?? null,
-    });
-  })
-);
-
-authRouter.post(
-  '/gmail-trial',
-  authRateLimit,
-  asyncHandler(async (req, res) => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const googleAccessToken =
-      typeof body.googleAccessToken === 'string' ? body.googleAccessToken : undefined;
-    const firebaseIdToken =
-      typeof body.firebaseIdToken === 'string' ? body.firebaseIdToken : undefined;
-    const requestedOrgName =
-      typeof body.organizationName === 'string' ? body.organizationName.trim().slice(0, 80) : '';
-
-    let verified;
-    try {
-      verified = await verifyGoogleIdentity({ googleAccessToken, firebaseIdToken });
-    } catch (err) {
-      res.status(401).json({
-        error: err instanceof Error ? err.message : 'Google authentication failed.',
-      });
-      return;
-    }
-
-    const authHeader = req.headers.authorization;
-    const bearerToken =
-      authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    const existingAuth = bearerToken ? verifyAccessToken(bearerToken) : null;
-
-    const outcome = await withStoreTransaction((state) => {
-      const nowMs = Date.now();
-      const nowIso = new Date(nowMs).toISOString();
-
-      let user = existingAuth
-        ? state.users.find(
-            (u) => u.id === existingAuth.sub && u.tenantId === existingAuth.tenantId && u.isActive
-          )
-        : state.users.find((u) => u.email.toLowerCase() === verified.email && u.isActive);
-
-      let org = user
-        ? state.organizations.find((o) => o.id === user!.tenantId)
-        : undefined;
-
-      if (!user || !org) {
-        const orgDisplayName = requestedOrgName || `${verified.name} Workspace`;
-        const planDef = PLAN_BY_CODE.PASS;
-        org = {
-          id: `org-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          name: orgDisplayName,
-          initials: deriveOrgInitials(orgDisplayName),
-          plan: planCodeToOrgPlanLabel(planDef.code),
-          planCode: planDef.code,
-          subscriptionStatus: 'pending',
-          subscriptionCycle: 'monthly',
-          membersCount: 1,
-          quotaUsed: 0,
-          quotaLimit: 0,
-          passDaysLeft: 0,
-          passHoursLeft: 0,
-          accentTone: 'neutral',
-        };
-        state.organizations.push(org);
-        state.securityPolicies.push({
-          tenantId: org.id,
-          zeroTrustEnforced: true,
-          mfaRequired: false,
-          wafMode: 'blocking',
-          updatedAt: nowIso,
-        });
-
-        user = {
-          id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          tenantId: org.id,
-          name: verified.name,
-          email: verified.email,
-          initials: deriveOrgInitials(verified.name),
-          role: 'Owner',
-          passwordHash: null,
-          isActive: true,
-          googleConnected: true,
-          googleEmail: verified.email,
-          lastLoginAt: nowIso,
-          createdAt: nowIso,
-        };
-        state.users.push(user);
-
-        recordAuditLog(state, {
-          tenantId: org.id,
-          actorId: user.id,
-          action: 'USER_REGISTERED_GMAIL',
-          target: verified.email,
-        });
-      } else {
-        user.googleConnected = true;
-        user.googleEmail = verified.email;
-        user.lastLoginAt = nowIso;
-      }
-
-      const currentStatus = org.subscriptionStatus ?? 'pending';
-      const hasLiveTrial =
-        currentStatus === 'trialing' &&
-        (!org.trialEndsAt || Date.parse(org.trialEndsAt) > nowMs);
-      const hasActiveAccess = currentStatus === 'active' || hasLiveTrial;
-
-      const gmailAlreadyUsedElsewhere = state.organizations.some(
-        (other) =>
-          other.id !== org!.id &&
-          other.gmailTrialEmail &&
-          other.gmailTrialEmail.toLowerCase() === verified.email
-      );
-
-      let trialActivatedNow = false;
-      let trialAlreadyUsed = false;
-
-      if (!hasActiveAccess) {
-        if (org.gmailTrialUsedAt || gmailAlreadyUsedElsewhere) {
-          trialAlreadyUsed = true;
-        } else {
-          const endsAt = new Date(nowMs + 24 * 60 * 60 * 1000).toISOString();
-          org.planCode = 'PASS';
-          org.plan = planCodeToOrgPlanLabel('PASS');
-          org.subscriptionStatus = 'trialing';
-          org.subscriptionCycle = 'monthly';
-          org.trialType = 'gmail_24h';
-          org.trialUsedAt = org.trialUsedAt ?? nowIso;
-          org.gmailTrialUsedAt = nowIso;
-          org.gmailTrialEmail = verified.email;
-          org.trialEndsAt = endsAt;
-          org.passDaysLeft = 0;
-          org.passHoursLeft = 24;
-          org.quotaLimit = Math.max(org.quotaLimit, PLAN_BY_CODE.PASS.quotaLimit);
-          trialActivatedNow = true;
-
-          recordAuditLog(state, {
-            tenantId: org.id,
-            actorId: user.id,
-            action: 'GMAIL_TRIAL_24H_ACTIVATED',
-            target: `${verified.email}:until_${endsAt}`,
-          });
-        }
-      }
-
-      return {
-        user,
-        organization: org,
-        trialActivatedNow,
-        trialAlreadyUsed,
-      };
-    });
-
-    const accessToken = issueAccessToken(outcome.user);
-    const { refreshToken } = await issueRefreshToken(outcome.user.id, outcome.organization.id);
-    const csrfToken = issueCsrfToken(outcome.user.id);
-
-    res.json({
-      accessToken,
-      refreshToken,
-      csrfToken,
-      user: toPublicMember(outcome.user),
-      organization: outcome.organization,
-      googleConnected: true,
-      googleEmail: verified.email,
-      trialActivatedNow: outcome.trialActivatedNow,
-      trialAlreadyUsed: outcome.trialAlreadyUsed,
-      trialDurationHours: 24,
-    });
-  })
-);
-
 authRouter.patch(
   '/me',
   authenticateToken,
@@ -562,7 +687,7 @@ authRouter.patch(
       typeof body.department === 'string' ? body.department.trim().slice(0, 80) : undefined;
     const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 32) : undefined;
     const location =
-      typeof body.location === 'string' ? body.location.trim().slice(0, 100) : undefined;
+      typeof body.location === 'string' ? body.location.trim().slice(0, 80) : undefined;
     const bio = typeof body.bio === 'string' ? body.bio.trim().slice(0, 400) : undefined;
 
     if (rawName !== undefined && (rawName.length === 0 || rawName.length > 80)) {
@@ -754,6 +879,230 @@ authRouter.post(
     });
 
     res.json({ ok: true, hasPassword: true });
+  })
+);
+
+authRouter.post(
+  '/google-link',
+  authenticateToken,
+  requireTenant,
+  csrfProtection,
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const connected = Boolean(body.connected);
+    const googleAccessToken =
+      typeof body.googleAccessToken === 'string' ? body.googleAccessToken : undefined;
+    const firebaseIdToken =
+      typeof body.firebaseIdToken === 'string' ? body.firebaseIdToken : undefined;
+
+    let verifiedEmail: string | null = null;
+    if (connected) {
+      try {
+        const verified = await verifyGoogleIdentity({ googleAccessToken, firebaseIdToken });
+        verifiedEmail = verified.email;
+      } catch (err) {
+        res.status(401).json({
+          error:
+            err instanceof Error
+              ? err.message
+              : 'A verified Google sign-in token is required to link an account.',
+        });
+        return;
+      }
+    }
+
+    const updated = await withStoreTransaction((state) => {
+      const user = state.users.find(
+        (u) => u.id === req.auth!.sub && u.tenantId === req.auth!.tenantId
+      );
+      if (!user) return null;
+      user.googleConnected = connected;
+      user.googleEmail = connected ? verifiedEmail : null;
+      recordAuditLog(state, {
+        tenantId: user.tenantId,
+        actorId: user.id,
+        action: connected ? 'GOOGLE_LINKED' : 'GOOGLE_UNLINKED',
+        target: user.googleEmail ?? 'none',
+      });
+      return user;
+    });
+
+    if (!updated) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    res.json({
+      googleConnected: Boolean(updated.googleConnected),
+      googleEmail: updated.googleEmail ?? null,
+    });
+  })
+);
+
+authRouter.post(
+  '/gmail-trial',
+  authRateLimit,
+  asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const googleAccessToken =
+      typeof body.googleAccessToken === 'string' ? body.googleAccessToken : undefined;
+    const firebaseIdToken =
+      typeof body.firebaseIdToken === 'string' ? body.firebaseIdToken : undefined;
+    const requestedOrgName =
+      typeof body.organizationName === 'string' ? body.organizationName.trim().slice(0, 80) : '';
+
+    let verified;
+    try {
+      verified = await verifyGoogleIdentity({ googleAccessToken, firebaseIdToken });
+    } catch (err) {
+      res.status(401).json({
+        error: err instanceof Error ? err.message : 'Google authentication failed.',
+      });
+      return;
+    }
+
+    const authHeader = req.headers.authorization;
+    const bearerToken =
+      authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const existingAuth = bearerToken ? verifyAccessToken(bearerToken) : null;
+
+    const outcome = await withStoreTransaction((state) => {
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+
+      let user = existingAuth
+        ? state.users.find(
+            (u) => u.id === existingAuth.sub && u.tenantId === existingAuth.tenantId && u.isActive
+          )
+        : state.users.find((u) => u.email.toLowerCase() === verified.email && u.isActive);
+
+      let org = user
+        ? state.organizations.find((o) => o.id === user!.tenantId)
+        : undefined;
+
+      if (!user || !org) {
+        const orgDisplayName = requestedOrgName || `${verified.name} Workspace`;
+        const planDef = PLAN_BY_CODE.PASS;
+        org = {
+          id: `org-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: orgDisplayName,
+          initials: deriveOrgInitials(orgDisplayName),
+          plan: planCodeToOrgPlanLabel(planDef.code),
+          planCode: planDef.code,
+          subscriptionStatus: 'pending',
+          subscriptionCycle: 'monthly',
+          membersCount: 1,
+          quotaUsed: 0,
+          quotaLimit: 0,
+          passDaysLeft: 0,
+          passHoursLeft: 0,
+          accentTone: 'neutral',
+        };
+        state.organizations.push(org);
+        state.securityPolicies.push({
+          tenantId: org.id,
+          zeroTrustEnforced: true,
+          mfaRequired: false,
+          wafMode: 'blocking',
+          updatedAt: nowIso,
+        });
+
+        user = {
+          id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          tenantId: org.id,
+          name: verified.name,
+          email: verified.email,
+          initials: deriveOrgInitials(verified.name),
+          role: 'Owner',
+          passwordHash: null,
+          isActive: true,
+          googleConnected: true,
+          googleEmail: verified.email,
+          lastLoginAt: nowIso,
+          createdAt: nowIso,
+        };
+        state.users.push(user);
+
+        recordAuditLog(state, {
+          tenantId: org.id,
+          actorId: user.id,
+          action: 'USER_REGISTERED_GMAIL',
+          target: verified.email,
+        });
+      } else {
+        user.googleConnected = true;
+        user.googleEmail = verified.email;
+        user.lastLoginAt = nowIso;
+      }
+
+      const currentStatus = org.subscriptionStatus ?? 'pending';
+      const hasLiveTrial =
+        currentStatus === 'trialing' &&
+        (!org.trialEndsAt || Date.parse(org.trialEndsAt) > nowMs);
+      const hasActiveAccess = currentStatus === 'active' || hasLiveTrial;
+
+      const gmailAlreadyUsedElsewhere = state.organizations.some(
+        (other) =>
+          other.id !== org!.id &&
+          other.gmailTrialEmail &&
+          other.gmailTrialEmail.toLowerCase() === verified.email
+      );
+
+      let trialActivatedNow = false;
+      let trialAlreadyUsed = false;
+
+      if (!hasActiveAccess) {
+        if (org.gmailTrialUsedAt || gmailAlreadyUsedElsewhere) {
+          trialAlreadyUsed = true;
+        } else {
+          const endsAt = new Date(nowMs + 24 * 60 * 60 * 1000).toISOString();
+          org.planCode = 'PASS';
+          org.plan = planCodeToOrgPlanLabel('PASS');
+          org.subscriptionStatus = 'trialing';
+          org.subscriptionCycle = 'monthly';
+          org.trialType = 'gmail_24h';
+          org.trialUsedAt = org.trialUsedAt ?? nowIso;
+          org.gmailTrialUsedAt = nowIso;
+          org.gmailTrialEmail = verified.email;
+          org.trialEndsAt = endsAt;
+          org.passDaysLeft = 0;
+          org.passHoursLeft = 24;
+          org.quotaLimit = Math.max(org.quotaLimit, PLAN_BY_CODE.PASS.quotaLimit);
+          trialActivatedNow = true;
+
+          recordAuditLog(state, {
+            tenantId: org.id,
+            actorId: user.id,
+            action: 'GMAIL_TRIAL_24H_ACTIVATED',
+            target: `${verified.email}:until_${endsAt}`,
+          });
+        }
+      }
+
+      return {
+        user,
+        organization: org,
+        trialActivatedNow,
+        trialAlreadyUsed,
+      };
+    });
+
+    const accessToken = issueAccessToken(outcome.user);
+    const { refreshToken } = await issueRefreshToken(outcome.user.id, outcome.organization.id);
+    const csrfToken = issueCsrfToken(outcome.user.id);
+
+    res.json({
+      accessToken,
+      refreshToken,
+      csrfToken,
+      user: toPublicMember(outcome.user),
+      organization: outcome.organization,
+      googleConnected: true,
+      googleEmail: verified.email,
+      trialActivatedNow: outcome.trialActivatedNow,
+      trialAlreadyUsed: outcome.trialAlreadyUsed,
+      trialDurationHours: 24,
+    });
   })
 );
 

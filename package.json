@@ -40,6 +40,7 @@
     "googleapis": "^183.0.0",
     "ioredis": "^6.0.0",
     "jsonwebtoken": "^9.0.3",
+    "jszip": "^3.10.2",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "jsqr": "^1.4.0",

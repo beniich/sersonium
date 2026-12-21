@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import {
   type AuthenticatedRequest,
   authenticateToken,
@@ -6,9 +6,10 @@ import {
   requireRole,
   requireTenant,
   requireUemApiKey,
-} from '../middleware/auth.ts';
-import { asyncHandler } from '../middleware/asyncHandler.ts';
-import { loadStore, recordAuditLog, withStoreTransaction } from '../store.ts';
+} from '../middleware/auth';
+import { asyncHandler } from '../middleware/asyncHandler';
+import { requireActiveSubscription } from '../middleware/gates';
+import { loadStore, recordAuditLog, withStoreTransaction } from '../store';
 
 export const securityRouter = express.Router();
 
@@ -16,6 +17,7 @@ securityRouter.get(
   '/waf/status',
   authenticateToken,
   requireTenant,
+  requireActiveSubscription,
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const store = await loadStore();
     const policy = store.securityPolicies.find((p) => p.tenantId === req.auth!.tenantId) ?? {
@@ -33,6 +35,7 @@ securityRouter.patch(
   '/waf/rules/:ruleId',
   authenticateToken,
   requireTenant,
+  requireActiveSubscription,
   requireRole('Owner', 'Admin'),
   csrfProtection,
   asyncHandler(async (req: AuthenticatedRequest, res) => {

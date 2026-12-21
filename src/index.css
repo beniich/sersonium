@@ -2,491 +2,46 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
-  color-scheme: light dark;
-  --glass-panel-bg: rgba(255, 255, 255, 0.85);
-  --glass-panel-border: rgba(226, 232, 240, 0.8);
-  --glass-panel-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.03), 0 1px 3px 0 rgba(0, 0, 0, 0.02);
-  --glass-card-bg: rgba(255, 255, 255, 0.90);
-  --glass-card-border: rgba(226, 232, 240, 0.75);
-  --glass-card-shadow: 0 2px 10px -1px rgba(0, 0, 0, 0.03);
-  --glass-nav-bg: rgba(255, 255, 255, 0.82);
-  --glass-nav-border: rgba(226, 232, 240, 0.75);
-  --glass-nav-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02);
-}
-
-:root.dark,
-:root[data-theme="dark"],
-.dark {
-  color-scheme: dark;
-  --glass-panel-bg: rgba(14, 14, 18, 0.75);
-  --glass-panel-border: rgba(255, 255, 255, 0.07);
-  --glass-panel-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04), 0 10px 32px -4px rgba(0, 0, 0, 0.45);
-  --glass-card-bg: rgba(20, 20, 26, 0.65);
-  --glass-card-border: rgba(255, 255, 255, 0.06);
-  --glass-card-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04), 0 6px 20px -2px rgba(0, 0, 0, 0.35);
-  --glass-nav-bg: rgba(10, 10, 13, 0.80);
-  --glass-nav-border: rgba(255, 255, 255, 0.07);
-  --glass-nav-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.4);
-}
-
-/* Global Smooth Transitions for Theme Mode Switching */
-*, *::before, *::after {
-  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
-  transition-duration: 250ms;
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Exclude animation containers and progress bars from global theme transition */
-.no-theme-transition,
-[data-no-theme-transition],
-svg path,
-canvas {
-  transition-property: none !important;
-}
-
-html, body {
-  max-width: 100vw;
-  overflow-x: hidden;
-  position: relative;
-}
-
-#root {
-  width: 100%;
-  max-width: 100vw;
-  overflow-x: hidden;
-  position: relative;
-}
-
-body {
-  @apply bg-slate-50 text-slate-900 antialiased;
-  background-color: #f8fafc;
-  color: #0f172a;
-  transition: background-color 0.35s cubic-bezier(0.16, 1, 0.3, 1), color 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-html.dark body,
-body.dark,
-[data-theme="dark"] body {
-  @apply bg-[#070709] text-neutral-100;
-  background-color: #070709 !important;
-  color: #f5f5f5 !important;
-}
-
-html:not(.dark) body,
-body:not(.dark),
-[data-theme="light"] body {
-  background-color: #f8fafc !important;
-  color: #0f172a !important;
-}
-
-/* Subtle tactile grain overlay with softened opacity */
-.apple-grain-overlay {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.025'/%3E%3C/svg%3E");
-  pointer-events: none;
-}
-
-@layer utilities {
-  .glass-panel {
-    backdrop-filter: blur(24px) saturate(140%);
-    -webkit-backdrop-filter: blur(24px) saturate(140%);
-    background-color: var(--glass-panel-bg) !important;
-    border: 1px solid var(--glass-panel-border) !important;
-    box-shadow: var(--glass-panel-shadow) !important;
-    transition: background-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+@layer base {
+  :root {
+    --font-display: 'Hanken Grotesk', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Hanken Grotesk', 'Inter', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
-  .glass-card {
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
-    background-color: var(--glass-card-bg) !important;
-    border: 1px solid var(--glass-card-border) !important;
-    box-shadow: var(--glass-card-shadow) !important;
-    transition: background-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  body {
+    font-family: var(--font-sans);
+    background-color: #e7e9ed;
+    color: #1b1d21;
   }
 
-  .glass-nav {
-    backdrop-filter: blur(24px) saturate(145%);
-    -webkit-backdrop-filter: blur(24px) saturate(145%);
-    background-color: var(--glass-nav-bg) !important;
-    border: 1px solid var(--glass-nav-border) !important;
-    box-shadow: var(--glass-nav-shadow) !important;
-    transition: background-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  .dark body {
+    background-color: #0c0e11;
+    color: #e2e2e6;
   }
 
-  .apple-specular-border {
-    position: relative;
-  }
-  .apple-specular-border::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 40%, rgba(255, 255, 255, 0) 100%);
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-    transition: background 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
   }
 
-  .glass-specular-card {
-    position: relative;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%);
-    backdrop-filter: blur(24px) saturate(140%);
-    -webkit-backdrop-filter: blur(24px) saturate(140%);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 16px 40px -8px rgba(0, 0, 0, 0.5);
-    transition: background-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .glass-floating-dock {
-    background: rgba(16, 16, 20, 0.75);
-    backdrop-filter: blur(24px) saturate(150%);
-    -webkit-backdrop-filter: blur(24px) saturate(150%);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 12px 32px -4px rgba(0, 0, 0, 0.55);
-    transition: background-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .glass-badge-blue {
-    background: rgba(0, 113, 227, 0.10);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(41, 151, 255, 0.22);
-    color: #2997ff;
-    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
-  }
-
-  .glass-badge-green {
-    background: rgba(48, 209, 88, 0.10);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(48, 209, 88, 0.22);
-    color: #30d158;
-    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
-  }
-
-  .perspective-1200 {
-    perspective: 1200px;
-  }
-  .preserve-3d {
-    transform-style: preserve-3d;
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
   }
 }
 
-@keyframes storyProgress {
-  0% { width: 0%; }
-  100% { width: 100%; }
-}
-.story-bar-active {
-  animation: storyProgress 15s linear forwards;
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
 }
 
-@keyframes floatSwipe {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
-.animate-swipe {
-  animation: floatSwipe 1.8s ease-in-out infinite;
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 9999px;
 }
 
-@keyframes softPulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.85; transform: scale(1.03); }
+.dark ::-webkit-scrollbar-thumb {
+  background: #333538;
 }
-.animate-soft-pulse {
-  animation: softPulse 2.5s ease-in-out infinite;
-}
-
-@keyframes spinVinyl {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-.animate-spin-slow {
-  animation: spinVinyl 5s linear infinite;
-}
-
-@keyframes eqBar1 { 0%, 100% { height: 4px; } 50% { height: 16px; } }
-@keyframes eqBar2 { 0%, 100% { height: 14px; } 50% { height: 6px; } }
-@keyframes eqBar3 { 0%, 100% { height: 8px; } 50% { height: 18px; } }
-.eq-1 { animation: eqBar1 0.75s ease-in-out infinite; }
-.eq-2 { animation: eqBar2 0.6s ease-in-out infinite; }
-.eq-3 { animation: eqBar3 0.9s ease-in-out infinite; }
-
-@keyframes scanlineMove {
-  0% { transform: translateY(-100%); }
-  100% { transform: translateY(1000%); }
-}
-.tech-scanline {
-  animation: scanlineMove 7s linear infinite;
-}
-
-@keyframes particleDrift1 {
-  0% { transform: translateY(0) translateX(0); opacity: 0.2; }
-  50% { transform: translateY(-40px) translateX(15px); opacity: 0.8; }
-  100% { transform: translateY(-80px) translateX(-5px); opacity: 0; }
-}
-@keyframes particleDrift2 {
-  0% { transform: translateY(0) translateX(0); opacity: 0.3; }
-  50% { transform: translateY(-60px) translateX(-20px); opacity: 0.9; }
-  100% { transform: translateY(-120px) translateX(10px); opacity: 0; }
-}
-.particle-1 { animation: particleDrift1 4s ease-in-out infinite; }
-.particle-2 { animation: particleDrift2 5.5s ease-in-out infinite 1.5s; }
-
-@keyframes ambientZoom {
-  0%, 100% { transform: scale(1.02); }
-  50% { transform: scale(1.06); }
-}
-.animate-video-ambient {
-  animation: ambientZoom 12s ease-in-out infinite alternate;
-}
-
-/* ─── SENSORIUM Minimalist Design Tokens & Sovereign Surface System ────────── */
-
-/* Tactile Plates — Light Mode (Clean Slate) */
-.tactile-plate {
-  background: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
-}
-
-.tactile-debossed {
-  background: #f1f5f9;
-  border: 1px solid rgba(226, 232, 240, 0.7);
-  box-shadow: inset 0 1px 2px 0 rgba(15, 23, 42, 0.06);
-}
-
-.tactile-btn {
-  background: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  color: #0f172a;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-}
-
-.tactile-btn:hover {
-  background: #f8fafc;
-  border-color: rgba(203, 213, 225, 1);
-}
-
-.tactile-btn-primary {
-  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-  color: #ffffff !important;
-  border: 1px solid rgba(234, 88, 12, 0.8);
-  box-shadow: 0 2px 8px -1px rgba(249, 115, 22, 0.35);
-}
-
-.tactile-btn-primary:hover {
-  background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
-}
-
-/* Tactile Plates — Dark Mode (Sovereign Deep Slate) */
-.dark .tactile-plate {
-  background: #0e0e14;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.5);
-}
-
-.dark .tactile-debossed {
-  background: #08080c;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.4);
-}
-
-.dark .tactile-btn {
-  background: #14141c;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #f1f5f9;
-  box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.3);
-}
-
-.dark .tactile-btn:hover {
-  background: #1a1a24;
-  border-color: rgba(255, 255, 255, 0.15);
-}
-
-/* Minimalist Surface Tokens */
-.bg-surface { background-color: #f8fafc; }
-.dark .bg-surface { background-color: #070709; }
-
-.bg-surface-container { background-color: #f1f5f9; }
-.dark .bg-surface-container { background-color: #0e0e14; }
-
-.bg-surface-container-low { background-color: #f8fafc; }
-.dark .bg-surface-container-low { background-color: #0a0a0e; }
-
-.bg-surface-container-high { background-color: #e2e8f0; }
-.dark .bg-surface-container-high { background-color: #14141c; }
-
-.bg-surface-container-highest { background-color: #cbd5e1; }
-.dark .bg-surface-container-highest { background-color: #1c1c26; }
-
-.bg-surface-container-lowest { background-color: #ffffff; }
-.dark .bg-surface-container-lowest { background-color: #050507; }
-
-/* Primary Accent — SENSORIUM Orange Sovereign (Single Accent) */
-.bg-primary-cafm { background-color: #f97316; }
-.bg-primary-container-cafm { background-color: #ea580c; }
-.bg-primary-fixed { background-color: #ffedd5; }
-.dark .bg-primary-fixed { background-color: rgba(249, 115, 22, 0.15); }
-
-.bg-secondary-cafm { background-color: #334155; }
-.dark .bg-secondary-cafm { background-color: #1e293b; }
-
-.bg-tertiary { background-color: #059669; }
-.bg-error-cafm { background-color: #ef4444; }
-
-.text-on-surface-cafm { color: #0f172a; }
-.dark .text-on-surface-cafm { color: #f8fafc; }
-
-.text-on-surface-variant { color: #64748b; }
-.dark .text-on-surface-variant { color: #94a3b8; }
-
-.text-outline-cafm { color: #94a3b8; }
-.dark .text-outline-cafm { color: #64748b; }
-
-.text-primary-cafm { color: #f97316; }
-.border-primary-cafm { border-color: #f97316; }
-
-.border-outline-cafm { border-color: rgba(203, 213, 225, 0.8); }
-.dark .border-outline-cafm { border-color: rgba(255, 255, 255, 0.08); }
-
-.border-surface-variant { border-color: rgba(226, 232, 240, 0.8); }
-.dark .border-surface-variant { border-color: rgba(255, 255, 255, 0.06); }
-
-/* Grid and subtle dot backgrounds with neutral tones */
-.bg-grid-subtle {
-  background-size: 32px 32px;
-  background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
-}
-
-.bg-dot-matrix {
-  background-size: 24px 24px;
-  background-image: radial-gradient(circle, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
-}
-
-@keyframes pulseGlow {
-  0%, 100% { opacity: 0.3; transform: scale(1); }
-  50% { opacity: 0.6; transform: scale(1.03); }
-}
-
-.animate-pulse-glow {
-  animation: pulseGlow 4s ease-in-out infinite;
-}
-
-/* ==========================================================================
-   VS CODE / ACTIVITY BAR MONOCHROME ICON SYSTEM
-   Harmonisation de tous les icônes de l'application en gris neutre (#858585 / #94a3b8)
-   comme la barre latérale VS Code, avec illumination au blanc pur au survol / actif.
-   ========================================================================== */
-
-svg.lucide,
-.lucide,
-svg[class*="lucide-"],
-.material-symbols-outlined {
-  color: #858585;
-  transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease;
-}
-
-/* Mode clair : gris ardoise neutre propre */
-:root:not(.dark) svg.lucide,
-:root:not(.dark) .lucide,
-:root:not(.dark) svg[class*="lucide-"],
-:root:not(.dark) .material-symbols-outlined {
-  color: #64748b;
-}
-
-/* Mode sombre : gris VS Code #858585 standard */
-.dark svg.lucide,
-.dark .lucide,
-.dark svg[class*="lucide-"],
-.dark .material-symbols-outlined {
-  color: #858585;
-}
-
-/* Illumination au blanc éclatant (#ffffff) sur hover / focus / active */
-button:hover svg.lucide,
-button:hover .lucide,
-button:hover .material-symbols-outlined,
-button:focus-visible svg.lucide,
-a:hover svg.lucide,
-a:hover .lucide,
-a:hover .material-symbols-outlined,
-.group:hover svg.lucide,
-.group:hover .lucide,
-.group:hover .material-symbols-outlined,
-[role="button"]:hover svg.lucide,
-[role="button"]:hover .lucide,
-.active svg.lucide,
-[data-state="active"] svg.lucide,
-[aria-selected="true"] svg.lucide {
-  color: #ffffff;
-}
-
-:root:not(.dark) button:hover svg.lucide,
-:root:not(.dark) button:hover .lucide,
-:root:not(.dark) button:hover .material-symbols-outlined,
-:root:not(.dark) a:hover svg.lucide,
-:root:not(.dark) a:hover .lucide,
-:root:not(.dark) .group:hover svg.lucide,
-:root:not(.dark) .group:hover .lucide,
-:root:not(.dark) [role="button"]:hover svg.lucide {
-  color: #0f172a;
-}
-
-/* Maintien des icônes contrastées sur les boutons pleins colorés */
-button[class*="bg-indigo-"] svg.lucide,
-button[class*="bg-blue-"] svg.lucide,
-button[class*="bg-orange-"] svg.lucide,
-button[class*="bg-emerald-"] svg.lucide,
-button[class*="bg-purple-"] svg.lucide,
-.text-white svg.lucide,
-.icon-white svg.lucide {
-  color: #ffffff;
-}
-
-/* ==========================================================================
-   TECHNICAL INDUSTRIAL INPUT — SÉCURITÉ COGNITIVE & SIGNAL JAUNE ÉLECTRIQUE
-   Style d'avertissement cognitif pour champs d'infrastructure critique (IP, MAC, IoT)
-   ========================================================================== */
-
-.input-technical-warning {
-  border-color: #facc15 !important;
-  box-shadow: 0 0 12px rgba(250, 204, 21, 0.22);
-  transition: all 180ms ease-in-out;
-}
-
-.input-technical-warning:focus {
-  border-color: #eab308 !important;
-  box-shadow: 0 0 16px rgba(234, 179, 8, 0.4);
-}
-
-.input-technical-invalid {
-  border-color: #ef4444 !important;
-  box-shadow: 0 0 14px rgba(239, 68, 68, 0.35) !important;
-}
-
-.input-technical-valid {
-  border-color: #22c55e !important;
-  box-shadow: 0 0 10px rgba(34, 197, 94, 0.2) !important;
-}
-
-/* ==========================================================================
-   AGENT ORBIT ANIMATIONS (36 AGENTS WORKFLOW LOOP)
-   ========================================================================== */
 
 @keyframes orbit-flow-up {
   0%, 100% {
@@ -533,15 +88,21 @@ button[class*="bg-purple-"] svg.lucide,
   animation: orbit-dot-pulse 2s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .orbit-arrow-up,
-  .orbit-arrow-down,
-  .orbit-dot-pulse {
-    animation: none;
+@keyframes chartDotEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.4);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
-/* ─── SENSORIUM / Fieldnote Electric Yellow Contour Animations ─── */
+.chart-col-dot {
+  animation: chartDotEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
 @keyframes electric-contour-flow {
   0% {
     stroke-dashoffset: 0;
@@ -553,69 +114,72 @@ button[class*="bg-purple-"] svg.lucide,
 
 @keyframes electric-contour-head {
   0% {
-    stroke-dashoffset: -40;
+    stroke-dashoffset: -95;
   }
   100% {
-    stroke-dashoffset: -1040;
+    stroke-dashoffset: -1095;
   }
 }
 
 @keyframes electric-contour-spark {
   0% {
-    stroke-dashoffset: -180;
-    opacity: 0.6;
+    stroke-dashoffset: -240;
+    opacity: 0.55;
   }
   50% {
     opacity: 1;
   }
   100% {
-    stroke-dashoffset: -1180;
-    opacity: 0.6;
+    stroke-dashoffset: -1240;
+    opacity: 0.55;
   }
 }
 
 @keyframes electric-aura-pulse {
   0%, 100% {
-    filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.45)) drop-shadow(0 0 20px rgba(234, 179, 8, 0.25));
+    opacity: 0.72;
   }
   50% {
-    filter: drop-shadow(0 0 18px rgba(250, 204, 21, 0.75)) drop-shadow(0 0 35px rgba(234, 179, 8, 0.45));
+    opacity: 1;
   }
 }
 
 .orbit-electric-arc-glow {
-  animation: electric-contour-flow 3.2s linear infinite;
+  animation:
+    electric-contour-flow 3.4s linear infinite,
+    electric-aura-pulse 1.4s ease-in-out infinite;
 }
 
 .orbit-electric-arc-core {
-  animation: electric-contour-head 3.2s linear infinite;
+  animation: electric-contour-head 3.4s linear infinite;
 }
 
 .orbit-electric-arc-spark {
-  animation: electric-contour-spark 2.2s linear infinite;
-}
-
-.orbit-electric-pulse {
-  animation: electric-aura-pulse 2s ease-in-out infinite;
+  animation: electric-contour-spark 2.1s linear infinite;
 }
 
 .orbit-electric-busy .orbit-electric-arc-glow {
-  animation: electric-contour-flow 1.4s linear infinite;
+  animation:
+    electric-contour-flow 1.5s linear infinite,
+    electric-aura-pulse 0.75s ease-in-out infinite;
 }
 
 .orbit-electric-busy .orbit-electric-arc-core {
-  animation: electric-contour-head 1.4s linear infinite;
+  animation: electric-contour-head 1.5s linear infinite;
 }
 
 .orbit-electric-busy .orbit-electric-arc-spark {
-  animation: electric-contour-spark 0.9s linear infinite;
+  animation: electric-contour-spark 1s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .orbit-arrow-up,
+  .orbit-arrow-down,
+  .orbit-dot-pulse,
+  .chart-col-dot,
   .orbit-electric-arc-glow,
   .orbit-electric-arc-core,
   .orbit-electric-arc-spark,
-  .orbit-electric-pulse,
   .orbit-electric-busy .orbit-electric-arc-glow,
   .orbit-electric-busy .orbit-electric-arc-core,
   .orbit-electric-busy .orbit-electric-arc-spark {
@@ -623,6 +187,208 @@ button[class*="bg-purple-"] svg.lucide,
   }
 }
 
+@media print {
+  body.printing-qr-sheet * {
+    visibility: hidden !important;
+  }
 
+  body.printing-qr-sheet #qr-print-sheet-printable,
+  body.printing-qr-sheet #qr-print-sheet-printable * {
+    visibility: visible !important;
+  }
 
+  body.printing-qr-sheet #qr-print-sheet-printable {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #111317 !important;
+    padding: 12mm !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
+
+/* ─── Agent Orbit Electric Effect ─────────────────────────────────────────── */
+:root {
+  --orbit-electric-outer: #ea580c;
+  --orbit-electric-mid: #d97706;
+  --orbit-electric-core: #facc15;
+  --orbit-electric-hot: #fffbeb;
+  --orbit-electric-track: rgba(217, 119, 6, 0.34);
+}
+
+.dark {
+  --orbit-electric-outer: #f97316;
+  --orbit-electric-mid: #eab308;
+  --orbit-electric-core: #fde047;
+  --orbit-electric-hot: #fef9c3;
+  --orbit-electric-track: rgba(250, 204, 21, 0.28);
+}
+
+@keyframes electric-contour-flow {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -1000; }
+}
+
+@keyframes electric-contour-head {
+  0% { stroke-dashoffset: -95; }
+  100% { stroke-dashoffset: -1095; }
+}
+
+@keyframes electric-contour-spark {
+  0% { stroke-dashoffset: -240; opacity: 0.55; }
+  50% { opacity: 1; }
+  100% { stroke-dashoffset: -1240; opacity: 0.55; }
+}
+
+@keyframes electric-aura-pulse {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+.orbit-electric-loop-fast {
+  animation:
+    electric-contour-flow 1.05s linear infinite,
+    electric-aura-pulse 0.55s ease-in-out infinite;
+}
+
+.orbit-electric-loop-core {
+  animation: electric-contour-head 1.05s linear infinite;
+}
+
+.orbit-electric-loop-spark {
+  animation: electric-contour-spark 0.72s linear infinite;
+}
+
+.orbit-arrow-electric-up {
+  animation: orbit-flow-up 0.65s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px var(--orbit-electric-mid));
+}
+
+.orbit-arrow-electric-down {
+  animation: orbit-flow-down 0.65s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px var(--orbit-electric-mid));
+}
+
+@keyframes orbit-hub-charge {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px rgba(250, 204, 21, 0.45),
+      0 0 24px 2px rgba(245, 158, 11, 0.68),
+      0 0 44px 4px rgba(234, 88, 12, 0.38);
+  }
+  45% {
+    box-shadow:
+      0 0 0 3px rgba(254, 249, 195, 0.72),
+      0 0 34px 6px rgba(250, 204, 21, 0.88),
+      0 0 56px 8px rgba(234, 88, 12, 0.52);
+  }
+  70% {
+    box-shadow:
+      0 0 0 2px rgba(250, 204, 21, 0.52),
+      0 0 20px 1px rgba(245, 158, 11, 0.55),
+      0 0 36px 2px rgba(234, 88, 12, 0.3);
+  }
+}
+
+.orbit-hub-energized { animation: orbit-hub-charge 0.9s ease-in-out infinite; }
+
+@keyframes orbit-hub-ripple-expand {
+  0% { transform: scale(0.95); opacity: 0.78; }
+  100% { transform: scale(1.68); opacity: 0; }
+}
+
+.orbit-hub-ripple { animation: orbit-hub-ripple-expand 1.2s ease-out infinite; }
+.orbit-hub-ripple-delayed { animation: orbit-hub-ripple-expand 1.2s ease-out 0.6s infinite; }
+
+@keyframes orbit-node-shock-pulse {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+.orbit-node-shock { animation: orbit-node-shock-pulse 0.88s ease-out infinite; }
+
+@keyframes orbit-row-surge-sweep {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(220%) skewX(-18deg); }
+}
+
+.orbit-row-surge {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(250, 204, 21, 0.14) 28%,
+    rgba(254, 249, 195, 0.62) 50%,
+    rgba(245, 158, 11, 0.2) 72%,
+    transparent 100%
+  );
+  animation: orbit-row-surge-sweep 1.15s linear infinite;
+}
+
+@keyframes orbit-edge-surge-run {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 0% 200%; }
+}
+
+.orbit-edge-surge {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--orbit-electric-outer) 18%,
+    var(--orbit-electric-hot) 32%,
+    var(--orbit-electric-core) 46%,
+    transparent 64%,
+    transparent 100%
+  );
+  background-size: 100% 200%;
+  animation: orbit-edge-surge-run 1.05s linear infinite;
+}
+
+@keyframes orbit-bar-surge-run {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+.orbit-bar-surge {
+  background: linear-gradient(
+    90deg,
+    var(--orbit-electric-outer) 0%,
+    var(--orbit-electric-core) 32%,
+    var(--orbit-electric-hot) 50%,
+    var(--orbit-electric-core) 68%,
+    var(--orbit-electric-outer) 100%
+  );
+  background-size: 200% 100%;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.72);
+  animation: orbit-bar-surge-run 0.85s linear infinite;
+}
+
+@keyframes orbit-zap-flicker-kf {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.12); }
+}
+
+.orbit-zap-flicker { animation: orbit-zap-flicker-kf 0.42s steps(2, end) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-arrow-electric-up,
+  .orbit-arrow-electric-down,
+  .orbit-electric-loop-fast,
+  .orbit-electric-loop-core,
+  .orbit-electric-loop-spark,
+  .orbit-hub-energized,
+  .orbit-hub-ripple,
+  .orbit-hub-ripple-delayed,
+  .orbit-node-shock,
+  .orbit-row-surge,
+  .orbit-edge-surge,
+  .orbit-bar-surge,
+  .orbit-zap-flicker {
+    animation: none;
+  }
+}
 

@@ -10,7 +10,6 @@ import {
   setPlacardExpandedForKey,
   setPlacardHiddenForKey,
 } from './servicePlacards';
-import { SENSORIUM_RUBRIQUES } from './sensoriumCatalog';
 import type { WorkspaceView } from '../types/agent';
 
 const ALL_WORKSPACE_VIEWS: WorkspaceView[] = [
@@ -53,14 +52,13 @@ test('resolveServicePlacardGuide adapts dynamically to Orbit Studio, Rubrique su
   assert.equal(studioGuide.id, 'orbit-studio');
   assert.equal(studioGuide.quickAction.actionId, 'open-orbit-constellation');
 
-  const firstRubrique = SENSORIUM_RUBRIQUES[0];
   const rubriqueGuide = resolveServicePlacardGuide({
     activeView: 'services',
     isWorkspaceUnlocked: true,
-    selectedRubriqueId: firstRubrique.id,
+    selectedRubriqueId: 'patrimoine-cafm-gmao',
   });
-  assert.equal(rubriqueGuide.id, `services:${firstRubrique.id}`);
-  assert.ok(rubriqueGuide.subServices.length >= 2);
+  assert.equal(rubriqueGuide.id, 'services:patrimoine-cafm-gmao');
+  assert.ok(rubriqueGuide.subServices.length >= 5);
   assert.equal(rubriqueGuide.quickAction.actionId, 'clear-rubrique-filter');
 
   const pillarGuide = resolveServicePlacardGuide({

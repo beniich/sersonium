@@ -7,8 +7,11 @@ import type {
   OrchestratorStats,
   RunRecord,
   SensoriumRubrique,
-  ServiceReflection,
   StatusFilter,
+  StudioArtifactDocument,
+  StudioAttachment,
+  StudioConversationMessage,
+  StudioReasoningStep,
   WorkflowIconKey,
   WorkflowItem,
   WorkflowStatus,
@@ -72,6 +75,8 @@ export function addAgentToGroup(
     icon: AgentIconKey;
     highlighted?: boolean;
     platform?: string;
+    provider?: Agent['provider'];
+    model?: string;
   }
 ): { groups: Group[]; createdAgent: Agent | null } {
   const trimmedName = input.name.trim();
@@ -89,6 +94,8 @@ export function addAgentToGroup(
     highlighted: Boolean(input.highlighted),
     status: 'idle',
     platform: input.platform?.trim() || 'Custom',
+    ...(input.provider ? { provider: input.provider } : {}),
+    ...(input.model?.trim() ? { model: input.model.trim() } : {}),
   };
 
   const nextGroups = groups.map((group) =>
@@ -151,6 +158,7 @@ export function createRunRecord(params: {
   agentName: string;
   groupId: string;
   groupTitle: string;
+  workflowId?: string;
   status: 'success' | 'error';
   durationMs: number;
   summary: string;
@@ -160,8 +168,11 @@ export function createRunRecord(params: {
   deliverables?: string[];
   nextActions?: string[];
   model?: string;
-  reflection?: ServiceReflection;
-  studioSessionId?: string;
+  attachments?: StudioAttachment[];
+  reasoningSteps?: StudioReasoningStep[];
+  executedCommandsCount?: number;
+  artifacts?: StudioArtifactDocument[];
+  conversation?: StudioConversationMessage[];
 }): RunRecord {
   return {
     id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -169,6 +180,7 @@ export function createRunRecord(params: {
     agentName: params.agentName,
     groupId: params.groupId,
     groupTitle: params.groupTitle,
+    workflowId: params.workflowId,
     status: params.status,
     durationMs: params.durationMs,
     timestamp: params.timestamp ?? new Date().toISOString(),
@@ -178,8 +190,11 @@ export function createRunRecord(params: {
     deliverables: params.deliverables,
     nextActions: params.nextActions,
     model: params.model,
-    reflection: params.reflection,
-    studioSessionId: params.studioSessionId,
+    attachments: params.attachments,
+    reasoningSteps: params.reasoningSteps,
+    executedCommandsCount: params.executedCommandsCount,
+    artifacts: params.artifacts,
+    conversation: params.conversation,
   };
 }
 
@@ -281,7 +296,7 @@ export function createWorkflowItem(input: {
     statusLabel: status === 'active' ? 'Live' : status === 'paused' ? 'Paused' : 'Draft',
     isLive: status === 'active',
     icon: input.icon ?? 'spark',
-    sparkline: status === 'active' ? [6, 8, 7, 9, 8, 0, 0] : [4, 5, 0],
+    sparkline: [0, 0, 0, 0, 0, 0, 0],
     linkedAgentId: input.linkedAgentId || 'r2',
     description:
       input.description?.trim() ||

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * SENSORIUM — Tests d'Intégration des Routes API (Axe 5.2)
  *
  * Teste les endpoints critiques en montant un serveur Express léger en mémoire.
@@ -311,6 +311,29 @@ async function runApiTests() {
   await test("Les routes 404 doivent retourner HTTP 404", async () => {
     const res = await request(server, "GET", "/api/v1/nonexistent-route");
     assert.strictEqual(res.status, 404, `Code attendu 404, obtenu: ${res.status}`);
+  });
+
+  await test("shouldUseSecureCookie autorise HTTP sur localhost même avec NODE_ENV=production", async () => {
+    const { shouldUseSecureCookie } = await import("../server/config/jwt.js");
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      const localHttpReq = {
+        secure: false,
+        hostname: "localhost",
+        headers: { host: "localhost:3000" },
+      } as any;
+      assert.strictEqual(shouldUseSecureCookie(localHttpReq), false);
+
+      const prodHttpsReq = {
+        secure: false,
+        hostname: "sersonium.cloudindustrie.com",
+        headers: { host: "sersonium.cloudindustrie.com", "x-forwarded-proto": "https" },
+      } as any;
+      assert.strictEqual(shouldUseSecureCookie(prodHttpsReq), true);
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+    }
   });
 
   server.close();

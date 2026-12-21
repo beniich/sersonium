@@ -117,29 +117,6 @@ const BASE_PLACARDS: Record<ServicePlacardViewKey, ServicePlacardGuide> = {
     ],
     quickAction: { label: 'Ouvrir Studio', actionId: 'open-orbit-studio' },
   },
-  studio: {
-    id: 'studio',
-    title: 'Agent Orbit · Studio Documentaire',
-    summary: 'Dialoguez avec l’agent sélectionné, joignez des PDF/DOCX/CSV et exportez des rapports structurés.',
-    keyPoints: [
-      'Sélectionnez un agent à gauche puis envoyez votre instruction avec ou sans pièces jointes.',
-      'Suivez les étapes de raisonnement et prévisualisez chaque livrable multi-onglets.',
-      'Exportez vos livrables au format PDF ou DOCX et revenez à la Constellation en un clic.',
-    ],
-    subServices: [
-      {
-        label: 'Vue Constellation (36)',
-        detail: 'Retourner au graphe global des 6 pôles et 36 agents.',
-        targetView: 'orbit',
-      },
-      {
-        label: `Catalogue Services (${SENSORIUM_TOTAL_SERVICES})`,
-        detail: 'Voir les endpoints et rubriques reliés à chaque agent.',
-        targetView: 'services',
-      },
-    ],
-    quickAction: { label: 'Vue Constellation', actionId: 'open-orbit' },
-  },
   services: {
     id: 'services',
     title: `Catalogue · ${SENSORIUM_TOTAL_SERVICES} Services`,

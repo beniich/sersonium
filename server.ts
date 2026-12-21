@@ -160,10 +160,15 @@ sensorium_system_uptime_seconds ${snapshot.uptimeSeconds}
   });
 
   // 2. Montage des APIs Orbit Multi-Tenant (Auth, Bridge, PayPal, IAM, State), V1 ERP & Orchestrateur
+  const { authenticateToken } = await import("./server/middlewares/auth.middleware.js");
+  const { requireTenant } = await import("./server/middlewares/tenant.middleware.js");
+  const { csrfProtection } = await import("./server/middlewares/csrf.middleware.js");
+  app.get("/api/health", (_req, res) => {
+    res.json({ ok: true, status: "healthy", timestamp: new Date().toISOString() });
+  });
   app.use("/api/orbit-v1", createOrbitApiRouter());
   app.use("/api/v1", apiRouterV1);
-  app.use("/api", orbitRoutes);
-  app.use("/api/v1/orbit", orbitRoutes);
+  app.use("/api/v1/orbit", authenticateToken, requireTenant, csrfProtection, orbitRoutes);
 
   // Route Webhook PayPal directe : route automatiquement vers Orbit si custom_id/subscription appartient à Orbit, sinon ERP
   app.post("/webhooks/paypal", express.json(), async (req, res, next) => {

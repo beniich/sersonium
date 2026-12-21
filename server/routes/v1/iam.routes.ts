@@ -4,7 +4,11 @@ import {
   createInvitation, 
   updateMemberRole, 
   removeMember, 
-  cancelInvitation 
+  cancelInvitation,
+  listUsersDatabase,
+  createUserDatabase,
+  updateUserDatabase,
+  deleteUserDatabase,
 } from "../../controllers/iam.controller.js";
 import { authenticateToken } from "../../middlewares/auth.middleware.js";
 import { requireTenant } from "../../middlewares/tenant.middleware.js";
@@ -21,6 +25,12 @@ router.post("/invitations", csrfProtection, createInvitation);
 router.patch("/members/:userId/role", csrfProtection, updateMemberRole);
 router.delete("/members/:userId", csrfProtection, removeMember);
 router.delete("/invitations/:invitationId", csrfProtection, cancelInvitation);
+
+// Gestionnaire de Base de Données Utilisateurs (Prisma CRUD)
+router.get("/users", listUsersDatabase);
+router.post("/users", csrfProtection, createUserDatabase);
+router.patch("/users/:userId", csrfProtection, updateUserDatabase);
+router.delete("/users/:userId", csrfProtection, deleteUserDatabase);
 
 export default router;
 

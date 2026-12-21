@@ -5,14 +5,58 @@ import {
   signRefreshToken, 
   verifyAndRotateRefreshToken,
   revokeTokenFamily,
-  getRefreshTokenCookieOptions, 
+  getRefreshTokenCookieOptions,
+  getAccessTokenCookieOptions,
+  getCsrfCookieOptions,
   REFRESH_TOKEN_COOKIE_NAME 
 } from "../config/jwt.js";
-import { AuthenticatedRequest, UserPayload, RoleType } from "../types/auth.js";
+import { AuthenticatedRequest, UserPayload, RoleType, SubscriptionTierType } from "../types/auth.js";
 import { generateCsrfToken, CSRF_COOKIE_NAME } from "../middlewares/csrf.middleware.js";
 import { authService } from "../services/auth.service.js";
 import { rawPrisma } from "../db/prisma.js";
 import { hashPassword, verifyPassword } from "../services/password.service.js";
+
+function mapPlanToTier(plan?: string | null): SubscriptionTierType {
+  const upper = String(plan || "FREE").toUpperCase();
+  if (upper === "ENTERPRISE") return "enterprise";
+  if (upper === "PRO" || upper === "PASS") return "pro";
+  if (upper === "SILVER" || upper === "STARTER" || upper === "FREE_MONTHLY") return "silver";
+  return "free";
+}
+
+function resolveRequestOriginBase(req: Request): string {
+  const forwardedProto = String(req.headers["x-forwarded-proto"] || req.protocol || "http")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const host = String(req.headers.host || "").trim();
+  if (host) {
+    const lowerHost = host.toLowerCase();
+    if (
+      lowerHost.startsWith("localhost") ||
+      lowerHost.startsWith("127.0.0.1") ||
+      lowerHost.startsWith("sensorium.local") ||
+      lowerHost.endsWith("cloudindustrie.com") ||
+      lowerHost.endsWith("sensorium.cloud")
+    ) {
+      return `${forwardedProto}://${host}`;
+    }
+  }
+  return process.env.APP_URL || "http://localhost:3000";
+}
+
+function issueAuthCookiesAndCsrf(
+  req: Request,
+  res: Response,
+  accessToken: string,
+  refreshToken: string
+): string {
+  res.cookie(REFRESH_TOKEN_COOKIE_NAME, refreshToken, getRefreshTokenCookieOptions(req));
+  res.cookie("sensorium_access_token", accessToken, getAccessTokenCookieOptions(req));
+  const csrfToken = generateCsrfToken();
+  res.cookie(CSRF_COOKIE_NAME, csrfToken, getCsrfCookieOptions(req));
+  return csrfToken;
+}
 
 // Helper for constant-time comparison
 function timingSafeEqualStr(a: string, b: string): boolean {
@@ -197,25 +241,8 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     const refreshData = signRefreshToken(userPayload);
     const refreshToken = refreshData.token;
 
-    // Cookies HTTP-Only
-    const cookieOptions = getRefreshTokenCookieOptions();
-    res.cookie(REFRESH_TOKEN_COOKIE_NAME, refreshToken, cookieOptions);
-
-    res.cookie("sensorium_access_token", accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-      maxAge: 15 * 60 * 1000,
-      path: "/"
-    });
-
-    const csrfToken = generateCsrfToken();
-    res.cookie(CSRF_COOKIE_NAME, csrfToken, {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/"
-    });
+    // Cookies HTTP-Only & CSRF adaptés à HTTP localhost ou HTTPS production
+    const csrfToken = issueAuthCookiesAndCsrf(req, res, accessToken, refreshToken);
 
     res.status(201).json({
       success: true,
@@ -244,16 +271,16 @@ export const register = async (req: Request, res: Response): Promise<void> => {
  * POST /api/v1/auth/login
  */
 export const login = async (req: Request, res: Response): Promise<void> => {
-  const { email, password, token } = req.body;
+  const { email, password, token, googleAccessToken } = req.body;
 
   try {
     let userPayload: UserPayload;
     let accessToken: string;
     let refreshToken: string;
 
-    // -- 1. Authentication via Firebase (Hybrid Flow)
-    if (token) {
-      const session = await authService.loginWithFirebase(token);
+    // -- 1. Authentication via Firebase / Google OAuth Token
+    if (token || googleAccessToken) {
+      const session = await authService.loginWithFirebase(token, googleAccessToken);
       accessToken = session.accessToken;
       refreshToken = session.refreshToken;
       userPayload = session.user;
@@ -276,11 +303,12 @@ export const login = async (req: Request, res: Response): Promise<void> => {
           authenticated = true;
           userPayload = {
             userId: dbUser.id,
+            firebaseUid: dbUser.firebaseUid || undefined,
             email: dbUser.email,
             role: dbUser.role as RoleType,
             tenantId: dbUser.tenantId,
             organizationName: dbUser.organization?.name || "SENSORIUM Sovereign",
-            subscriptionTier: (dbUser.organization?.plan || "free").toLowerCase() as any
+            subscriptionTier: mapPlanToTier(dbUser.organization?.plan)
           };
 
           // Mise à jour de la dernière date de connexion
@@ -323,27 +351,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       refreshToken = refreshData.token;
     }
 
-    // Set Secure HttpOnly cookie for Refresh Token
-    const cookieOptions = getRefreshTokenCookieOptions();
-    res.cookie(REFRESH_TOKEN_COOKIE_NAME, refreshToken, cookieOptions);
-
-    // Set Secure HttpOnly cookie for Access Token
-    res.cookie("sensorium_access_token", accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-      maxAge: 15 * 60 * 1000,
-      path: "/"
-    });
-
-    // Set readable CSRF cookie for client XSRF token header synchronization
-    const csrfToken = generateCsrfToken();
-    res.cookie(CSRF_COOKIE_NAME, csrfToken, {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/"
-    });
+    const csrfToken = issueAuthCookiesAndCsrf(req, res, accessToken, refreshToken);
 
     res.status(200).json({
       success: true,
@@ -370,6 +378,84 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 };
 
 /**
+ * POST /api/v1/auth/demo
+ * Session Démo sandboxée persistée en base avec Pass Démo 10 jours.
+ */
+export const demoLogin = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const requestedRole = (req.body?.role || "admin") as RoleType;
+    const session = await authService.loginWithDemoSession(requestedRole);
+    const csrfToken = issueAuthCookiesAndCsrf(req, res, session.accessToken, session.refreshToken);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        accessToken: session.accessToken,
+        csrfToken,
+        tokenType: "Bearer",
+        expiresIn: "15m",
+        user: session.user
+      },
+      token: session.accessToken,
+      user: session.user
+    });
+  } catch (error: any) {
+    console.error("[auth.controller] Demo login error:", error);
+    res.status(500).json({
+      success: false,
+      error: {
+        code: "DEMO_LOGIN_FAILED",
+        message: error.message || "Impossible d'initialiser la session démo."
+      }
+    });
+  }
+};
+
+/**
+ * POST /api/v1/auth/sync-orbit
+ * Synchronise un jeton Orbit vérifié vers une session /api/v1
+ */
+export const syncOrbitSession = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const authHeader = req.headers.authorization;
+    const headerToken =
+      authHeader && authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] : "";
+    const orbitToken =
+      (typeof req.body?.orbitAccessToken === "string" ? req.body.orbitAccessToken.trim() : "") ||
+      headerToken;
+
+    if (!orbitToken) {
+      res.status(401).json({ success: false, error: "Jeton Orbit manquant." });
+      return;
+    }
+
+    const session = await authService.loginWithOrbitToken(orbitToken);
+    const csrfToken = issueAuthCookiesAndCsrf(req, res, session.accessToken, session.refreshToken);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        accessToken: session.accessToken,
+        csrfToken,
+        tokenType: "Bearer",
+        expiresIn: "15m",
+        user: session.user
+      },
+      token: session.accessToken,
+      user: session.user
+    });
+  } catch (error: any) {
+    res.status(401).json({
+      success: false,
+      error: {
+        code: "ORBIT_SYNC_FAILED",
+        message: error.message || "Impossible de synchroniser la session Orbit."
+      }
+    });
+  }
+};
+
+/**
  * POST /api/v1/auth/refresh (RTR - Refresh Token Rotation with Reuse Detection)
  */
 export const refreshSession = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -390,8 +476,8 @@ export const refreshSession = async (req: AuthenticatedRequest, res: Response): 
     const { payload, familyId, reuseDetected } = verifyAndRotateRefreshToken(incomingRefreshToken);
 
     if (reuseDetected) {
-      // Security Alert: Refresh Token Reuse Detected!
-      res.clearCookie(REFRESH_TOKEN_COOKIE_NAME, getRefreshTokenCookieOptions());
+      res.clearCookie(REFRESH_TOKEN_COOKIE_NAME, getRefreshTokenCookieOptions(req));
+      res.clearCookie("sensorium_access_token", getAccessTokenCookieOptions(req));
       res.status(403).json({
         success: false,
         error: {
@@ -402,41 +488,46 @@ export const refreshSession = async (req: AuthenticatedRequest, res: Response): 
       return;
     }
 
+    // Recharger l'état organisationnel en base pour refléter les mises à niveau d'abonnement récentes
+    let dbUser: any = null;
+    try {
+      dbUser = await rawPrisma.user.findUnique({
+        where: { id: payload.userId },
+        include: { organization: true }
+      });
+    } catch {
+      dbUser = null;
+    }
+
     const userPayload: UserPayload = {
       userId: payload.userId,
-      email: payload.email,
-      role: payload.role,
-      tenantId: payload.tenantId,
-      organizationName: payload.organizationName,
-      subscriptionTier: payload.subscriptionTier || "free"
+      firebaseUid: dbUser?.firebaseUid || payload.firebaseUid,
+      email: dbUser?.email || payload.email,
+      role: (dbUser?.role || payload.role) as RoleType,
+      tenantId: dbUser?.tenantId || payload.tenantId,
+      organizationName: dbUser?.organization?.name || payload.organizationName,
+      subscriptionTier: dbUser?.organization?.plan
+        ? mapPlanToTier(dbUser.organization.plan)
+        : (payload.subscriptionTier || "free")
     };
 
-    // Rotate: generate new access token & new rotating refresh token in same family
     const newAccessToken = signAccessToken(userPayload);
     const { token: newRefreshToken } = signRefreshToken(userPayload, familyId);
-
-    res.cookie(REFRESH_TOKEN_COOKIE_NAME, newRefreshToken, getRefreshTokenCookieOptions());
-
-    // Set Secure HttpOnly cookie for rotated Access Token
-    res.cookie("sensorium_access_token", newAccessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-      maxAge: 15 * 60 * 1000,
-      path: "/"
-    });
+    const csrfToken = issueAuthCookiesAndCsrf(req, res, newAccessToken, newRefreshToken);
 
     res.status(200).json({
       success: true,
       data: {
         accessToken: newAccessToken,
+        csrfToken,
         tokenType: "Bearer",
         expiresIn: "15m",
         user: userPayload
       }
     });
   } catch (err: any) {
-    res.clearCookie(REFRESH_TOKEN_COOKIE_NAME, getRefreshTokenCookieOptions());
+    res.clearCookie(REFRESH_TOKEN_COOKIE_NAME, getRefreshTokenCookieOptions(req));
+    res.clearCookie("sensorium_access_token", getAccessTokenCookieOptions(req));
     res.status(401).json({
       success: false,
       error: {
@@ -461,9 +552,10 @@ export const logout = async (req: AuthenticatedRequest, res: Response): Promise<
     }
   }
 
-  res.clearCookie("sensorium_access_token", { path: "/" });
-  res.clearCookie(REFRESH_TOKEN_COOKIE_NAME, getRefreshTokenCookieOptions());
-  res.clearCookie(CSRF_COOKIE_NAME, { path: "/" });
+  res.clearCookie("sensorium_access_token", { ...getAccessTokenCookieOptions(req), path: "/" });
+  res.clearCookie(REFRESH_TOKEN_COOKIE_NAME, getRefreshTokenCookieOptions(req));
+  res.clearCookie(REFRESH_TOKEN_COOKIE_NAME, { ...getRefreshTokenCookieOptions(req), path: "/api/v1/auth" });
+  res.clearCookie(CSRF_COOKIE_NAME, getCsrfCookieOptions(req));
   res.status(200).json({
     success: true,
     message: "Déconnexion réussie. Session et jetons révoqués."
@@ -475,12 +567,7 @@ export const logout = async (req: AuthenticatedRequest, res: Response): Promise<
  */
 export const getCsrfToken = (req: Request, res: Response): void => {
   const csrfToken = generateCsrfToken();
-  res.cookie(CSRF_COOKIE_NAME, csrfToken, {
-    httpOnly: false,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/"
-  });
+  res.cookie(CSRF_COOKIE_NAME, csrfToken, getCsrfCookieOptions(req));
   res.status(200).json({
     success: true,
     csrfToken
@@ -502,13 +589,22 @@ export const getProfile = async (req: AuthenticatedRequest, res: Response): Prom
 
 /**
  * GET /api/v1/auth/google/url
- * Renvoie l'URL d'autorisation Google OAuth 2.0 (compatible sersonium.cloudindustrie.com)
+ * Renvoie l'URL d'autorisation Google OAuth 2.0
  */
 export const getGoogleAuthUrl = async (req: Request, res: Response): Promise<void> => {
   try {
     const { includeGmail } = req.query;
     const { gmailService } = await import("../services/gmail.service.js");
-    const url = gmailService.getAuthorizationUrl(includeGmail === "true");
+    if (!gmailService.isServerOAuthConfigured()) {
+      res.status(501).json({
+        success: false,
+        code: "GOOGLE_OAUTH_SERVER_NOT_CONFIGURED",
+        error: "OAuth serveur Google non configuré, utilisez la connexion Google directe."
+      });
+      return;
+    }
+    const originBase = resolveRequestOriginBase(req);
+    const url = gmailService.getAuthorizationUrl(includeGmail === "true", undefined, originBase);
     res.status(200).json({ success: true, url });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
@@ -521,59 +617,24 @@ export const getGoogleAuthUrl = async (req: Request, res: Response): Promise<voi
  */
 export const handleGoogleCallback = async (req: Request, res: Response): Promise<void> => {
   const { code, error } = req.query;
+  const originBase = resolveRequestOriginBase(req);
 
   if (error || !code) {
-    res.redirect(`/?auth_error=${encodeURIComponent(String(error || "Authorization code missing"))}`);
+    res.redirect(`${originBase}/?auth_error=${encodeURIComponent(String(error || "Authorization code missing"))}`);
     return;
   }
 
   try {
     const { gmailService } = await import("../services/gmail.service.js");
-    const tokens = await gmailService.exchangeCodeForTokens(String(code));
+    const tokens = await gmailService.exchangeCodeForTokens(String(code), originBase);
     const googleProfile = await gmailService.getUserProfile(tokens.access_token);
 
-    // Payload de session utilisateur Sensorium
-    const userPayload: UserPayload = {
-      userId: `google_${googleProfile.id}`,
-      email: googleProfile.email,
-      role: "admin", // Rôle par défaut
-      tenantId: "tenant_enterprise_cloudindustrie",
-      organizationName: "Cloud Industrie - SENSORIUM",
-      subscriptionTier: "enterprise"
-    };
+    const session = await authService.loginWithGoogleProfile(googleProfile);
+    issueAuthCookiesAndCsrf(req, res, session.accessToken, session.refreshToken);
 
-    const accessToken = signAccessToken(userPayload);
-    const refreshData = signRefreshToken(userPayload);
-
-    // Configuration des cookies de session
-    const cookieOptions = getRefreshTokenCookieOptions();
-    res.cookie(REFRESH_TOKEN_COOKIE_NAME, refreshData.token, cookieOptions);
-
-    // Set Secure HttpOnly cookie for Access Token
-    res.cookie("sensorium_access_token", accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-      maxAge: 15 * 60 * 1000,
-      path: "/"
-    });
-
-    const csrfToken = generateCsrfToken();
-    res.cookie(CSRF_COOKIE_NAME, csrfToken, {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/"
-    });
-
-    // Redirection vers le dashboard Sensorium avec le token
-    const redirectBase = process.env.NODE_ENV === "production"
-      ? "https://sersonium.cloudindustrie.com"
-      : (process.env.APP_URL || "http://localhost:3000");
-
-    res.redirect(`${redirectBase}/?access_token=${accessToken}&auth_provider=google`);
+    res.redirect(`${originBase}/?access_token=${encodeURIComponent(session.accessToken)}&auth_provider=google`);
   } catch (err: any) {
-    res.redirect(`/?auth_error=${encodeURIComponent(err.message)}`);
+    res.redirect(`${originBase}/?auth_error=${encodeURIComponent(err.message)}`);
   }
 };
 

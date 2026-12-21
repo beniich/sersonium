@@ -32,6 +32,8 @@ export type AgentIconKey =
   | 'network'
   | 'server';
 
+export type AiProvider = 'gemini' | 'ollama' | 'openai-compatible';
+
 export type Agent = {
   id: string;
   name: string;
@@ -40,6 +42,8 @@ export type Agent = {
   description: string;
   status: AgentStatus;
   platform?: string;
+  provider?: AiProvider;
+  model?: string;
 };
 
 export type GroupPosition =
@@ -59,70 +63,69 @@ export type Group = {
 
 export type StatusFilter = 'all' | 'active' | 'idle' | 'running' | 'success' | 'error' | 'highlighted';
 
-export type ReflectionStep = {
-  phase: 'observation' | 'correlation' | 'risk' | 'recommendation';
+export type StudioAttachmentFormat = 'pdf' | 'docx' | 'txt' | 'csv';
+
+export type StudioAttachment = {
+  id: string;
+  name: string;
+  format: StudioAttachmentFormat;
+  mimeType: string;
+  sizeBytes: number;
+  extractedText?: string;
+  base64Data?: string;
+  previewSnippet?: string;
+};
+
+export type StudioReasoningStep = {
+  id: string;
   title: string;
   detail: string;
+  status: 'completed' | 'active' | 'pending';
 };
 
-export type ServiceReflection = {
-  serviceId?: string;
-  serviceName?: string;
-  scopeType?: 'service' | 'rubrique' | 'cluster' | 'global';
-  criticalityScore?: number;
-  impactedWorkflows?: string[];
-  summary: string;
-  rootCause?: string;
-  confidenceScore: number;
-  engine: 'gemini' | 'deterministic-sre';
-  generatedAt: string;
-  steps: ReflectionStep[];
+export type StudioArtifactKeyValue = {
+  label: string;
+  value: string;
 };
 
-export type OperationalActionPriority = 'P1' | 'P2' | 'P3';
-
-export type OperationalActionType =
-  | 'activate_standby'
-  | 'recover_agent'
-  | 'enforce_zero_trust'
-  | 'configure_ai_secret'
-  | 'latency_probe';
-
-export type OperationalCheckSummary = {
-  serverProbes: { healthy: number; total: number; ok: boolean };
-  linkedAgents: { healthy: number; total: number; erroredAgentIds: string[]; ok: boolean };
-  aiCopilotReady: { configured: boolean; ok: boolean };
-  zeroTrustReady: { enforced: boolean; wafMode: 'blocking' | 'monitoring'; ok: boolean };
-};
-
-export type OperationalActionStep = {
+export type StudioArtifactSection = {
   id: string;
-  priority: OperationalActionPriority;
-  type: OperationalActionType;
-  serviceId?: string;
-  serviceName?: string;
-  rubriqueId?: string;
-  rubriqueTitle?: string;
-  linkedAgentId?: string;
-  status: 'pending' | 'completed' | 'blocked';
-  autoExecutable: boolean;
-  title: string;
-  diagnosis: string;
-  requiredCheck: string;
+  heading: string;
+  kind: 'keyValues' | 'paragraph' | 'bullets' | 'table';
+  content?: string;
+  items?: string[];
+  keyValues?: StudioArtifactKeyValue[];
+  table?: {
+    headers: string[];
+    rows: string[][];
+  };
 };
 
-export type OperationalActionPlan = {
-  tenantId: string;
-  generatedAt: string;
-  totalServices: number;
-  onlineServices: number;
-  degradedServices: number;
-  standbyServices: number;
-  operationalPct: number;
-  checks: OperationalCheckSummary;
-  steps: OperationalActionStep[];
-  aiSummary?: string;
-  aiEngine?: 'gemini' | 'deterministic-sre';
+export type StudioArtifactDocument = {
+  id: string;
+  tabTitle: string;
+  docTitle: string;
+  docType: 'DOCX' | 'PDF' | 'REPORT';
+  headerMeta?: {
+    organization?: string;
+    department?: string;
+    reference?: string;
+    subtitle?: string;
+  };
+  sections: StudioArtifactSection[];
+  updatedAt: string;
+};
+
+export type StudioConversationMessage = {
+  id: string;
+  role: 'user' | 'agent';
+  content: string;
+  timestamp: string;
+  attachments?: StudioAttachment[];
+  reasoningSteps?: StudioReasoningStep[];
+  executedCommandsCount?: number;
+  generatedFilesCount?: number;
+  artifactIds?: string[];
 };
 
 export type RunRecord = {
@@ -140,71 +143,12 @@ export type RunRecord = {
   deliverables?: string[];
   nextActions?: string[];
   model?: string;
-  reflection?: ServiceReflection;
-  studioSessionId?: string;
   workflowId?: string;
-};
-
-export type StudioFileType = 'pdf' | 'docx' | 'txt' | 'csv';
-
-export type StudioAttachment = {
-  id: string;
-  name: string;
-  fileType: StudioFileType;
-  mimeType: string;
-  sizeBytes: number;
-  extractedText?: string;
-  base64Data?: string;
-};
-
-export type StudioReasoningStep = {
-  title: string;
-  detail: string;
-  status: 'done' | 'active' | 'pending';
-};
-
-export type StudioArtifactSection = {
-  type: 'key_value' | 'paragraph' | 'bullets' | 'table';
-  heading: string;
-  body?: string;
-  items?: string[];
-  pairs?: Array<{ label: string; value: string }>;
-  columns?: string[];
-  rows?: string[][];
-};
-
-export type StudioArtifact = {
-  id: string;
-  tabTitle: string;
-  documentTitle: string;
-  organizationHeader?: string;
-  subtitle?: string;
-  badge?: string;
-  sections: StudioArtifactSection[];
-};
-
-export type StudioMessage = {
-  id: string;
-  role: 'user' | 'assistant';
-  timestamp: string;
-  content: string;
-  attachments?: Array<Pick<StudioAttachment, 'id' | 'name' | 'fileType' | 'sizeBytes'>>;
+  attachments?: StudioAttachment[];
   reasoningSteps?: StudioReasoningStep[];
-  executedCommands?: string[];
-  deliverablesCount?: number;
-};
-
-export type StudioSession = {
-  id: string;
-  agentId: string;
-  agentName: string;
-  groupId: string;
-  groupTitle: string;
-  createdAt: string;
-  updatedAt: string;
-  attachments: Array<Pick<StudioAttachment, 'id' | 'name' | 'fileType' | 'sizeBytes'>>;
-  messages: StudioMessage[];
-  artifacts: StudioArtifact[];
+  executedCommandsCount?: number;
+  artifacts?: StudioArtifactDocument[];
+  conversation?: StudioConversationMessage[];
 };
 
 export type OrchestratorStats = {
@@ -221,16 +165,7 @@ export type OrchestratorStats = {
 
 export type WorkflowStatus = 'active' | 'paused' | 'draft';
 
-export type WorkflowIconKey =
-  | 'invoice'
-  | 'user'
-  | 'shield'
-  | 'calendar'
-  | 'wallet'
-  | 'spark'
-  | 'payroll'
-  | 'activity'
-  | 'cpu';
+export type WorkflowIconKey = 'invoice' | 'user' | 'shield' | 'calendar' | 'wallet' | 'spark';
 
 export type WorkflowItem = {
   id: string;
@@ -244,7 +179,6 @@ export type WorkflowItem = {
   icon: WorkflowIconKey;
   sparkline: number[];
   linkedAgentId: string;
-  agentId?: string;
   description: string;
   runsCount: number;
 };
@@ -256,12 +190,11 @@ export type ApprovalItem = {
   title: string;
   subtitle: string;
   ageLabel: string;
+  createdAt?: string;
   locked?: boolean;
   status: ApprovalStatus;
   decidedAt?: string;
-  createdAt?: string;
   workflowId?: string;
-  agentId?: string;
 };
 
 export type TimeframeOption = 'today' | '7d' | '30d';
@@ -269,11 +202,8 @@ export type TimeframeOption = 'today' | '7d' | '30d';
 export type WorkspaceView =
   | 'overview'
   | 'orbit'
-  | 'studio'
   | 'claims'
   | 'cafm-settings'
-  | 'inventory'
-  | 'inventory-settings'
   | 'workflows'
   | 'approvals'
   | 'history'
@@ -281,7 +211,9 @@ export type WorkspaceView =
   | 'users'
   | 'profile'
   | 'vitrine'
-  | 'calculator';
+  | 'calculator'
+  | 'inventory'
+  | 'inventory-settings';
 
 export type SensoriumRubriqueIconKey =
   | 'globe'

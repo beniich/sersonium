@@ -1,25 +1,33 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, Type, type Part } from '@google/genai';
 import type {
   Agent,
   Group,
-  ServiceReflection,
-  StudioArtifact,
+  StudioArtifactDocument,
   StudioArtifactSection,
   StudioAttachment,
-  StudioMessage,
+  StudioAttachmentFormat,
   StudioReasoningStep,
-} from '../../src/types/agent.ts';
+} from '../../src/types/agent';
+import { isProductionEnv } from './config/security';
 
 export const ACTIVE_MODEL = 'gemini-4-hydrogen';
+
+const ALLOWED_FORMATS = new Set<StudioAttachmentFormat>(['pdf', 'docx', 'txt', 'csv']);
+const MAX_ATTACHMENTS_PER_REQUEST = 6;
+const MAX_PDF_BASE64_CHARS = 4_200_000; // ~3 MB binary PDF
+const MAX_EXTRACTED_TEXT_CHARS = 28_000;
 
 export type AgentExecutionSuccess = {
   ok: true;
   model: string;
   durationMs: number;
   summary: string;
+  assistantReply: string;
   deliverables: string[];
   nextActions: string[];
-  reflection?: ServiceReflection;
+  reasoningSteps: StudioReasoningStep[];
+  executedCommandsCount: number;
+  artifacts: StudioArtifactDocument[];
 };
 
 export type AgentExecutionFailure = {
@@ -35,7 +43,10 @@ function isConfiguredApiKey(key: string | undefined): key is string {
   return Boolean(key && key.trim().length > 0 && key.trim() !== 'MY_GEMINI_API_KEY');
 }
 
-function extractReadableError(err: unknown): string {
+function extractReadableError(err: unknown, statusCode = 502): string {
+  if (isProductionEnv() && statusCode >= 500) {
+    return 'AI agent service temporarily unavailable.';
+  }
   const raw = err instanceof Error ? err.message : String(err);
   try {
     const parsed = JSON.parse(raw) as { error?: { message?: string } };
@@ -68,10 +79,302 @@ function isRetryableStatus(statusCode: number): boolean {
   return statusCode === 429 || statusCode === 503 || statusCode === 504;
 }
 
+export function sanitizeStudioAttachments(raw: unknown): {
+  attachments: StudioAttachment[];
+  persistedAttachments: StudioAttachment[];
+} {
+  if (!Array.isArray(raw)) {
+    return { attachments: [], persistedAttachments: [] };
+  }
+
+  const attachments: StudioAttachment[] = [];
+  const persistedAttachments: StudioAttachment[] = [];
+
+  for (const item of raw.slice(0, MAX_ATTACHMENTS_PER_REQUEST)) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const rawFormat = typeof obj.format === 'string' ? obj.format.toLowerCase() : '';
+    if (!ALLOWED_FORMATS.has(rawFormat as StudioAttachmentFormat)) continue;
+
+    const format = rawFormat as StudioAttachmentFormat;
+    const rawName = typeof obj.name === 'string' ? obj.name : `document.${format}`;
+    const safeName = rawName.replace(/[^a-zA-Z0-9._\- ()[\]]+/g, '_').trim().slice(0, 140) || `document.${format}`;
+    const id =
+      typeof obj.id === 'string' && obj.id.trim().length > 0
+        ? obj.id.trim().slice(0, 64)
+        : `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const sizeBytes =
+      typeof obj.sizeBytes === 'number' && Number.isFinite(obj.sizeBytes) && obj.sizeBytes >= 0
+        ? Math.round(obj.sizeBytes)
+        : 0;
+    const mimeType =
+      typeof obj.mimeType === 'string' && obj.mimeType.trim().length > 0
+        ? obj.mimeType.trim().slice(0, 120)
+        : format === 'pdf'
+          ? 'application/pdf'
+          : format === 'docx'
+            ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            : format === 'csv'
+              ? 'text/csv'
+              : 'text/plain';
+
+    const extractedText =
+      typeof obj.extractedText === 'string'
+        ? obj.extractedText.slice(0, MAX_EXTRACTED_TEXT_CHARS)
+        : undefined;
+
+    const base64Data =
+      format === 'pdf' &&
+      typeof obj.base64Data === 'string' &&
+      obj.base64Data.length > 0 &&
+      obj.base64Data.length <= MAX_PDF_BASE64_CHARS
+        ? obj.base64Data.replace(/^data:application\/pdf;base64,/i, '')
+        : undefined;
+
+    const previewSnippet =
+      typeof obj.previewSnippet === 'string'
+        ? obj.previewSnippet.slice(0, 400)
+        : extractedText
+          ? extractedText.slice(0, 260)
+          : undefined;
+
+    attachments.push({
+      id,
+      name: safeName,
+      format,
+      mimeType,
+      sizeBytes,
+      extractedText,
+      base64Data,
+      previewSnippet,
+    });
+
+    // Never persist multi-megabyte base64 blobs inside orchestrator-store.json
+    persistedAttachments.push({
+      id,
+      name: safeName,
+      format,
+      mimeType,
+      sizeBytes,
+      extractedText: extractedText ? extractedText.slice(0, 8_000) : undefined,
+      previewSnippet,
+    });
+  }
+
+  return { attachments, persistedAttachments };
+}
+
+type RawGeminiSection = {
+  heading?: string;
+  kind?: string;
+  content?: string;
+  items?: string[];
+  keyValues?: Array<{ label?: string; value?: string }>;
+  tableHeaders?: string[];
+  tableRows?: string[][];
+};
+
+type RawGeminiArtifact = {
+  tabTitle?: string;
+  docTitle?: string;
+  docType?: string;
+  organization?: string;
+  department?: string;
+  reference?: string;
+  subtitle?: string;
+  sections?: RawGeminiSection[];
+};
+
+function normalizeArtifacts(
+  rawArtifacts: unknown,
+  fallback: {
+    agent: Agent;
+    group: Group;
+    summary: string;
+    deliverables: string[];
+    nextActions: string[];
+  }
+): StudioArtifactDocument[] {
+  const nowIso = new Date().toISOString();
+  const normalized: StudioArtifactDocument[] = [];
+
+  if (Array.isArray(rawArtifacts)) {
+    rawArtifacts.slice(0, 6).forEach((rawItem, idx) => {
+      if (!rawItem || typeof rawItem !== 'object') return;
+      const item = rawItem as RawGeminiArtifact;
+      const tabTitle =
+        typeof item.tabTitle === 'string' && item.tabTitle.trim().length > 0
+          ? item.tabTitle.trim().slice(0, 60)
+          : `Livrable_${idx + 1}`;
+      const docTitle =
+        typeof item.docTitle === 'string' && item.docTitle.trim().length > 0
+          ? item.docTitle.trim().slice(0, 140)
+          : tabTitle.replace(/_/g, ' ').toUpperCase();
+      const rawDocType = typeof item.docType === 'string' ? item.docType.toUpperCase() : 'DOCX';
+      const docType: StudioArtifactDocument['docType'] =
+        rawDocType === 'PDF' ? 'PDF' : rawDocType === 'REPORT' ? 'REPORT' : 'DOCX';
+
+      const sections: StudioArtifactSection[] = [];
+      if (Array.isArray(item.sections)) {
+        item.sections.forEach((sec, sIdx) => {
+          if (!sec || typeof sec !== 'object') return;
+          const heading =
+            typeof sec.heading === 'string' && sec.heading.trim().length > 0
+              ? sec.heading.trim().slice(0, 140)
+              : `${sIdx + 1}. SECTION`;
+
+          const keyValues = Array.isArray(sec.keyValues)
+            ? sec.keyValues
+                .filter(
+                  (kv): kv is { label: string; value: string } =>
+                    Boolean(kv && typeof kv.label === 'string' && typeof kv.value === 'string')
+                )
+                .map((kv) => ({
+                  label: kv.label.trim().slice(0, 100),
+                  value: kv.value.trim().slice(0, 600),
+                }))
+            : [];
+
+          const tableHeaders = Array.isArray(sec.tableHeaders)
+            ? sec.tableHeaders.filter((h): h is string => typeof h === 'string' && h.trim().length > 0)
+            : [];
+          const tableRows = Array.isArray(sec.tableRows)
+            ? sec.tableRows
+                .filter((row): row is string[] => Array.isArray(row))
+                .map((row) => row.map((cell) => (typeof cell === 'string' ? cell : String(cell ?? ''))))
+            : [];
+
+          const items = Array.isArray(sec.items)
+            ? sec.items.filter((i): i is string => typeof i === 'string' && i.trim().length > 0)
+            : [];
+
+          const content = typeof sec.content === 'string' ? sec.content.trim() : '';
+
+          let kind: StudioArtifactSection['kind'] = 'paragraph';
+          if (tableHeaders.length > 0 && tableRows.length > 0) {
+            kind = 'table';
+          } else if (keyValues.length > 0) {
+            kind = 'keyValues';
+          } else if (items.length > 0) {
+            kind = 'bullets';
+          } else if (sec.kind === 'keyValues' || sec.kind === 'table' || sec.kind === 'bullets') {
+            kind = sec.kind;
+          }
+
+          sections.push({
+            id: `sec-${idx}-${sIdx}`,
+            heading,
+            kind,
+            content: content || undefined,
+            items: items.length > 0 ? items : undefined,
+            keyValues: keyValues.length > 0 ? keyValues : undefined,
+            table:
+              tableHeaders.length > 0 && tableRows.length > 0
+                ? { headers: tableHeaders, rows: tableRows }
+                : undefined,
+          });
+        });
+      }
+
+      if (sections.length === 0) {
+        sections.push({
+          id: `sec-${idx}-0`,
+          heading: '1. OPERATIONAL SUMMARY',
+          kind: 'paragraph',
+          content: fallback.summary,
+        });
+      }
+
+      normalized.push({
+        id: `art-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+        tabTitle,
+        docTitle,
+        docType,
+        headerMeta: {
+          organization:
+            typeof item.organization === 'string' && item.organization.trim()
+              ? item.organization.trim().slice(0, 140)
+              : 'SENSORIUM CAFM · AGENT ORBIT',
+          department:
+            typeof item.department === 'string' && item.department.trim()
+              ? item.department.trim().slice(0, 140)
+              : `${fallback.group.title} · ${fallback.agent.name}`,
+          reference:
+            typeof item.reference === 'string' && item.reference.trim()
+              ? item.reference.trim().slice(0, 120)
+              : undefined,
+          subtitle:
+            typeof item.subtitle === 'string' && item.subtitle.trim()
+              ? item.subtitle.trim().slice(0, 180)
+              : undefined,
+        },
+        sections,
+        updatedAt: nowIso,
+      });
+    });
+  }
+
+  if (normalized.length > 0) {
+    return normalized;
+  }
+
+  // Deterministic fallback multi-tab artifact if Gemini returns empty artifacts array
+  return [
+    {
+      id: `art-synth-${Date.now()}`,
+      tabTitle: `Summary_${fallback.agent.name.replace(/[^a-zA-Z0-9]+/g, '_').slice(0, 22)}`,
+      docTitle: `EXECUTION REPORT · ${fallback.agent.name.toUpperCase()}`,
+      docType: 'DOCX',
+      headerMeta: {
+        organization: 'SENSORIUM CAFM · AGENT ORBIT ORCHESTRATION',
+        department: `Team ${fallback.group.title}`,
+        subtitle: fallback.agent.description,
+      },
+      sections: [
+        {
+          id: 'sec-fb-1',
+          heading: '1. IDENTIFICATION & CONCLUSION',
+          kind: 'keyValues',
+          keyValues: [
+            { label: 'Agent Executed', value: fallback.agent.name },
+            { label: 'Workflow Pillar', value: fallback.group.title },
+            { label: 'AI Model', value: ACTIVE_MODEL },
+            { label: 'Executive Summary', value: fallback.summary },
+          ],
+        },
+        ...(fallback.deliverables.length > 0
+          ? [
+              {
+                id: 'sec-fb-2',
+                heading: '2. DELIVERABLES PRODUCED',
+                kind: 'bullets' as const,
+                items: fallback.deliverables,
+              },
+            ]
+          : []),
+        ...(fallback.nextActions.length > 0
+          ? [
+              {
+                id: 'sec-fb-3',
+                heading: '3. RECOMMENDED ACTIONS',
+                kind: 'bullets' as const,
+                items: fallback.nextActions,
+              },
+            ]
+          : []),
+      ],
+      updatedAt: nowIso,
+    },
+  ];
+}
+
 export async function runAgentWithGemini(params: {
   agent: Agent;
   group: Group;
   userBrief?: string;
+  attachments?: StudioAttachment[];
+  conversationHistory?: Array<{ role: 'user' | 'agent'; content: string }>;
+  existingArtifacts?: StudioArtifactDocument[];
 }): Promise<AgentExecutionOutput> {
   const startedAt = Date.now();
   const apiKey = process.env.GEMINI_API_KEY;
@@ -95,19 +398,81 @@ export async function runAgentWithGemini(params: {
     },
   });
 
-  const cleanBrief = (params.userBrief ?? '').trim().slice(0, 1500);
+  const cleanBrief = (params.userBrief ?? '').trim().slice(0, 6000);
+  const attachments = params.attachments ?? [];
+  const history = (params.conversationHistory ?? []).slice(-10);
+  const existingArtifacts = (params.existingArtifacts ?? []).slice(0, 6);
+
   const systemInstruction = [
-    `You are "${params.agent.name}", a specialized production AI agent in the "${params.group.title}" workflow stage${
+    `You are "${params.agent.name}", a specialized production AI agent in the "${params.group.title}" workflow pillar${
       params.agent.platform ? ` (channel/tool: ${params.agent.platform})` : ''
     }.`,
     `Mission: ${params.agent.description}`,
-    'Produce concise, actionable, production-grade deliverables tailored to the user brief (or an immediate high-value baseline run if no brief was provided).',
-    'Keep summary to 1-2 crisp sentences, deliverables to 3 concrete outputs, and nextActions to 2 follow-up steps for downstream agents in the loop.',
+    'You operate inside a split-pane AI Document Studio:',
+    '- Left pane shows your reasoning steps, executed checks, and conversational answer.',
+    '- Right pane renders 1 to 3 multi-tab structured documents (`artifacts`) ready for zoom inspection and DOCX/PDF export.',
+    'Rules:',
+    '1. Match the language of the user prompt (e.g., respond in French if the user writes in French, otherwise English).',
+    '2. If files (PDF, DOCX, TXT, CSV) are attached, thoroughly analyze their actual content, clauses, figures, tables, and requirements.',
+    '3. Provide 3 to 5 crisp `reasoningSteps` detailing how you inspected the inputs and structured the deliverables.',
+    '4. Produce rich, realistic, well-structured `artifacts` with clear `tabTitle` (short filename-style tab like `Executive_Summary`, `Cost_Breakdown`, `Action_Checklist`), `docTitle`, optional `headerMeta` (`organization`, `department`, `reference`, `subtitle`), and structured `sections` (using `keyValues` for structured metadata, `tableHeaders`/`tableRows` for quantitative schedules/estimates, `bullets` for checklists/clauses, and `content` for narrative analysis).',
+    '5. When existing artifacts and conversation history are provided, preserve or refine relevant tabs based on the follow-up request.',
   ].join('\n');
 
-  const prompt = cleanBrief
-    ? `Execute workflow for brief:\n${cleanBrief}`
-    : `Run your standard production cycle for the ${params.group.title} stage and generate ready-to-use outputs.`;
+  const parts: Part[] = [];
+
+  if (existingArtifacts.length > 0) {
+    const artifactDigest = existingArtifacts
+      .map(
+        (a) =>
+          `Tab "${a.tabTitle}" (${a.docTitle}): ${a.sections
+            .map((s) => s.heading)
+            .join(', ')}`
+      )
+      .join('\n');
+    parts.push({
+      text: `Existing workspace deliverable tabs:\n${artifactDigest}`,
+    });
+  }
+
+  if (history.length > 0) {
+    const historyBlock = history
+      .map((m) => `${m.role === 'user' ? 'User' : 'Agent'}: ${m.content.slice(0, 1200)}`)
+      .join('\n');
+    parts.push({
+      text: `Previous conversation turns:\n${historyBlock}`,
+    });
+  }
+
+  for (const att of attachments) {
+    if (att.format === 'pdf' && att.base64Data) {
+      parts.push({
+        text: `Attached PDF file: "${att.name}" (${Math.round(att.sizeBytes / 1024)} KB). Inspect its pages thoroughly.`,
+      });
+      parts.push({
+        inlineData: {
+          mimeType: 'application/pdf',
+          data: att.base64Data,
+        },
+      });
+    } else if (att.extractedText) {
+      parts.push({
+        text: `Attached ${att.format.toUpperCase()} file "${att.name}":\n---\n${att.extractedText}\n---`,
+      });
+    } else {
+      parts.push({
+        text: `Attached ${att.format.toUpperCase()} file: "${att.name}" (${att.sizeBytes} bytes).`,
+      });
+    }
+  }
+
+  const promptText = cleanBrief
+    ? `Execute request:\n${cleanBrief}`
+    : attachments.length > 0
+      ? `Analyze the attached ${attachments.length} file(s) for the ${params.group.title} stage and generate complete multi-tab deliverables.`
+      : `Run your standard production cycle for the ${params.group.title} stage and generate structured multi-tab deliverables.`;
+
+  parts.push({ text: promptText });
 
   const maxAttempts = 2;
   let lastError: unknown = null;
@@ -116,7 +481,7 @@ export async function runAgentWithGemini(params: {
     try {
       const response = await ai.models.generateContent({
         model: ACTIVE_MODEL,
-        contents: prompt,
+        contents: [{ role: 'user', parts }],
         config: {
           systemInstruction,
           responseMimeType: 'application/json',
@@ -125,20 +490,102 @@ export async function runAgentWithGemini(params: {
             properties: {
               summary: {
                 type: Type.STRING,
-                description: 'Concise 1-2 sentence summary of what the agent produced.',
+                description: 'Concise 1-2 sentence executive summary of the run.',
+              },
+              assistantReply: {
+                type: Type.STRING,
+                description: 'Clear conversational response explaining what was analyzed and produced.',
+              },
+              executedCommandsCount: {
+                type: Type.INTEGER,
+                description: 'Number of analysis steps or checks executed (between 2 and 8).',
+              },
+              reasoningSteps: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    detail: { type: Type.STRING },
+                  },
+                  required: ['title', 'detail'],
+                },
+                description: '3 to 5 concrete reasoning & execution trace steps.',
               },
               deliverables: {
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
-                description: 'Three concrete deliverables generated during this run.',
+                description: 'Three concise deliverable summary lines.',
               },
               nextActions: {
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
-                description: 'Two recommended next handoff steps in the agent loop.',
+                description: 'Two recommended next handoff actions.',
+              },
+              artifacts: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    tabTitle: { type: Type.STRING },
+                    docTitle: { type: Type.STRING },
+                    docType: { type: Type.STRING },
+                    organization: { type: Type.STRING },
+                    department: { type: Type.STRING },
+                    reference: { type: Type.STRING },
+                    subtitle: { type: Type.STRING },
+                    sections: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          heading: { type: Type.STRING },
+                          kind: { type: Type.STRING },
+                          content: { type: Type.STRING },
+                          items: {
+                            type: Type.ARRAY,
+                            items: { type: Type.STRING },
+                          },
+                          keyValues: {
+                            type: Type.ARRAY,
+                            items: {
+                              type: Type.OBJECT,
+                              properties: {
+                                label: { type: Type.STRING },
+                                value: { type: Type.STRING },
+                              },
+                              required: ['label', 'value'],
+                            },
+                          },
+                          tableHeaders: {
+                            type: Type.ARRAY,
+                            items: { type: Type.STRING },
+                          },
+                          tableRows: {
+                            type: Type.ARRAY,
+                            items: {
+                              type: Type.ARRAY,
+                              items: { type: Type.STRING },
+                            },
+                          },
+                        },
+                        required: ['heading', 'kind'],
+                      },
+                    },
+                  },
+                  required: ['tabTitle', 'docTitle', 'sections'],
+                },
+                description: '1 to 3 rich multi-tab document deliverables.',
               },
             },
-            required: ['summary', 'deliverables', 'nextActions'],
+            required: [
+              'summary',
+              'assistantReply',
+              'reasoningSteps',
+              'deliverables',
+              'nextActions',
+              'artifacts',
+            ],
           },
         },
       });
@@ -146,14 +593,22 @@ export async function runAgentWithGemini(params: {
       const rawText = (response.text ?? '{}').trim();
       const parsed = JSON.parse(rawText) as {
         summary?: string;
+        assistantReply?: string;
+        executedCommandsCount?: number;
+        reasoningSteps?: Array<{ title?: string; detail?: string }>;
         deliverables?: string[];
         nextActions?: string[];
+        artifacts?: unknown;
       };
 
       const summary =
         typeof parsed.summary === 'string' && parsed.summary.trim().length > 0
           ? parsed.summary.trim()
           : `Completed "${params.agent.name}" workflow.`;
+      const assistantReply =
+        typeof parsed.assistantReply === 'string' && parsed.assistantReply.trim().length > 0
+          ? parsed.assistantReply.trim()
+          : summary;
       const deliverables = Array.isArray(parsed.deliverables)
         ? parsed.deliverables.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
         : [];
@@ -161,47 +616,63 @@ export async function runAgentWithGemini(params: {
         ? parsed.nextActions.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
         : [];
 
-      const durationMs = Math.max(1, Date.now() - startedAt);
-      const reflection: ServiceReflection = {
-        serviceId: params.agent.id,
-        serviceName: params.agent.name,
-        generatedAt: new Date().toISOString(),
-        engine: 'gemini',
-        confidenceScore: 92,
+      const reasoningSteps: StudioReasoningStep[] = Array.isArray(parsed.reasoningSteps)
+        ? parsed.reasoningSteps
+            .filter(
+              (s): s is { title: string; detail: string } =>
+                Boolean(s && typeof s.title === 'string' && typeof s.detail === 'string')
+            )
+            .slice(0, 8)
+            .map((s, idx) => ({
+              id: `step-${Date.now()}-${idx}`,
+              title: s.title.trim(),
+              detail: s.detail.trim(),
+              status: 'completed' as const,
+            }))
+        : [
+            {
+              id: `step-${Date.now()}-0`,
+              title: 'Context & file ingestion',
+              detail:
+                attachments.length > 0
+                  ? `Analyzed ${attachments.length} attached source document(s).`
+                  : `Loaded ${params.agent.name} domain configuration.`,
+              status: 'completed',
+            },
+            {
+              id: `step-${Date.now()}-1`,
+              title: 'Structured deliverable synthesis',
+              detail: summary,
+              status: 'completed',
+            },
+          ];
+
+      const executedCommandsCount =
+        typeof parsed.executedCommandsCount === 'number' &&
+        Number.isFinite(parsed.executedCommandsCount) &&
+        parsed.executedCommandsCount > 0
+          ? Math.min(20, Math.round(parsed.executedCommandsCount))
+          : Math.max(2, reasoningSteps.length);
+
+      const artifacts = normalizeArtifacts(parsed.artifacts, {
+        agent: params.agent,
+        group: params.group,
         summary,
-        rootCause: `Exécution orchestrée de ${params.agent.name} (${params.group.title}) sur ${ACTIVE_MODEL} en ${durationMs} ms.`,
-        steps: [
-          {
-            phase: 'observation',
-            title: 'Contexte agent & objectif',
-            detail: `${params.agent.name} — ${params.agent.description}. ${deliverables.length} livrable(s) produit(s).`,
-          },
-          {
-            phase: 'correlation',
-            title: 'Corrélation multi-agents',
-            detail: `Pôle ${params.group.title} (${params.group.agents.length} agents) : ${summary}`,
-          },
-          {
-            phase: 'risk',
-            title: 'Vérification de conformité',
-            detail: `Latence d'inférence ${durationMs} ms — sortie JSON validée selon le schéma Orbit.`,
-          },
-          {
-            phase: 'recommendation',
-            title: 'Prochaine étape recommandée',
-            detail: nextActions[0] ?? 'Valider les livrables et poursuivre la boucle d’orchestration.',
-          },
-        ],
-      };
+        deliverables,
+        nextActions,
+      });
 
       return {
         ok: true,
         model: ACTIVE_MODEL,
-        durationMs,
+        durationMs: Math.max(1, Date.now() - startedAt),
         summary,
+        assistantReply,
         deliverables,
         nextActions,
-        reflection,
+        reasoningSteps,
+        executedCommandsCount,
+        artifacts,
       };
     } catch (err) {
       lastError = err;
@@ -214,7 +685,7 @@ export async function runAgentWithGemini(params: {
         ok: false,
         statusCode,
         durationMs: Math.max(1, Date.now() - startedAt),
-        error: extractReadableError(err),
+        error: extractReadableError(err, statusCode),
       };
     }
   }
@@ -223,443 +694,312 @@ export async function runAgentWithGemini(params: {
     ok: false,
     statusCode: 502,
     durationMs: Math.max(1, Date.now() - startedAt),
-    error: lastError ? extractReadableError(lastError) : 'Agent execution failed.',
+    error: lastError ? extractReadableError(lastError, 502) : 'Agent execution failed.',
   };
 }
 
-export type AgentStudioSuccess = {
-  ok: true;
-  model: string;
-  durationMs: number;
-  reply: string;
-  reasoningSteps: StudioReasoningStep[];
-  executedCommands: string[];
-  artifacts: StudioArtifact[];
-  engine: 'gemini' | 'deterministic-sre';
-};
-
-function normalizeArtifacts(raw: unknown, agentName: string): StudioArtifact[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .slice(0, 8)
-    .map((item, idx): StudioArtifact | null => {
-      if (!item || typeof item !== 'object') return null;
-      const obj = item as Record<string, unknown>;
-      const tabTitle =
-        typeof obj.tabTitle === 'string' && obj.tabTitle.trim()
-          ? obj.tabTitle.trim().slice(0, 60)
-          : `Livrable ${idx + 1}`;
-      const documentTitle =
-        typeof obj.documentTitle === 'string' && obj.documentTitle.trim()
-          ? obj.documentTitle.trim().slice(0, 140)
-          : tabTitle;
-      const organizationHeader =
-        typeof obj.organizationHeader === 'string' && obj.organizationHeader.trim()
-          ? obj.organizationHeader.trim().slice(0, 120)
-          : `SENSORIUM · ${agentName}`;
-      const subtitle =
-        typeof obj.subtitle === 'string' && obj.subtitle.trim()
-          ? obj.subtitle.trim().slice(0, 200)
-          : undefined;
-      const badge =
-        typeof obj.badge === 'string' && obj.badge.trim()
-          ? obj.badge.trim().slice(0, 32)
-          : 'Document';
-
-      const sections: StudioArtifactSection[] = Array.isArray(obj.sections)
-        ? obj.sections
-            .slice(0, 14)
-            .map((sec): StudioArtifactSection | null => {
-              if (!sec || typeof sec !== 'object') return null;
-              const s = sec as Record<string, unknown>;
-              const rawType = typeof s.type === 'string' ? s.type : 'paragraph';
-              const type: StudioArtifactSection['type'] =
-                rawType === 'key_value' ||
-                rawType === 'bullets' ||
-                rawType === 'table' ||
-                rawType === 'paragraph'
-                  ? rawType
-                  : 'paragraph';
-              const heading =
-                typeof s.heading === 'string' && s.heading.trim()
-                  ? s.heading.trim().slice(0, 120)
-                  : 'Section';
-              const body =
-                typeof s.body === 'string' ? s.body.trim().slice(0, 4000) : undefined;
-              const items = Array.isArray(s.items)
-                ? s.items
-                    .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
-                    .slice(0, 25)
-                : undefined;
-              const pairs = Array.isArray(s.pairs)
-                ? s.pairs
-                    .filter(
-                      (p): p is { label: string; value: string } =>
-                        Boolean(p && typeof p === 'object' && typeof (p as { label?: unknown }).label === 'string' && typeof (p as { value?: unknown }).value === 'string')
-                    )
-                    .slice(0, 20)
-                : undefined;
-              const columns = Array.isArray(s.columns)
-                ? s.columns
-                    .filter((c): c is string => typeof c === 'string')
-                    .slice(0, 10)
-                : undefined;
-              const rows = Array.isArray(s.rows)
-                ? s.rows
-                    .filter((r): r is string[] => Array.isArray(r))
-                    .slice(0, 50)
-                    .map((r) => r.map((cell) => String(cell ?? '')).slice(0, 10))
-                : undefined;
-              return { type, heading, body, items, pairs, columns, rows };
-            })
-            .filter((x): x is StudioArtifactSection => x !== null)
-        : [];
-
-      return {
-        id:
-          typeof obj.id === 'string' && obj.id.trim()
-            ? obj.id.trim().slice(0, 60)
-            : `art-${Date.now()}-${idx}`,
-        tabTitle,
-        documentTitle,
-        organizationHeader,
-        subtitle,
-        badge,
-        sections,
-      };
-    })
-    .filter((x): x is StudioArtifact => x !== null);
+export interface OpenSourceModelInfo {
+  id: string;
+  name: string;
+  provider: 'ollama' | 'openai-compatible';
+  sizeBytes?: number;
 }
 
-function buildDeterministicStudioFallback(params: {
-  agent: Agent;
-  group: Group;
-  prompt: string;
-  attachments: StudioAttachment[];
-  startedAt: number;
-}): AgentStudioSuccess {
-  const { agent, group, prompt, attachments, startedAt } = params;
-  const nowStr = new Date().toLocaleDateString('fr-FR');
+export function getOllamaBaseUrl(): string {
+  return (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+}
 
-  const attachmentRows = attachments.map((a) => [
-    a.name,
-    a.fileType.toUpperCase(),
-    `${Math.max(1, Math.round(a.sizeBytes / 1024))} KB`,
-    a.extractedText
-      ? `${a.extractedText.slice(0, 110).replace(/\s+/g, ' ')}…`
-      : 'Document binaire prêt pour analyse multimodale',
-  ]);
+export function getOpenAiCompatBaseUrl(): string {
+  return (process.env.OPENAI_COMPAT_BASE_URL || '').replace(/\/+$/, '');
+}
 
-  const csvAttachment = attachments.find((a) => a.fileType === 'csv' && a.extractedText);
-  let csvColumns: string[] = [];
-  let csvRows: string[][] = [];
-  if (csvAttachment?.extractedText) {
-    const lines = csvAttachment.extractedText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length > 0) {
-      const sep = lines[0].includes(';') ? ';' : ',';
-      csvColumns = lines[0].split(sep).map((c) => c.trim()).slice(0, 8);
-      csvRows = lines
-        .slice(1, 15)
-        .map((line) => line.split(sep).map((c) => c.trim()).slice(0, csvColumns.length));
+export function getDefaultOpenSourceModel(provider: 'ollama' | 'openai-compatible'): string {
+  if (provider === 'openai-compatible') {
+    return (process.env.OPENAI_COMPAT_MODEL || 'qwen2.5:7b').trim();
+  }
+  return (process.env.OLLAMA_DEFAULT_MODEL || 'qwen2.5:7b').trim();
+}
+
+export async function listOpenSourceModels(): Promise<{
+  ollamaAvailable: boolean;
+  ollamaBaseUrl: string;
+  openAiCompatConfigured: boolean;
+  models: OpenSourceModelInfo[];
+}> {
+  const ollamaBaseUrl = getOllamaBaseUrl();
+  const openAiCompatBaseUrl = getOpenAiCompatBaseUrl();
+  const models: OpenSourceModelInfo[] = [];
+  let ollamaAvailable = false;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2000);
+    const res = await fetch(`${ollamaBaseUrl}/api/tags`, { signal: controller.signal });
+    clearTimeout(timer);
+    if (res.ok) {
+      ollamaAvailable = true;
+      const data = (await res.json()) as {
+        models?: Array<{ name?: string; model?: string; size?: number }>;
+      };
+      for (const m of data.models ?? []) {
+        const id = (m.name || m.model || '').trim();
+        if (id) {
+          models.push({
+            id,
+            name: id,
+            provider: 'ollama',
+            sizeBytes: typeof m.size === 'number' ? m.size : undefined,
+          });
+        }
+      }
     }
+  } catch {
+    // Ollama not running locally
   }
 
-  const artifacts: StudioArtifact[] = [
-    {
-      id: `art-synth-${Date.now()}`,
-      tabTitle: 'Synthèse Exécutive',
-      documentTitle: `Rapport d'Analyse — ${agent.name}`,
-      organizationHeader: `SENSORIUM CAFM · Pôle ${group.title}`,
-      subtitle: `Émis le ${nowStr} · Consigne : ${prompt || 'Analyse standard'}`,
-      badge: 'Synthèse',
-      sections: [
-        {
-          type: 'key_value',
-          heading: '1. Identification du dossier',
-          pairs: [
-            { label: 'Agent orchestrateur', value: `${agent.name} (${agent.id})` },
-            { label: 'Pôle métier', value: group.title },
-            { label: 'Pièces analysées', value: `${attachments.length} fichier(s)` },
-            { label: 'Moteur d’exécution', value: 'Mode déterministe local (GEMINI_API_KEY non configurée)' },
-          ],
-        },
-        {
-          type: 'paragraph',
-          heading: '2. Synthèse opérationnelle',
-          body:
-            prompt
-              ? `Traitement structuré de votre demande : « ${prompt} ». ${attachments.length > 0 ? `L'agent a indexé ${attachments.length} pièce(s) jointe(s) et extrait les métadonnées exploitables dans les onglets ci-contre.` : 'Aucun fichier source n’a été joint ; vous pouvez importer des pièces PDF, DOCX, TXT ou CSV à gauche pour enrichir le dossier.'}`
-              : `Cycle documentaire exécuté pour ${agent.name}. Mission : ${agent.description}`,
-        },
-        {
-          type: 'bullets',
-          heading: '3. Prochaines actions recommandées',
-          items: [
-            'Vérifier les livrables générés dans les onglets à droite et ajuster le zoom si besoin.',
-            'Exporter le dossier complet au format DOCX ou PDF via la barre d’outils.',
-            'Configurer GEMINI_API_KEY côté serveur pour activer l’analyse multimodale complète Gemini 4 Hydrogen.',
-          ],
-        },
-      ],
-    },
-  ];
-
-  if (attachments.length > 0) {
-    artifacts.push({
-      id: `art-pieces-${Date.now()}`,
-      tabTitle: 'Pièces & Extraits',
-      documentTitle: 'Inventaire & Extraction des Pièces Jointes',
-      organizationHeader: `SENSORIUM STUDIO · ${group.title}`,
-      subtitle: `${attachments.length} document(s) source(s) indexé(s)`,
-      badge: 'Sources',
-      sections: [
-        {
-          type: 'table',
-          heading: '1. Bordereau des pièces importées',
-          columns: ['Fichier', 'Format', 'Taille', 'Aperçu / Statut'],
-          rows: attachmentRows,
-        },
-        ...(csvColumns.length > 0 && csvRows.length > 0
-          ? [
-              {
-                type: 'table' as const,
-                heading: `2. Aperçu tabulaire (${csvAttachment!.name})`,
-                columns: csvColumns,
-                rows: csvRows,
-              },
-            ]
-          : []),
-      ],
+  if (openAiCompatBaseUrl) {
+    const compatModel = getDefaultOpenSourceModel('openai-compatible');
+    models.push({
+      id: compatModel,
+      name: `${compatModel} (OpenAI-compat)`,
+      provider: 'openai-compatible',
     });
   }
 
   return {
-    ok: true,
-    model: 'deterministic-studio',
-    durationMs: Math.max(12, Date.now() - startedAt),
-    engine: 'deterministic-sre',
-    reply: `Analyse terminée pour ${agent.name} (${attachments.length} pièce(s) traitée(s), ${artifacts.length} onglet(s) généré(s)). Note : GEMINI_API_KEY n'étant pas configurée côté serveur, les onglets ont été générés via l'extracteur structuré local.`,
-    reasoningSteps: [
-      {
-        title: 'Lecture et extraction des pièces',
-        detail:
-          attachments.length > 0
-            ? `${attachments.length} fichier(s) validé(s) (${attachments.map((a) => a.name).join(', ')}).`
-            : 'Aucune pièce jointe ; utilisation du contexte métier de l’agent.',
-        status: 'done',
-      },
-      {
-        title: 'Structuration multi-onglets',
-        detail: `Génération de ${artifacts.length} document(s) typé(s) compatible(s) DOCX et PDF.`,
-        status: 'done',
-      },
-    ],
-    executedCommands: [
-      `validate_attachments(${attachments.length})`,
-      `build_studio_artifacts(${artifacts.length})`,
-    ],
-    artifacts,
+    ollamaAvailable,
+    ollamaBaseUrl,
+    openAiCompatConfigured: Boolean(openAiCompatBaseUrl),
+    models,
   };
 }
 
-export async function runAgentStudioWithGemini(params: {
+function buildOpenSourcePromptPayload(params: {
   agent: Agent;
   group: Group;
-  prompt: string;
-  attachments: StudioAttachment[];
-  history?: StudioMessage[];
-  existingArtifacts?: StudioArtifact[];
-}): Promise<AgentStudioSuccess | AgentExecutionFailure> {
-  const startedAt = Date.now();
-  const cleanPrompt = (params.prompt ?? '').trim().slice(0, 4000);
-  const safeAttachments = Array.isArray(params.attachments)
-    ? params.attachments.slice(0, 6)
-    : [];
+  userBrief?: string;
+  attachments?: StudioAttachment[];
+  conversationHistory?: Array<{ role: 'user' | 'agent'; content: string }>;
+}): { systemPrompt: string; userPrompt: string } {
+  const attachments = params.attachments ?? [];
+  const attachmentText = attachments
+    .map((a, idx) => {
+      const snippet = a.extractedText ? a.extractedText.slice(0, 6000) : '[binary attachment]';
+      return `Attachment ${idx + 1}: ${a.name} (${a.format})\n${snippet}`;
+    })
+    .join('\n\n');
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!isConfiguredApiKey(apiKey)) {
-    return buildDeterministicStudioFallback({
-      agent: params.agent,
-      group: params.group,
-      prompt: cleanPrompt,
-      attachments: safeAttachments,
-      startedAt,
-    });
-  }
+  const historyText = (params.conversationHistory ?? [])
+    .slice(-8)
+    .map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${h.content}`)
+    .join('\n');
 
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-
-  const systemInstruction = [
-    `Tu es "${params.agent.name}", agent IA spécialisé du pôle "${params.group.title}" dans le Studio Documentaire SENSORIUM.`,
-    `Mission : ${params.agent.description}`,
-    `Réponds en français professionnel (ou dans la langue de la consigne).`,
-    `Tu dois produire :`,
-    `1) "reply": réponse conversationnelle synthétique (2-4 phrases).`,
-    `2) "reasoningSteps": 3 à 5 étapes de réflexion concrètes montrant ton raisonnement et la lecture des pièces.`,
-    `3) "executedCommands": 2 à 4 commandes/actions internes exécutées.`,
-    `4) "artifacts": 2 à 4 onglets documentaires structurés (ex: Synthèse, Bordereau/Tableaux chiffrés, Pièces à fournir, Plan d'action) avec des sections typées (key_value, paragraph, bullets, table).`,
+  const systemPrompt = [
+    `You are "${params.agent.name}", an autonomous AI agent in the "${params.group.title}" pillar of SENSORIUM / Agent Orbit.`,
+    `Role: ${params.agent.description}`,
+    `Respond ONLY with valid JSON matching this schema:`,
+    `{"summary":"string","assistantReply":"string","deliverables":["string"],"nextActions":["string"],"reasoningSteps":[{"title":"string","detail":"string"}],"artifacts":[{"tabTitle":"string","documentTitle":"string","documentType":"report|plan|analysis|matrix|checklist","summary":"string","sections":[{"heading":"string","body":"string","bullets":["string"]}]}]}`,
   ].join('\n');
 
-  const historySummary = (params.history ?? [])
-    .slice(-6)
-    .map((m) => `[${m.role.toUpperCase()}]: ${m.content}`)
-    .join('\n');
+  const userPrompt = [
+    params.userBrief ? `Mission / Brief:\n${params.userBrief}` : `Execute standard operational cycle for ${params.agent.name}.`,
+    historyText ? `Recent conversation:\n${historyText}` : '',
+    attachmentText ? `Source documents:\n${attachmentText}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
-  const existingTabsInfo = (params.existingArtifacts ?? [])
-    .map((a) => `- ${a.tabTitle} (${a.documentTitle})`)
-    .join('\n');
+  return { systemPrompt, userPrompt };
+}
 
-  const textParts: string[] = [];
-  if (historySummary) {
-    textParts.push(`Historique récent de la conversation :\n${historySummary}`);
-  }
-  if (existingTabsInfo) {
-    textParts.push(`Onglets déjà présents (tu peux les enrichir ou en ajouter) :\n${existingTabsInfo}`);
-  }
-  for (const att of safeAttachments) {
-    if (att.extractedText) {
-      textParts.push(
-        `--- PIÈCE JOINTE (${att.fileType.toUpperCase()}) : ${att.name} ---\n${att.extractedText.slice(0, 20000)}`
-      );
-    } else if (att.fileType === 'pdf') {
-      textParts.push(`--- PIÈCE JOINTE PDF : ${att.name} (${att.sizeBytes} octets) ---`);
+function extractJsonObject(raw: string): Record<string, unknown> {
+  const trimmed = raw.trim();
+  try {
+    return JSON.parse(trimmed) as Record<string, unknown>;
+  } catch {
+    const start = trimmed.indexOf('{');
+    const end = trimmed.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      return JSON.parse(trimmed.slice(start, end + 1)) as Record<string, unknown>;
     }
+    return {
+      summary: trimmed.slice(0, 400),
+      assistantReply: trimmed,
+      deliverables: [],
+      nextActions: [],
+    };
   }
-  textParts.push(`Consigne utilisateur :\n${cleanPrompt || 'Analyser le dossier et produire les livrables structurés.'}`);
+}
 
-  const contents: Array<Record<string, unknown>> = [{ text: textParts.join('\n\n') }];
-  for (const att of safeAttachments) {
-    if (att.fileType === 'pdf' && att.base64Data) {
-      contents.push({
-        inlineData: {
-          mimeType: 'application/pdf',
-          data: att.base64Data,
-        },
-      });
-    }
-  }
+export async function runAgentWithOpenSource(params: {
+  agent: Agent;
+  group: Group;
+  provider: 'ollama' | 'openai-compatible';
+  model?: string;
+  userBrief?: string;
+  attachments?: StudioAttachment[];
+  conversationHistory?: Array<{ role: 'user' | 'agent'; content: string }>;
+}): Promise<AgentExecutionOutput> {
+  const startedAt = Date.now();
+  const modelName = (params.model || params.agent.model || getDefaultOpenSourceModel(params.provider)).trim();
+  const { systemPrompt, userPrompt } = buildOpenSourcePromptPayload(params);
 
   try {
-    const response = await ai.models.generateContent({
-      model: ACTIVE_MODEL,
-      contents: contents as never,
-      config: {
-        systemInstruction,
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            reply: { type: Type.STRING },
-            reasoningSteps: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  title: { type: Type.STRING },
-                  detail: { type: Type.STRING },
-                },
-                required: ['title', 'detail'],
-              },
-            },
-            executedCommands: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            artifacts: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  tabTitle: { type: Type.STRING },
-                  documentTitle: { type: Type.STRING },
-                  organizationHeader: { type: Type.STRING },
-                  subtitle: { type: Type.STRING },
-                  badge: { type: Type.STRING },
-                  sections: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        type: { type: Type.STRING },
-                        heading: { type: Type.STRING },
-                        body: { type: Type.STRING },
-                        items: { type: Type.ARRAY, items: { type: Type.STRING } },
-                        pairs: {
-                          type: Type.ARRAY,
-                          items: {
-                            type: Type.OBJECT,
-                            properties: {
-                              label: { type: Type.STRING },
-                              value: { type: Type.STRING },
-                            },
-                            required: ['label', 'value'],
-                          },
-                        },
-                        columns: { type: Type.ARRAY, items: { type: Type.STRING } },
-                        rows: {
-                          type: Type.ARRAY,
-                          items: { type: Type.ARRAY, items: { type: Type.STRING } },
-                        },
-                      },
-                      required: ['type', 'heading'],
-                    },
-                  },
-                },
-                required: ['tabTitle', 'documentTitle', 'sections'],
-              },
-            },
-          },
-          required: ['reply', 'reasoningSteps', 'executedCommands', 'artifacts'],
-        },
-      },
-    });
+    let content = '';
+    if (params.provider === 'ollama') {
+      const res = await fetch(`${getOllamaBaseUrl()}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: modelName,
+          stream: false,
+          format: 'json',
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        return {
+          ok: false,
+          statusCode: res.status,
+          durationMs: Math.max(1, Date.now() - startedAt),
+          error: `Ollama error (${res.status}): ${errText || res.statusText}`,
+        };
+      }
+      const data = (await res.json()) as { message?: { content?: string } };
+      content = data.message?.content ?? '';
+    } else {
+      const baseUrl = getOpenAiCompatBaseUrl();
+      if (!baseUrl) {
+        return {
+          ok: false,
+          statusCode: 503,
+          durationMs: Math.max(1, Date.now() - startedAt),
+          error: 'OPENAI_COMPAT_BASE_URL is not configured on the server.',
+        };
+      }
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (process.env.OPENAI_COMPAT_API_KEY) {
+        headers.Authorization = `Bearer ${process.env.OPENAI_COMPAT_API_KEY}`;
+      }
+      const res = await fetch(`${baseUrl}/v1/chat/completions`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model: modelName,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          temperature: 0.3,
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        return {
+          ok: false,
+          statusCode: res.status,
+          durationMs: Math.max(1, Date.now() - startedAt),
+          error: `OpenAI-compatible endpoint error (${res.status}): ${errText || res.statusText}`,
+        };
+      }
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      content = data.choices?.[0]?.message?.content ?? '';
+    }
 
-    const parsed = JSON.parse((response.text ?? '{}').trim()) as {
-      reply?: string;
-      reasoningSteps?: Array<{ title?: string; detail?: string }>;
-      executedCommands?: string[];
-      artifacts?: unknown;
-    };
-
-    const artifacts = normalizeArtifacts(parsed.artifacts, params.agent.name);
+    const parsed = extractJsonObject(content);
+    const summary =
+      typeof parsed.summary === 'string' && parsed.summary.trim()
+        ? parsed.summary.trim()
+        : `${params.agent.name} completed execution using ${modelName}.`;
+    const assistantReply =
+      typeof parsed.assistantReply === 'string' && parsed.assistantReply.trim()
+        ? parsed.assistantReply.trim()
+        : summary;
+    const deliverables = Array.isArray(parsed.deliverables)
+      ? parsed.deliverables.filter((i): i is string => typeof i === 'string' && i.trim().length > 0)
+      : [];
+    const nextActions = Array.isArray(parsed.nextActions)
+      ? parsed.nextActions.filter((i): i is string => typeof i === 'string' && i.trim().length > 0)
+      : [];
     const reasoningSteps: StudioReasoningStep[] = Array.isArray(parsed.reasoningSteps)
       ? parsed.reasoningSteps
-          .filter((s) => s && typeof s.title === 'string' && typeof s.detail === 'string')
-          .map((s) => ({ title: s.title!, detail: s.detail!, status: 'done' as const }))
-      : [];
-    const executedCommands = Array.isArray(parsed.executedCommands)
-      ? parsed.executedCommands.filter((c): c is string => typeof c === 'string')
-      : [];
+          .filter(
+            (s): s is { title: string; detail: string } =>
+              Boolean(s && typeof s.title === 'string' && typeof s.detail === 'string')
+          )
+          .slice(0, 8)
+          .map((s, idx) => ({
+            id: `oss-step-${Date.now()}-${idx}`,
+            title: s.title.trim(),
+            detail: s.detail.trim(),
+            status: 'completed' as const,
+          }))
+      : [
+          {
+            id: `oss-step-${Date.now()}-0`,
+            title: `Open-source inference (${params.provider})`,
+            detail: `Executed with model ${modelName}.`,
+            status: 'completed',
+          },
+        ];
+
+    const artifacts = normalizeArtifacts(parsed.artifacts, {
+      agent: params.agent,
+      group: params.group,
+      summary,
+      deliverables,
+      nextActions,
+    });
 
     return {
       ok: true,
-      model: ACTIVE_MODEL,
+      model: `${params.provider}:${modelName}`,
       durationMs: Math.max(1, Date.now() - startedAt),
-      engine: 'gemini',
-      reply:
-        typeof parsed.reply === 'string' && parsed.reply.trim()
-          ? parsed.reply.trim()
-          : `Analyse terminée avec ${artifacts.length} livrable(s) généré(s).`,
+      summary,
+      assistantReply,
+      deliverables,
+      nextActions,
       reasoningSteps,
-      executedCommands,
+      executedCommandsCount: Math.max(1, reasoningSteps.length),
       artifacts,
     };
   } catch (err) {
     return {
       ok: false,
-      statusCode: getErrorStatusCode(err),
+      statusCode: 503,
       durationMs: Math.max(1, Date.now() - startedAt),
-      error: extractReadableError(err),
+      error: `Open-source AI connection failed (${getOllamaBaseUrl()}): ${
+        err instanceof Error ? err.message : String(err)
+      }`,
     };
   }
+}
+
+export async function runAgentWithProvider(params: {
+  agent: Agent;
+  group: Group;
+  userBrief?: string;
+  attachments?: StudioAttachment[];
+  conversationHistory?: Array<{ role: 'user' | 'agent'; content: string }>;
+  existingArtifacts?: StudioArtifactDocument[];
+}): Promise<AgentExecutionOutput> {
+  const provider = params.agent.provider ?? 'gemini';
+  if (provider === 'ollama' || provider === 'openai-compatible') {
+    return runAgentWithOpenSource({
+      agent: params.agent,
+      group: params.group,
+      provider,
+      model: params.agent.model,
+      userBrief: params.userBrief,
+      attachments: params.attachments,
+      conversationHistory: params.conversationHistory,
+    });
+  }
+  return runAgentWithGemini(params);
 }

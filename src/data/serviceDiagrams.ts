@@ -61,39 +61,6 @@ export interface ServiceDiagramSpec {
 }
 
 const BASE_DIAGRAMS: Record<ServicePlacardViewKey, ServiceDiagramSpec> = {
-  studio: {
-    id: 'studio',
-    viewKey: 'studio',
-    title: 'Agent Orbit · Studio Documentaire',
-    categoryLabel: 'Studio Conversationnel',
-    caption: 'Analyse multi-pièces jointes (PDF, DOCX, CSV) et génération de livrables structurés.',
-    motif: 'orchestration',
-    metaNote: 'PDF · DOCX · CSV',
-    input: {
-      code: '01',
-      roleLabel: 'Entrée',
-      shortTitle: 'Prompt & fichiers',
-      fullTitle: 'Instruction & pièces jointes',
-      detail: 'Sélection de l’agent expert et dépôt de documents PDF, DOCX, TXT ou CSV à analyser.',
-      glyph: 'input-doc',
-    },
-    process: {
-      code: '02',
-      roleLabel: 'Traitement',
-      shortTitle: 'Raisonnement IA',
-      fullTitle: 'Synthèse structurée multi-étapes',
-      detail: 'Extraction des données clés, raisonnement tracé et rédaction par sections normalisées.',
-      glyph: 'process-ai',
-    },
-    output: {
-      code: '03',
-      roleLabel: 'Résultat',
-      shortTitle: 'Livrable export',
-      fullTitle: 'Rapport multi-onglets exportable',
-      detail: 'Document structuré prêt à relire, affiner par relance et exporter en PDF ou DOCX.',
-      glyph: 'output-report',
-    },
-  },
   overview: {
     id: 'overview',
     viewKey: 'overview',

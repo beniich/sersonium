@@ -1,16 +1,16 @@
-import express from 'express';
-import { PLAN_BY_CODE, normalizePlanCode } from '../../../src/data/plans.ts';
+﻿import express from 'express';
+import { PLAN_BY_CODE, normalizePlanCode } from '../../../src/data/plans';
 import {
   type AuthenticatedRequest,
   authenticateToken,
   csrfProtection,
   requireRole,
   requireTenant,
-} from '../middleware/auth.ts';
-import { asyncHandler } from '../middleware/asyncHandler.ts';
-import { type MemberRole } from '../services/jwt.ts';
-import { generateRandomToken, hashToken } from '../services/password.ts';
-import { loadStore, recordAuditLog, toPublicMember, withStoreTransaction } from '../store.ts';
+} from '../middleware/auth';
+import { asyncHandler } from '../middleware/asyncHandler';
+import { type MemberRole } from '../services/jwt';
+import { generateRandomToken, hashToken } from '../services/password';
+import { loadStore, recordAuditLog, toPublicMember, withStoreTransaction } from '../store';
 
 export const iamRouter = express.Router();
 
@@ -268,13 +268,6 @@ iamRouter.delete(
       );
       if (!member) {
         return { errorStatus: 404 as const, error: 'Member not found in this organization.' };
-      }
-
-      if ((rawRole === 'Owner' || member.role === 'Owner') && req.auth!.role !== 'Owner') {
-        return {
-          errorStatus: 403 as const,
-          error: 'Only an organization Owner can assign or modify the Owner role.',
-        };
       }
       if (member.role === 'Owner') {
         return { errorStatus: 403 as const, error: 'The organization owner cannot be removed.' };

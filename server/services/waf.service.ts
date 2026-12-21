@@ -213,7 +213,13 @@ export class WafService {
       return { isMalicious: true, type: "BANNED_IP", threatScore: this.getThreatScore(ip) };
     }
 
-    const payload = (typeof body === "object" ? JSON.stringify(body) : String(body || "")) + " " + path;
+    // Exclure les jetons OAuth/Firebase/JWT encodés en base64url (qui peuvent contenir "--")
+    let sanitizedBody = body;
+    if (body && typeof body === "object" && !Array.isArray(body)) {
+      const { firebaseIdToken, googleAccessToken, token, refreshToken, accessToken, ...rest } = body;
+      sanitizedBody = rest;
+    }
+    const payload = (typeof sanitizedBody === "object" ? JSON.stringify(sanitizedBody) : String(sanitizedBody || "")) + " " + path;
 
     for (const [type, pattern] of Object.entries(this.ATTACK_PATTERNS)) {
       if (pattern.test(payload)) {

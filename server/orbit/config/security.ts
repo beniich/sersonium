@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+﻿import crypto from 'node:crypto';
 
 let cachedEphemeralJwtSecret: string | null = null;
 let cachedEphemeralCsrfSecret: string | null = null;
@@ -14,10 +14,7 @@ export function isProductionEnv(): boolean {
 }
 
 export function getJwtSecret(): string {
-  const configured =
-    process.env.JWT_SECRET?.trim() ||
-    process.env.JWT_ACCESS_SECRET?.trim() ||
-    process.env.CSRF_SECRET?.trim();
+  const configured = process.env.JWT_SECRET?.trim() || process.env.CSRF_SECRET?.trim();
   if (configured && configured.length >= 16) {
     return configured;
   }
@@ -46,6 +43,7 @@ export function getPayPalRuntimeConfig(): {
   clientId: string | null;
   clientSecret: string | null;
   webhookId: string | null;
+  webhookSecret: string | null;
   apiBaseUrl: string;
   restConfigured: boolean;
 } {
@@ -53,11 +51,13 @@ export function getPayPalRuntimeConfig(): {
   const clientId = process.env.PAYPAL_CLIENT_ID?.trim() || null;
   const clientSecret = process.env.PAYPAL_CLIENT_SECRET?.trim() || null;
   const webhookId = process.env.PAYPAL_WEBHOOK_ID?.trim() || null;
+  const webhookSecret = process.env.PAYPAL_WEBHOOK_SECRET?.trim() || null;
   return {
     mode,
     clientId,
     clientSecret,
     webhookId,
+    webhookSecret,
     apiBaseUrl:
       mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com',
     restConfigured: Boolean(clientId && clientSecret),
@@ -65,15 +65,18 @@ export function getPayPalRuntimeConfig(): {
 }
 
 export function getProductionDiagnostics(): {
+  jwtConfigured: boolean;
   csrfConfigured: boolean;
   uemKeyConfigured: boolean;
   paypalConfigured: boolean;
   paypalMode: 'sandbox' | 'live';
   redisConfigured: boolean;
 } {
+  const jwt = process.env.JWT_SECRET?.trim() || process.env.CSRF_SECRET?.trim();
   const csrf = process.env.CSRF_SECRET?.trim();
   const pp = getPayPalRuntimeConfig();
   return {
+    jwtConfigured: Boolean(jwt && jwt.length >= 16),
     csrfConfigured: Boolean(csrf && csrf.length >= 32),
     uemKeyConfigured: Boolean(getUemAgentApiKey()),
     paypalConfigured: pp.restConfigured,

@@ -1,5 +1,4 @@
-import express from 'express';
-import { getOrInitTenantWorkspace, loadStore } from '../store.ts';
+﻿import express from 'express';
 import {
   INVENTORY_CATEGORIES,
   type InventoryCategory,
@@ -10,25 +9,26 @@ import {
   type InventoryWarehouseConfig,
   computeInventoryKpis,
   normalizeInventorySettings,
-} from '../../../src/data/inventoryStock.ts';
+} from '../../../src/data/inventoryStock';
 import {
   type AuthenticatedRequest,
   authenticateToken,
   csrfProtection,
   requireRole,
   requireTenant,
-} from '../middleware/auth.ts';
-import { asyncHandler } from '../middleware/asyncHandler.ts';
-import { requireActiveSubscription } from '../middleware/gates.ts';
+} from '../middleware/auth';
+import { asyncHandler } from '../middleware/asyncHandler';
+import { requireActiveSubscription } from '../middleware/gates';
 import {
   adjustInventoryStockInStore,
   createInventoryItemInStore,
   deleteInventoryItemInStore,
-  
+  getOrInitTenantWorkspace,
+  loadStore,
   resetInventorySettingsInStore,
   updateInventoryItemInStore,
   updateInventorySettingsInStore,
-} from '../claimsInventoryStore.ts';
+} from '../store';
 
 export const inventoryRouter = express.Router();
 
