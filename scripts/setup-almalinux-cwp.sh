@@ -201,6 +201,23 @@ EOF
     echo "   Modèles générés dans : ${APP_DIR}/deploy/cwp/"
   fi
 
+  # SELinux : autoriser httpd/nginx à proxifier vers 127.0.0.1:${APP_PORT}
+  if command -v getenforce >/dev/null 2>&1; then
+    SELINUX_STATE="$(getenforce 2>/dev/null || echo 'Unknown')"
+    echo "SELinux mode : ${SELINUX_STATE}"
+    if [ "${SELINUX_STATE}" != "Disabled" ] && command -v setsebool >/dev/null 2>&1; then
+      setsebool -P httpd_can_network_connect 1 || true
+    fi
+  fi
+
+  # Validation non destructive des configs Apache / Nginx si présentes
+  if command -v httpd >/dev/null 2>&1; then
+    httpd -t || echo "⚠️  Vérifiez la configuration Apache dans CWP (httpd -t)."
+  fi
+  if command -v nginx >/dev/null 2>&1; then
+    nginx -t || echo "⚠️  Vérifiez la configuration Nginx dans CWP (nginx -t)."
+  fi
+
   # Ouverture des ports CWP et Web dans CSF si présent (sans exposer le port Node 3000 publiquement)
   if command -v csf >/dev/null 2>&1; then
     echo "ℹ️  Pare-feu CSF détecté (CWP gère déjà les ports 80, 443, 2030, 2031)."
@@ -277,7 +294,7 @@ PAYPAL_MODE="${PAYPAL_MODE:-sandbox}"
 PAYPAL_CLIENT_ID="${PAYPAL_CLIENT_ID:-}"
 PAYPAL_CLIENT_SECRET="${PAYPAL_CLIENT_SECRET:-}"
 EOF
-    ENV_OWNER="${SUDO_USER:-root}"
+    ENV_OWNER="${SUDO_USER:-${USER:-root}}"
     chown "${ENV_OWNER}:${ENV_OWNER}" "${APP_DIR}/.env"
     chmod 600 "${APP_DIR}/.env"
     if [ -z "${DATABASE_URL:-}" ]; then
@@ -303,31 +320,75 @@ EOF
   echo "=== [APP 5/7] Build Production Frontend + Backend ==="
   NODE_OPTIONS="--max-old-space-size=4096" npm run build
 
+  ENV_OWNER="${SUDO_USER:-${USER:-root}}"
   mkdir -p "${APP_DIR}/data" "${APP_DIR}/logs"
-  pm2 delete sensorium-app >/dev/null 2>&1 || true
-  NODE_ENV=production PORT="${APP_PORT}" pm2 start dist/server.mjs --name sensorium-app --time
-  pm2 save
-  pm2 startup systemd -u root --hp /root >/dev/null 2>&1 || true
+  chown -R "${ENV_OWNER}:${ENV_OWNER}" "${APP_DIR}/data" "${APP_DIR}/logs"
+  if [ -f "${APP_DIR}/.env" ]; then
+    chown "${ENV_OWNER}:${ENV_OWNER}" "${APP_DIR}/.env"
+    chmod 600 "${APP_DIR}/.env"
+  fi
+
+  # Arrêter un éventuel ancien processus PM2 si présent
+  if command -v pm2 >/dev/null 2>&1; then
+    pm2 delete sensorium-app >/dev/null 2>&1 || true
+  fi
+
+  # Créer et activer l'unité systemd native pour maintenir Node.js actif après reboot
+  NODE_BIN="$(command -v node)"
+  cat > /etc/systemd/system/sensorium.service <<EOF
+[Unit]
+Description=SENSORIUM + Agent Orbit (Node.js)
+After=network.target
+
+[Service]
+Type=simple
+User=${ENV_OWNER}
+WorkingDirectory=${APP_DIR}
+EnvironmentFile=${APP_DIR}/.env
+Environment=NODE_ENV=production
+Environment=PORT=${APP_PORT}
+ExecStart=${NODE_BIN} ${APP_DIR}/dist/server.mjs
+Restart=always
+RestartSec=5
+StandardOutput=append:${APP_DIR}/logs/sensorium.log
+StandardError=append:${APP_DIR}/logs/sensorium.error.log
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+  systemctl daemon-reload
+  systemctl enable --now sensorium.service
+  systemctl restart sensorium.service
 
   configure_cwp_proxy_templates
 
   echo "=== [APP 7/7] Vérification de santé de l'application ==="
   sleep 3
+  systemctl is-active --quiet sensorium.service || {
+    echo "❌ Le service sensorium.service n'a pas démarré :"
+    journalctl -u sensorium.service -n 30 --no-pager || true
+    exit 1
+  }
   curl -fsS "http://127.0.0.1:${APP_PORT}/api/v1/health" && echo ""
   curl -fsS "http://127.0.0.1:${APP_PORT}/api/orbit-v1/health" && echo ""
 
   SERVER_IP="$(hostname -I | awk '{print $1}')"
+  SELINUX_DISPLAY="$(command -v getenforce >/dev/null 2>&1 && getenforce || echo 'N/A')"
   echo ""
   echo "=================================================================="
-  echo "✅ Application SENSORIUM démarrée via PM2 sur 127.0.0.1:${APP_PORT}"
+  echo "✅ Application SENSORIUM active (systemd: sensorium.service) sur 127.0.0.1:${APP_PORT}"
+  echo "   SELinux : ${SELINUX_DISPLAY} | Owner : ${ENV_OWNER}"
   echo ""
   echo "   Prochaines étapes dans CWP (https://${SERVER_IP}:2031) :"
   echo "   1. Créer un compte utilisateur CWP et ajouter le domaine : ${APP_DOMAIN}"
   echo "   2. Activer AutoSSL (Let's Encrypt) pour ${APP_DOMAIN}"
-  echo "   3. Appliquer le reverse proxy généré :"
+  echo "      (Note Cloudflare : passez le DNS en 'DNS only / nuage gris' pendant"
+  echo "       l'émission AutoSSL, puis réactivez le proxy en SSL 'Full (strict)')"
+  echo "   3. Appliquer le reverse proxy généré dans le vhost CWP du domaine :"
   echo "      - Apache : ${APP_DIR}/deploy/cwp/${APP_DOMAIN}.apache.proxy.conf"
   echo "      - Nginx  : ${APP_DIR}/deploy/cwp/${APP_DOMAIN}.nginx.proxy.conf"
-  echo "   4. Redémarrer Apache/Nginx depuis CWP."
+  echo "   4. Valider et recharger Apache/Nginx depuis CWP."
   echo "=================================================================="
 }
 
