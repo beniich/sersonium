@@ -272,16 +272,16 @@ install_app() {
     ENV_DB_URL="${DATABASE_URL:-postgresql://USER:PASSWORD@HOST:5432/DBNAME?sslmode=require}"
     ENV_GEMINI_KEY="${GEMINI_API_KEY:-}"
     cat > "${APP_DIR}/.env" <<EOF
-NODE_ENV=production
-PORT=${APP_PORT}
-APP_URL=https://${APP_DOMAIN}
-COOKIE_SECURE=true
-CORS_ALLOWED_ORIGINS=https://${APP_DOMAIN}
+NODE_ENV="production"
+PORT="${APP_PORT}"
+APP_URL="https://${APP_DOMAIN}"
+COOKIE_SECURE="true"
+CORS_ALLOWED_ORIGINS="https://${APP_DOMAIN}"
 
 # Secrets cryptographiques générés automatiquement
-JWT_ACCESS_SECRET=${JWT_A}
-JWT_REFRESH_SECRET=${JWT_R}
-CSRF_SECRET=${CSRF_S}
+JWT_ACCESS_SECRET="${JWT_A}"
+JWT_REFRESH_SECRET="${JWT_R}"
+CSRF_SECRET="${CSRF_S}"
 
 # ⚠️ Renseignez votre base PostgreSQL (Neon / PostgreSQL local) et vos clés API :
 DATABASE_URL="${ENV_DB_URL}"
@@ -334,11 +334,23 @@ EOF
   fi
 
   # Créer et activer l'unité systemd native pour maintenir Node.js actif après reboot
-  NODE_BIN="$(command -v node)"
+  NODE_BIN="$(command -v node || true)"
+  if [ -z "${NODE_BIN}" ] || [ ! -x "${NODE_BIN}" ]; then
+    echo "❌ Binaire node introuvable dans le PATH."
+    exit 1
+  fi
+  if [ ! -f "${APP_DIR}/dist/server.mjs" ]; then
+    echo "❌ Build incomplet : ${APP_DIR}/dist/server.mjs est absent."
+    exit 1
+  fi
+
   cat > /etc/systemd/system/sensorium.service <<EOF
 [Unit]
 Description=SENSORIUM + Agent Orbit (Node.js)
-After=network.target
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -356,6 +368,10 @@ StandardError=append:${APP_DIR}/logs/sensorium.error.log
 [Install]
 WantedBy=multi-user.target
 EOF
+
+  if command -v systemd-analyze >/dev/null 2>&1; then
+    systemd-analyze verify /etc/systemd/system/sensorium.service || true
+  fi
 
   systemctl daemon-reload
   systemctl enable --now sensorium.service
@@ -385,10 +401,11 @@ EOF
   echo "   2. Activer AutoSSL (Let's Encrypt) pour ${APP_DOMAIN}"
   echo "      (Note Cloudflare : passez le DNS en 'DNS only / nuage gris' pendant"
   echo "       l'émission AutoSSL, puis réactivez le proxy en SSL 'Full (strict)')"
-  echo "   3. Appliquer le reverse proxy généré dans le vhost CWP du domaine :"
+  echo "   3. Appliquer le reverse proxy via CWP -> WebServer Settings -> vHost Templates"
+  echo "      (pour éviter l'écrasement lors des rebuilds CWP), à partir des modèles :"
   echo "      - Apache : ${APP_DIR}/deploy/cwp/${APP_DOMAIN}.apache.proxy.conf"
   echo "      - Nginx  : ${APP_DIR}/deploy/cwp/${APP_DOMAIN}.nginx.proxy.conf"
-  echo "   4. Valider et recharger Apache/Nginx depuis CWP."
+  echo "   4. Valider (httpd -t / nginx -t) et recharger Apache/Nginx depuis CWP."
   echo "=================================================================="
 }
 
