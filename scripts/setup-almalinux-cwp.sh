@@ -75,7 +75,7 @@ if [ "$OS_ID" != "almalinux" ] && [ "$OS_ID" != "rocky" ] && [ "$OS_ID" != "cent
 fi
 
 is_cwp_installed() {
-  [ -d /usr/local/cwpsrv ] || [ -f /usr/local/cwpsrv/htdocs/resources/admin/index.php ]
+  systemctl is-active --quiet cwpsrv 2>/dev/null
 }
 
 install_cwp() {
@@ -129,12 +129,14 @@ install_cwp() {
   echo "=== [CWP 5/5] Téléchargement & Installation de Control Web Panel (CWP) ==="
   cd /usr/local/src
   rm -f cwp-latest
-  if [ "$OS_MAJOR" = "8" ] || [ "$OS_MAJOR" = "9" ]; then
-    curl -fLo cwp-latest https://centos-webpanel.com/cwp-latest
-  else
-    curl -fLo cwp-latest https://centos-webpanel.com/cwp-latest
+  curl -fLo cwp-latest https://centos-webpanel.com/cwp-latest
+  if ! sh cwp-latest; then
+    echo "⚠️  L'installateur CWP a renvoyé un code de sortie non-zéro — vérification de l'état réel de cwpsrv..."
   fi
-  sh cwp-latest
+  if ! systemctl is-active --quiet cwpsrv && ! systemctl is-enabled --quiet cwpsrv; then
+    echo "❌ Le service cwpsrv n'est pas actif/installé : installation CWP incomplète."
+    exit 1
+  fi
 
   SERVER_IP="$(hostname -I | awk '{print $1}')"
   echo ""
@@ -236,7 +238,11 @@ install_app() {
       exit 1
     fi
   else
-    git -c safe.directory="${APP_DIR}" -C "${APP_DIR}" pull --ff-only origin main || true
+    if ! git -c safe.directory="${APP_DIR}" -C "${APP_DIR}" pull --ff-only; then
+      echo "❌ git pull --ff-only a échoué dans ${APP_DIR} (modifications locales ou divergence)."
+      echo "   Résolvez avec : git -C ${APP_DIR} status"
+      exit 1
+    fi
   fi
 
   cd "${APP_DIR}"
@@ -271,6 +277,8 @@ PAYPAL_MODE="${PAYPAL_MODE:-sandbox}"
 PAYPAL_CLIENT_ID="${PAYPAL_CLIENT_ID:-}"
 PAYPAL_CLIENT_SECRET="${PAYPAL_CLIENT_SECRET:-}"
 EOF
+    ENV_OWNER="${SUDO_USER:-root}"
+    chown "${ENV_OWNER}:${ENV_OWNER}" "${APP_DIR}/.env"
     chmod 600 "${APP_DIR}/.env"
     if [ -z "${DATABASE_URL:-}" ]; then
       echo ""
