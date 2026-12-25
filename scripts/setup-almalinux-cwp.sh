@@ -20,7 +20,7 @@
 #   REPO_URL=https://github.com/beniich/sersonium.git
 #   APP_PORT=3000
 # ==============================================================================
-set -euo pipefail
+set -Eeuo pipefail
 
 APP_DOMAIN="${1:-}"
 CWP_HOSTNAME="${2:-}"
@@ -41,11 +41,15 @@ if [ -z "$APP_DOMAIN" ]; then
   exit 1
 fi
 
+if [ "$APP_PORT" = "80" ] || [ "$APP_PORT" = "443" ]; then
+  echo "❌ APP_PORT=${APP_PORT} entre en conflit avec Apache/Nginx géré par CWP (80/443). Utilisez un port interne (ex: 3000)."
+  exit 1
+fi
+
 if [ -z "$CWP_HOSTNAME" ]; then
   # CWP exige un FQDN distinct du domaine principal de l'application
   CWP_HOSTNAME="srv1.${APP_DOMAIN}"
 fi
-
 # Détection AlmaLinux 8 / 9
 OS_ID="unknown"
 OS_VER="0"
@@ -75,6 +79,17 @@ is_cwp_installed() {
 }
 
 install_cwp() {
+  if is_cwp_installed; then
+    echo "ℹ️  CWP Panel est déjà installé dans /usr/local/cwpsrv — étape ignorée (idempotent)."
+    return 0
+  fi
+
+  if rpm -q httpd >/dev/null 2>&1 || rpm -q nginx >/dev/null 2>&1; then
+    echo "❌ Apache (httpd) ou Nginx est déjà installé sur ce serveur."
+    echo "   CWP exige un AlmaLinux minimal fraîchement installé sans serveur web existant."
+    exit 1
+  fi
+
   echo ""
   echo "=== [CWP 1/5] Vérification des prérequis serveur ==="
   RAM_MB="$(free -m | awk '/^Mem:/{print $2}')"
@@ -90,7 +105,9 @@ install_cwp() {
     chmod 600 /swapfile
     mkswap /swapfile
     swapon /swapfile
-    echo "/swapfile swap swap defaults 0 0" >> /etc/fstab
+    if ! grep -q '^/swapfile ' /etc/fstab; then
+      echo "/swapfile swap swap defaults 0 0" >> /etc/fstab
+    fi
   fi
 
   echo "=== [CWP 2/5] Configuration du Hostname FQDN : ${CWP_HOSTNAME} ==="
@@ -212,12 +229,14 @@ install_app() {
     SCRIPT_REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     if [ -f "${SCRIPT_REPO_DIR}/package.json" ] && [ "${SCRIPT_REPO_DIR}" != "${APP_DIR}" ]; then
       cp -a "${SCRIPT_REPO_DIR}/." "${APP_DIR}/"
-    else
+    elif [ -z "$(ls -A "${APP_DIR}")" ]; then
       git clone "${REPO_URL}" "${APP_DIR}"
+    else
+      echo "❌ ${APP_DIR} n'est pas vide et ne contient pas de dépôt git."
+      exit 1
     fi
   else
-    cd "${APP_DIR}"
-    git pull --ff-only origin main || true
+    git -c safe.directory="${APP_DIR}" -C "${APP_DIR}" pull --ff-only origin main || true
   fi
 
   cd "${APP_DIR}"
@@ -227,6 +246,8 @@ install_app() {
     JWT_A="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
     JWT_R="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
     CSRF_S="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
+    ENV_DB_URL="${DATABASE_URL:-postgresql://USER:PASSWORD@HOST:5432/DBNAME?sslmode=require}"
+    ENV_GEMINI_KEY="${GEMINI_API_KEY:-}"
     cat > "${APP_DIR}/.env" <<EOF
 NODE_ENV=production
 PORT=${APP_PORT}
@@ -240,22 +261,24 @@ JWT_REFRESH_SECRET=${JWT_R}
 CSRF_SECRET=${CSRF_S}
 
 # ⚠️ Renseignez votre base PostgreSQL (Neon / PostgreSQL local) et vos clés API :
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DBNAME?sslmode=require"
-GEMINI_API_KEY=""
+DATABASE_URL="${ENV_DB_URL}"
+GEMINI_API_KEY="${ENV_GEMINI_KEY}"
 
 # Optionnel : Google OAuth / PayPal
-GOOGLE_CLIENT_ID=""
-GOOGLE_CLIENT_SECRET=""
-PAYPAL_MODE="sandbox"
-PAYPAL_CLIENT_ID=""
-PAYPAL_CLIENT_SECRET=""
+GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID:-}"
+GOOGLE_CLIENT_SECRET="${GOOGLE_CLIENT_SECRET:-}"
+PAYPAL_MODE="${PAYPAL_MODE:-sandbox}"
+PAYPAL_CLIENT_ID="${PAYPAL_CLIENT_ID:-}"
+PAYPAL_CLIENT_SECRET="${PAYPAL_CLIENT_SECRET:-}"
 EOF
     chmod 600 "${APP_DIR}/.env"
-    echo ""
-    echo "⚠️  Fichier ${APP_DIR}/.env créé avec des secrets JWT/CSRF sécurisés."
-    echo "   Éditez ${APP_DIR}/.env pour renseigner DATABASE_URL (et GEMINI_API_KEY), puis relancez :"
-    echo "   sudo bash $0 ${APP_DOMAIN} ${CWP_HOSTNAME} app"
-    exit 0
+    if [ -z "${DATABASE_URL:-}" ]; then
+      echo ""
+      echo "⚠️  Fichier ${APP_DIR}/.env créé avec des secrets JWT/CSRF sécurisés."
+      echo "   Éditez ${APP_DIR}/.env pour renseigner DATABASE_URL (et GEMINI_API_KEY), puis relancez :"
+      echo "   sudo -E bash $0 ${APP_DOMAIN} ${CWP_HOSTNAME} app"
+      exit 0
+    fi
   fi
 
   if grep -q "USER:PASSWORD@HOST:5432/DBNAME" "${APP_DIR}/.env"; then
