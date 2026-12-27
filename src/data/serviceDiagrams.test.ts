@@ -19,6 +19,9 @@ const ALL_WORKSPACE_VIEWS: WorkspaceView[] = [
   'calculator',
   'inventory',
   'inventory-settings',
+  'ingest',
+  'field',
+  'fleet',
 ];
 
 test('resolveServiceDiagramSpec covers every unlocked page and locked access states', () => {
@@ -48,7 +51,7 @@ test('resolveServiceDiagramSpec covers every unlocked page and locked access sta
     isWorkspaceUnlocked: false,
   });
   assert.equal(gateSpec.id, 'access-gate');
-  assert.equal(getServiceIdentityMeta(gateSpec).codeLabel, 'ACCÈS');
+  assert.equal(getServiceIdentityMeta(gateSpec).codeLabel, 'ACCESS');
 
   const lockedVitrine = resolveServiceDiagramSpec({
     activeView: 'vitrine',
@@ -70,7 +73,7 @@ test('resolveServiceDiagramSpec adapts dynamically to sub-modes, pillars, 20 rub
     orbitMode: 'studio',
   });
   assert.equal(studio.id, 'orbit-studio');
-  assert.equal(getServiceIdentityMeta(studio).codeLabel, 'STUDIO IA');
+  assert.equal(getServiceIdentityMeta(studio).codeLabel, 'AI STUDIO');
 
   const twin = resolveServiceDiagramSpec({
     activeView: 'services',

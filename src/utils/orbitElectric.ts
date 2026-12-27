@@ -35,7 +35,7 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-/** PRNG déterministe Mulberry32 retournant des valeurs dans [0, 1). */
+/** Deterministic Mulberry32 PRNG returning values in [0, 1). */
 export function createSeededRng(seed: number): () => number {
   let state = (Math.floor(seed) | 0) + 0x6d2b79f5;
   return () => {
@@ -114,7 +114,10 @@ export interface LightningBoltOptions {
   jitter?: number;
 }
 
-/** Génère un chemin SVG d'éclair brisé entre (x1, y1) et (x2, y2). */
+/**
+ * Generates a deterministic jagged SVG polyline path between (x1, y1) and (x2, y2)
+ * with exact endpoints and perpendicular displacement tapered toward both ends.
+ */
 export function generateLightningBoltPath(
   x1: number,
   y1: number,
@@ -208,7 +211,10 @@ function sampleStadiumPoint(
   return { x: cx - radius, y: bottomY - radius - t, nx: -1, ny: 0 };
 }
 
-/** Génère des étincelles électriques qui longent la boucle verticale (sens horaire). */
+/**
+ * Generates jagged perimeter sparks hugging a vertical stadium loop track
+ * in clockwise direction matching the OrbitDiagram arrows.
+ */
 export function generateStadiumLoopSparks(params: StadiumSparkParams): string[] {
   const count = Math.max(0, Math.floor(params.count ?? 2));
   if (count === 0) return [];

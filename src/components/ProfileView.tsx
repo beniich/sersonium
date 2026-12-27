@@ -75,7 +75,7 @@ const AVATAR_ACCENT_OPTIONS: {
 
 const TIMEZONE_OPTIONS = [
   { value: 'Europe/Paris', label: 'Europe / Paris (UTC+1/+2)' },
-  { value: 'Africa/Casablanca', label: 'Africa / Casablanca (UTC+1)' },
+  { value: 'Europe/Berlin', label: 'Europe / Berlin (UTC+1/+2)' },
   { value: 'Europe/London', label: 'Europe / London (UTC+0/+1)' },
   { value: 'America/New_York', label: 'America / New York (UTC-5/-4)' },
   { value: 'UTC', label: 'Coordinated Universal Time (UTC)' },

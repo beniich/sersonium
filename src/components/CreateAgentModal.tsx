@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { X } from 'lucide-react';
-import type { AgentIconKey, AiProvider, Group } from '../types/agent';
-import { workspaceApi } from '../services/apiClient';
+import type { AgentIconKey, Group } from '../types/agent';
 import { AgentIcon } from './AgentIcon';
 
 interface CreateAgentModalProps {
@@ -15,8 +14,6 @@ interface CreateAgentModalProps {
     icon: AgentIconKey;
     highlighted: boolean;
     platform: string;
-    provider?: AiProvider;
-    model?: string;
   }) => void;
 }
 
@@ -47,32 +44,7 @@ export function CreateAgentModal({
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState<AgentIconKey>('spark');
   const [highlighted, setHighlighted] = useState(false);
-  const [provider, setProvider] = useState<AiProvider>('gemini');
-  const [model, setModel] = useState('qwen2.5:7b');
-  const [ossModels, setOssModels] = useState<Array<{ id: string; name: string; provider: 'ollama' | 'openai-compatible' }>>([]);
-  const [ollamaOnline, setOllamaOnline] = useState<boolean | null>(null);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!isOpen) return;
-    let active = true;
-    workspaceApi
-      .listOpenSourceModels()
-      .then((res) => {
-        if (!active) return;
-        setOllamaOnline(res.ollamaAvailable);
-        setOssModels(res.models ?? []);
-        if (res.models?.length > 0) {
-          setModel(res.models[0].id);
-        }
-      })
-      .catch(() => {
-        if (active) setOllamaOnline(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -90,15 +62,12 @@ export function CreateAgentModal({
       icon,
       highlighted,
       platform: platform.trim(),
-      provider,
-      model: provider === 'gemini' ? undefined : model.trim() || undefined,
     });
 
     setName('');
     setPlatform('');
     setDescription('');
     setHighlighted(false);
-    setProvider('gemini');
     setError('');
     onClose();
   };
@@ -233,64 +202,6 @@ export function CreateAgentModal({
                 </button>
               ))}
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="new-agent-provider"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                AI Engine / Provider
-              </label>
-              <select
-                id="new-agent-provider"
-                value={provider}
-                onChange={(e) => setProvider(e.target.value as AiProvider)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
-              >
-                <option value="gemini">Gemini (Cloud)</option>
-                <option value="ollama">
-                  Ollama Open Source {ollamaOnline === true ? '(Online)' : ollamaOnline === false ? '(Offline)' : ''}
-                </option>
-                <option value="openai-compatible">vLLM / OpenAI-Compatible</option>
-              </select>
-            </div>
-            {provider !== 'gemini' && (
-              <div>
-                <label
-                  htmlFor="new-agent-model"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-                >
-                  Open-Source Model
-                </label>
-                {ossModels.some((m) => m.provider === provider) ? (
-                  <select
-                    id="new-agent-model"
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  >
-                    {ossModels
-                      .filter((m) => m.provider === provider)
-                      .map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
-                  </select>
-                ) : (
-                  <input
-                    id="new-agent-model"
-                    type="text"
-                    placeholder="e.g. qwen2.5:7b, llama3.2, mistral"
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  />
-                )}
-              </div>
-            )}
           </div>
 
           <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">

@@ -27,10 +27,10 @@ test('buildStandaloneServiceDiagramSvg outputs valid light and dark 16:9 SVGs wi
   const lightSvg = buildStandaloneServiceDiagramSvg(spec, 'light');
   assert.ok(lightSvg.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
   assert.ok(lightSvg.includes('viewBox="0 0 960 540"'));
-  assert.ok(lightSvg.includes('01 · ENTRÉE'));
-  assert.ok(lightSvg.includes('02 · TRAITEMENT'));
-  assert.ok(lightSvg.includes('03 · RÉSULTAT'));
-  assert.ok(lightSvg.includes('Stock &amp; Inventaire'));
+  assert.ok(lightSvg.includes('01 · INPUT'));
+  assert.ok(lightSvg.includes('02 · PROCESSING'));
+  assert.ok(lightSvg.includes('03 · RESULT'));
+  assert.ok(lightSvg.includes('Inventory &amp; Stock'));
   assert.ok(lightSvg.includes('#F8FAFC'));
 
   const darkSvg = buildStandaloneServiceDiagramSvg(spec, 'dark');

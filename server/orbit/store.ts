@@ -83,6 +83,15 @@ import {
   normalizeInventorySettings,
 } from '../../src/data/inventoryStock';
 import type { MemberRole } from './services/jwt';
+import type {
+  IngestionApiKeyRecord,
+  IngestionBatch,
+  ServiceRecord,
+} from '../../src/data/ingestionSchemas';
+import {
+  type FleetTenantState,
+  buildSeedFleetState,
+} from '../../src/data/geoFlotte';
 
 export interface StoredUser {
   id: string;
@@ -182,6 +191,11 @@ export interface TenantWorkspaceState {
   inventory?: InventoryItem[];
   inventoryMovements?: InventoryMovement[];
   inventorySettings?: InventorySettings;
+  serviceRecords?: ServiceRecord[];
+  ingestionBatches?: IngestionBatch[];
+  ingestionApiKeys?: IngestionApiKeyRecord[];
+  ingestionIdempotency?: Record<string, { refId: string; targetId: string; createdAt: string }>;
+  fleetState?: FleetTenantState;
 }
 
 export type OrchestratorStoreState = {
@@ -243,32 +257,24 @@ function seedSecurityPolicies(orgs: Organization[]): SecurityPolicy[] {
   }));
 }
 
-function buildCleanIdleGroups(): Group[] {
-  return structuredClone(initialGroups).map((g) => ({
-    ...g,
-    agents: g.agents.map((a) => ({
-      ...a,
-      status: 'idle' as const,
-      lastRun: undefined,
-    })),
-  }));
-}
-
 function cloneInitialState(): OrchestratorStoreState {
+  const organizations = structuredClone(INITIAL_ORGANIZATIONS);
+  const workflows = deriveWorkflowMetrics(structuredClone(initialWorkflows), []);
+  const approvals = buildSeedApprovals();
   return {
-    groups: buildCleanIdleGroups(),
+    groups: structuredClone(initialGroups),
     runHistory: [],
-    workflows: [],
-    approvals: [],
+    workflows,
+    approvals,
     tenantWorkspaces: {},
-    organizations: [],
-    users: [],
+    organizations,
+    users: seedUsers(),
     invitations: [],
     paypalOrders: [],
     invoices: [],
     processedWebhookEvents: [],
     auditLogs: [],
-    securityPolicies: [],
+    securityPolicies: seedSecurityPolicies(organizations),
     serviceTelemetryByTenant: {},
     serviceActivationsByTenant: {},
   };
@@ -308,29 +314,41 @@ export function getOrInitTenantWorkspace(
   const existing = state.tenantWorkspaces[tenantId];
   if (existing) {
     if (!Array.isArray(existing.claims)) {
-      existing.claims = [];
+      existing.claims = buildSeedClaims(tenantId);
     }
     if (!Array.isArray(existing.inventory)) {
-      existing.inventory = [];
+      existing.inventory = buildSeedInventory(tenantId);
     }
     if (!Array.isArray(existing.inventoryMovements)) {
-      existing.inventoryMovements = [];
+      existing.inventoryMovements = buildSeedInventoryMovements(tenantId);
     }
     existing.cafmSettings = normalizeCafmSettings(existing.cafmSettings);
     existing.inventorySettings = normalizeInventorySettings(existing.inventorySettings);
+    if (!existing.fleetState || typeof existing.fleetState !== 'object') {
+      existing.fleetState = buildSeedFleetState(tenantId);
+    }
     return existing;
   }
 
   const nowMs = Date.now();
+  const useTopLevelSeed = tenantId === 'org-entreprise-m' && state.runHistory.length > 0;
+  const rawWorkflows = useTopLevelSeed
+    ? structuredClone(state.workflows)
+    : structuredClone(initialWorkflows);
+  const rawRuns = useTopLevelSeed ? structuredClone(state.runHistory) : [];
+  const rawApprovals = useTopLevelSeed
+    ? reconcileWorkspaceApprovals(structuredClone(state.approvals), nowMs).approvals
+    : buildSeedApprovals(nowMs);
+
   const created: TenantWorkspaceState = {
-    groups: buildCleanIdleGroups(),
-    runHistory: [],
-    workflows: [],
-    approvals: [],
-    claims: [],
+    groups: useTopLevelSeed ? structuredClone(state.groups) : structuredClone(initialGroups),
+    runHistory: rawRuns,
+    workflows: deriveWorkflowMetrics(rawWorkflows, rawRuns, nowMs),
+    approvals: rawApprovals,
+    claims: buildSeedClaims(tenantId, nowMs),
     cafmSettings: buildDefaultCafmSettings(new Date(nowMs).toISOString()),
-    inventory: [],
-    inventoryMovements: [],
+    inventory: buildSeedInventory(tenantId, nowMs),
+    inventoryMovements: buildSeedInventoryMovements(tenantId, nowMs),
     inventorySettings: buildDefaultInventorySettings(new Date(nowMs).toISOString()),
   };
   state.tenantWorkspaces[tenantId] = created;
@@ -467,7 +485,7 @@ export async function loadStore(): Promise<OrchestratorStoreState> {
               }
               return org;
             })
-          : [];
+          : structuredClone(INITIAL_ORGANIZATIONS);
 
       const englishAgentById = new Map(
         initialGroups.flatMap((g) => g.agents.map((a) => [a.id, a] as const))
@@ -542,24 +560,39 @@ export async function loadStore(): Promise<OrchestratorStoreState> {
         for (const [tid, ws] of Object.entries(parsed.tenantWorkspaces)) {
           if (ws && Array.isArray(ws.groups) && Array.isArray(ws.runHistory)) {
             const wsWorkflows = deriveWorkflowMetrics(
-              Array.isArray(ws.workflows) ? ws.workflows : [],
+              Array.isArray(ws.workflows) ? ws.workflows : structuredClone(initialWorkflows),
               ws.runHistory
             );
             const wsApprovals = reconcileWorkspaceApprovals(
-              Array.isArray(ws.approvals) ? ws.approvals : []
+              Array.isArray(ws.approvals) ? ws.approvals : buildSeedApprovals()
             ).approvals;
             tenantWorkspaces[tid] = {
               groups: ws.groups,
               runHistory: ws.runHistory,
               workflows: wsWorkflows,
               approvals: wsApprovals,
-              claims: Array.isArray(ws.claims) ? ws.claims : [],
+              claims: Array.isArray(ws.claims) ? ws.claims : buildSeedClaims(tid),
               cafmSettings: normalizeCafmSettings(ws.cafmSettings),
-              inventory: Array.isArray(ws.inventory) ? ws.inventory : [],
+              inventory: Array.isArray(ws.inventory) ? ws.inventory : buildSeedInventory(tid),
               inventoryMovements: Array.isArray(ws.inventoryMovements)
                 ? ws.inventoryMovements
-                : [],
+                : buildSeedInventoryMovements(tid),
               inventorySettings: normalizeInventorySettings(ws.inventorySettings),
+              serviceRecords: Array.isArray(ws.serviceRecords) ? ws.serviceRecords : [],
+              ingestionBatches: Array.isArray(ws.ingestionBatches) ? ws.ingestionBatches : [],
+              ingestionApiKeys: Array.isArray(ws.ingestionApiKeys) ? ws.ingestionApiKeys : [],
+              ingestionIdempotency:
+                ws.ingestionIdempotency &&
+                typeof ws.ingestionIdempotency === 'object' &&
+                !Array.isArray(ws.ingestionIdempotency)
+                  ? ws.ingestionIdempotency
+                  : {},
+              fleetState:
+                ws.fleetState &&
+                typeof ws.fleetState === 'object' &&
+                Array.isArray(ws.fleetState.vehicles)
+                  ? ws.fleetState
+                  : undefined,
             };
           }
         }
@@ -844,8 +877,6 @@ export async function createAgentInStore(input: {
   icon: AgentIconKey;
   highlighted?: boolean;
   platform?: string;
-  provider?: Agent['provider'];
-  model?: string;
   tenantId?: string;
 }): Promise<{ agent: Agent | null; state: OrchestratorStoreState; workspace: TenantWorkspaceState }> {
   return withStoreTransaction((state) => {
@@ -867,13 +898,7 @@ export async function createAgentInStore(input: {
 
 export async function updateAgentInStore(
   agentId: string,
-  updates: {
-    name?: string;
-    description?: string;
-    highlighted?: boolean;
-    provider?: Agent['provider'];
-    model?: string;
-  },
+  updates: { name?: string; description?: string; highlighted?: boolean },
   tenantId?: string
 ): Promise<{ agent: Agent | null; state: OrchestratorStoreState; workspace: TenantWorkspaceState }> {
   return withStoreTransaction((state) => {
@@ -901,8 +926,6 @@ export async function updateAgentInStore(
       name: nextName,
       description: nextDescription,
       highlighted: nextHighlighted,
-      ...(updates.provider !== undefined ? { provider: updates.provider } : {}),
-      ...(updates.model !== undefined ? { model: updates.model.trim() || undefined } : {}),
     }));
 
     const updated = findAgentContext(workspace, agentId)?.agent ?? null;

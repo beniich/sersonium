@@ -113,6 +113,7 @@ export function TopBarModals({
 
   // Auth modal state
   const [authTab, setAuthTab] = useState<'register' | 'login'>('register');
+  const [showRegisterWhileSignedIn, setShowRegisterWhileSignedIn] = useState(false);
   const [authName, setAuthName] = useState('');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -192,6 +193,12 @@ export function TopBarModals({
     setPendingOrder(null);
     setConfirmCancelSub(false);
     setOnboardingName(activeOrg?.name ?? '');
+    setShowRegisterWhileSignedIn(false);
+    if (activeModal === 'signin') {
+      setAuthTab('login');
+    } else if (activeModal === 'signup') {
+      setAuthTab('register');
+    }
     // Only reset modal transient state when the modal type itself opens/changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeModal]);
@@ -348,6 +355,7 @@ export function TopBarModals({
       const res = await bridgeApi.activateTrial();
       onSyncOrganization(res.organization);
       onNotify('success', '10-Day Discovery Pass activated with PRO quota (100k).');
+      onClose();
     } catch (err) {
       setSubError(err instanceof Error ? err.message : 'Unable to activate Pass.');
     } finally {
@@ -380,6 +388,7 @@ export function TopBarModals({
           'success',
           `24h trial activated with Gmail (${res.googleEmail}). Workspace unlocked.`
         );
+        onClose();
       }
     } catch (err) {
       const message =
@@ -453,6 +462,7 @@ export function TopBarModals({
       const res = await bridgeApi.activateFree();
       onSyncOrganization(res.organization);
       onNotify('success', 'Free Starter subscription activated. Workspace unlocked.');
+      onClose();
     } catch (err) {
       setSubError(err instanceof Error ? err.message : 'Unable to activate Free Starter.');
     } finally {
@@ -471,6 +481,7 @@ export function TopBarModals({
       const res = await bridgeApi.activateFreeMonthly();
       onSyncOrganization(res.organization);
       onNotify('success', 'Free 1 Mois (sans quota IA) activé. Espace de travail déverrouillé.');
+      onClose();
     } catch (err) {
       setSubError(err instanceof Error ? err.message : 'Impossible d’activer Free 1 Mois.');
     } finally {
@@ -527,6 +538,7 @@ export function TopBarModals({
         'success',
         `PayPal payment confirmed (€${pendingOrder.amountEur}). ${captured.organization.plan} plan activated.`
       );
+      onClose();
     } catch (err) {
       setSubError(err instanceof Error ? err.message : 'PayPal capture failed.');
     } finally {
@@ -1445,13 +1457,17 @@ export function TopBarModals({
         )}
 
         {/* REAL AUTH: REGISTER / LOGIN / LOGOUT */}
-        {activeModal === 'signup' && (
+        {(activeModal === 'signup' || activeModal === 'signin') && (
           <div className="p-5 space-y-4 overflow-y-auto">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Lock className="w-4 h-4 text-[#8E929C]" />
                 <h2 className="text-sm font-bold">
-                  {authUser ? 'Active Operator Session' : 'Sign Up & Secure Sign In'}
+                  {authUser && !showRegisterWhileSignedIn
+                    ? 'Active Operator Session'
+                    : authTab === 'login'
+                    ? 'Sign In'
+                    : 'Sign Up & Secure Sign In'}
                 </h2>
               </div>
               <button
@@ -1470,7 +1486,7 @@ export function TopBarModals({
               </div>
             )}
 
-            {authUser ? (
+            {authUser && !showRegisterWhileSignedIn ? (
               <div className="space-y-4">
                 <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#282a2d] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -1499,9 +1515,21 @@ export function TopBarModals({
                       <button
                         type="button"
                         onClick={() => onSwitchToModal('subscription')}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#282a2d] text-xs font-medium"
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#282a2d] text-xs font-medium cursor-pointer"
                       >
                         Billing ({activeOrg?.plan ?? 'Pending'})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthTab('register');
+                          setAuthError(null);
+                          setShowRegisterWhileSignedIn(true);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-orange-500/10 text-orange-700 dark:text-orange-300 border border-orange-500/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        New account
                       </button>
                     </div>
                   <button
@@ -1519,6 +1547,15 @@ export function TopBarModals({
               </div>
             ) : (
               <div className="space-y-3">
+                {authUser && showRegisterWhileSignedIn && (
+                  <button
+                    type="button"
+                    onClick={() => setShowRegisterWhileSignedIn(false)}
+                    className="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-orange-400 transition cursor-pointer"
+                  >
+                    ← Back to active session
+                  </button>
+                )}
                 <GoogleTrialButton
                   busy={gmailBusy}
                   disabled={authBusy}
@@ -1666,7 +1703,23 @@ export function TopBarModals({
                   />
                 </div>
 
-                {authError && <p className="text-[11px] text-rose-500">{authError}</p>}
+                {authError && (
+                  <div className="text-[11px] text-rose-500 flex flex-wrap items-center justify-between gap-2">
+                    <span>{authError}</span>
+                    {authTab === 'register' && authError.toLowerCase().includes('already exists') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthTab('login');
+                          setAuthError(null);
+                        }}
+                        className="underline font-semibold text-slate-900 dark:text-white"
+                      >
+                        Switch to Sign in
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/[0.08]">
                   <button

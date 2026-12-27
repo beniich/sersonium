@@ -173,15 +173,15 @@ export const DIAGRAM_GLYPH_PATHS: Record<DiagramGlyph, string[]> = {
 };
 
 export const DIAGRAM_MOTIF_LABELS: Record<DiagramMotif, string> = {
-  orchestration: 'Orchestration IA',
-  workflow: 'Automatisation',
-  telemetry: 'Télémétrie SLA',
-  twin3d: 'Topologie 3D',
-  inventory: 'Flux Logistique',
-  claims: 'Cycle CAFM',
-  analytics: 'Analytique KPI',
-  security: 'Gouvernance',
-  access: 'Portail & Accès',
+  orchestration: 'AI Orchestration',
+  workflow: 'Automation',
+  telemetry: 'SLA Telemetry',
+  twin3d: '3D Topology',
+  inventory: 'Logistics Flow',
+  claims: 'CAFM Lifecycle',
+  analytics: 'KPI Analytics',
+  security: 'Governance',
+  access: 'Portal & Access',
 };
 
 export function escapeXml(value: string): string {
@@ -342,7 +342,7 @@ export function buildStandaloneServiceDiagramSvg(
 
   <!-- Footer Caption -->
   <line x1="56" y1="414" x2="904" y2="414" stroke="${p.border}" stroke-width="1" />
-  <text x="56" y="444" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600" fill="${p.textMuted}">FLUX OPÉRATIONNEL · ENTRÉE → TRAITEMENT → RÉSULTAT CLÉ</text>
+  <text x="56" y="444" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600" fill="${p.textMuted}">OPERATIONAL FLOW · INPUT → PROCESSING → KEY RESULT</text>
   ${captionLines
     .map(
       (line, idx) =>
@@ -370,7 +370,7 @@ export function downloadServiceDiagramSvg(
 ): string {
   const svgString = buildStandaloneServiceDiagramSvg(spec, theme);
   const dateStamp = new Date().toISOString().slice(0, 10);
-  const filename = `schema-${sanitizeDiagramFilename(spec.id)}-${dateStamp}.svg`;
+  const filename = `diagram-${sanitizeDiagramFilename(spec.id)}-${dateStamp}.svg`;
   const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
   triggerBlobDownload(blob, filename);
   return filename;
@@ -382,7 +382,7 @@ export async function downloadServiceDiagramPng(
 ): Promise<string> {
   const svgString = buildStandaloneServiceDiagramSvg(spec, theme);
   const dateStamp = new Date().toISOString().slice(0, 10);
-  const filename = `schema-${sanitizeDiagramFilename(spec.id)}-${dateStamp}.png`;
+  const filename = `diagram-${sanitizeDiagramFilename(spec.id)}-${dateStamp}.png`;
 
   const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
   const svgUrl = URL.createObjectURL(svgBlob);

@@ -1,16 +1,26 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   Bot,
   CheckCircle2,
+  Database,
+  Download,
   Loader2,
   RefreshCw,
   Sparkles,
+  UploadCloud,
   Workflow,
   X,
 } from 'lucide-react';
+import {
+  CHANNEL_LABELS,
+  recordsToCsv,
+  type ServiceRecord,
+} from '../data/ingestionSchemas';
 import { resolveServiceImageForScope } from '../data/serviceImages';
+import { ingestApi } from '../services/apiClient';
+import { triggerTextDownload } from '../utils/imageCompress';
 import type {
   GeminiServiceDiagnostic,
   ServiceReflectionAnalysis,
@@ -28,6 +38,7 @@ interface ServiceReflectionDrawerProps {
   onRunGeminiDiagnostic: () => void;
   onInspectAgent: (agentId: string) => void;
   onOpenOrbitWithOrder: (order: string) => void;
+  onInjectForScope?: (scope: 'service' | 'rubrique', targetId: string) => void;
 }
 
 export function ServiceReflectionDrawer({
@@ -42,7 +53,51 @@ export function ServiceReflectionDrawer({
   onRunGeminiDiagnostic,
   onInspectAgent,
   onOpenOrbitWithOrder,
+  onInjectForScope,
 }: ServiceReflectionDrawerProps) {
+  const [drawerTab, setDrawerTab] = useState<'overview' | 'data'>('overview');
+  const [records, setRecords] = useState<ServiceRecord[]>([]);
+  const [loadingRecords, setLoadingRecords] = useState(false);
+  const [recordsError, setRecordsError] = useState<string | null>(null);
+
+  const supportsDataTab =
+    reflection?.scope === 'service' || reflection?.scope === 'rubrique';
+
+  useEffect(() => {
+    setDrawerTab('overview');
+    setRecords([]);
+    setRecordsError(null);
+  }, [reflection?.scope, reflection?.targetId]);
+
+  useEffect(() => {
+    if (!reflection || !supportsDataTab || drawerTab !== 'data') return;
+    let cancelled = false;
+    setLoadingRecords(true);
+    setRecordsError(null);
+    const filters =
+      reflection.scope === 'service'
+        ? { serviceId: reflection.targetId, limit: 50 }
+        : { rubriqueId: reflection.targetId, limit: 50 };
+    ingestApi
+      .listRecords(filters)
+      .then((res) => {
+        if (!cancelled) setRecords(res.records);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setRecordsError(
+            err instanceof Error ? err.message : 'Unable to load ingested data.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRecords(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reflection, supportsDataTab, drawerTab]);
+
   if (!reflection) return null;
 
   const serviceVisual = resolveServiceImageForScope(
@@ -122,8 +177,146 @@ export function ServiceReflectionDrawer({
           </button>
         </div>
 
+        {/* Segmented tabs for Overview / Ingested data */}
+        {supportsDataTab && (
+          <div className="px-5 py-2.5 border-b border-slate-100 dark:border-white/[0.08] flex items-center justify-between gap-2">
+            <div
+              role="tablist"
+              aria-label="Service record views"
+              className="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-[#111317] border border-slate-200/80 dark:border-white/[0.08]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={drawerTab === 'overview'}
+                data-testid="drawer-tab-overview"
+                onClick={() => setDrawerTab('overview')}
+                className={`px-3 h-8 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  drawerTab === 'overview'
+                    ? 'bg-white dark:bg-[#24272c] text-[#111317] dark:text-white font-semibold'
+                    : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-white'
+                }`}
+              >
+                Overview
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={drawerTab === 'data'}
+                data-testid="drawer-tab-data"
+                onClick={() => setDrawerTab('data')}
+                className={`px-3 h-8 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
+                  drawerTab === 'data'
+                    ? 'bg-white dark:bg-[#24272c] text-[#111317] dark:text-white font-semibold'
+                    : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-white'
+                }`}
+              >
+                <Database className="w-3 h-3 text-[#EA580C]" aria-hidden="true" />
+                <span>Ingested Data</span>
+              </button>
+            </div>
+            {onInjectForScope && (
+              <button
+                type="button"
+                data-testid="drawer-inject-data-button"
+                onClick={() =>
+                  onInjectForScope(
+                    reflection.scope === 'service' ? 'service' : 'rubrique',
+                    reflection.targetId
+                  )
+                }
+                className="h-8 px-2.5 rounded-lg bg-[#EA580C] hover:bg-[#dc4e07] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <UploadCloud className="w-3.5 h-3.5" />
+                <span>Ingest Data</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {supportsDataTab && drawerTab === 'data' ? (
+            <div className="space-y-4" data-testid="drawer-injected-data-panel">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs text-[#8E929C] tabular-nums">
+                  {records.length} linked record{records.length === 1 ? '' : 's'}
+                </div>
+                {records.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerTextDownload(
+                        recordsToCsv(records, ';'),
+                        `data-${reflection.targetId}.csv`,
+                        'text/csv;charset=utf-8'
+                      )
+                    }
+                    className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/[0.1] text-xs font-medium text-[#111317] dark:text-white inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export CSV</span>
+                  </button>
+                )}
+              </div>
+
+              {loadingRecords ? (
+                <div className="py-10 flex items-center justify-center gap-2 text-xs text-[#8E929C]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#EA580C]" />
+                  <span>Loading data…</span>
+                </div>
+              ) : recordsError ? (
+                <div className="rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300">
+                  {recordsError}
+                </div>
+              ) : records.length === 0 ? (
+                <div className="py-10 text-center space-y-2 border border-dashed border-slate-200 dark:border-white/[0.1] rounded-xl px-4">
+                  <p className="text-xs font-medium text-[#111317] dark:text-white">
+                    No data ingested for this {reflection.scope === 'service' ? 'service' : 'domain'}.
+                  </p>
+                  <p className="text-[11px] text-[#8E929C]">
+                    Submit a field reading, import a CSV/Excel file, or connect a webhook.
+                  </p>
+                  {onInjectForScope && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onInjectForScope(
+                          reflection.scope === 'service' ? 'service' : 'rubrique',
+                          reflection.targetId
+                        )
+                      }
+                      className="mt-1 inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#EA580C] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Ingest Data</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <ul className="divide-y divide-slate-100 dark:divide-white/[0.06] border-y border-slate-100 dark:border-white/[0.08]">
+                  {records.map((rec) => (
+                    <li key={rec.id} className="py-3 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#111317] dark:text-white truncate">
+                          {rec.title}
+                        </span>
+                        <span className="text-[11px] font-mono text-[#8E929C] tabular-nums shrink-0">
+                          {new Date(rec.recordedAt).toLocaleDateString('en-US')}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#8E929C]">
+                        {CHANNEL_LABELS[rec.sourceChannel]} · {rec.recordedBy}
+                        {rec.siteName ? ` · ${rec.siteName}` : ''}
+                        {rec.assetTag ? ` · ${rec.assetTag}` : ''}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+          <>
           {/* Criticality Summary Bar */}
           <div className="pb-4 border-b border-slate-100 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -444,6 +637,8 @@ export function ServiceReflectionDrawer({
               </div>
             )}
           </section>
+          </>
+          )}
         </div>
       </aside>
     </div>

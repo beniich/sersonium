@@ -16,6 +16,7 @@ import {
   ChevronUp,
   ArrowRight,
   Columns2,
+  Zap,
 } from 'lucide-react';
 import type { Agent, AgentStatus, Group, RunRecord } from '../types/agent';
 import { STATUS_LABELS } from '../utils/orchestrator';
@@ -44,13 +45,7 @@ interface AgentSidePanelProps {
   onReset: () => void;
   onUpdateAgent: (
     agentId: string,
-    updates: {
-      name: string;
-      description: string;
-      highlighted: boolean;
-      provider?: Agent['provider'];
-      model?: string;
-    }
+    updates: { name: string; description: string; highlighted: boolean }
   ) => Promise<void> | void;
   onDeleteAgent: (agentId: string) => Promise<void> | void;
   onOpenResultModal?: (run: RunRecord) => void;
@@ -96,8 +91,6 @@ export function AgentSidePanel({
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editHighlighted, setEditHighlighted] = useState(false);
-  const [editProvider, setEditProvider] = useState<NonNullable<Agent['provider']>>('gemini');
-  const [editModel, setEditModel] = useState('');
   const [editError, setEditError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [taskPrompt, setTaskPrompt] = useState('');
@@ -112,8 +105,6 @@ export function AgentSidePanel({
       setEditName(agent.name);
       setEditDescription(agent.description);
       setEditHighlighted(Boolean(agent.highlighted));
-      setEditProvider(agent.provider ?? 'gemini');
-      setEditModel(agent.model ?? '');
       setIsEditing(false);
       setEditError('');
       setConfirmDelete(false);
@@ -144,8 +135,6 @@ export function AgentSidePanel({
       name: editName.trim(),
       description: editDescription.trim() || agent.description,
       highlighted: editHighlighted,
-      provider: editProvider,
-      model: editProvider === 'gemini' ? '' : editModel.trim(),
     });
     setIsEditing(false);
     setEditError('');
@@ -161,7 +150,11 @@ export function AgentSidePanel({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={onClose}
-            className="fixed inset-0 bg-slate-950/25 dark:bg-black/55 z-40"
+            className={`fixed inset-0 z-40 transition-colors duration-200 ${
+              isRunning
+                ? 'bg-slate-950/12 dark:bg-black/28'
+                : 'bg-slate-950/25 dark:bg-black/55'
+            }`}
             aria-hidden="true"
           />
 
@@ -169,15 +162,19 @@ export function AgentSidePanel({
             role="dialog"
             aria-modal="true"
             aria-label={`${agent.name} details`}
+            data-panel-running={isRunning ? 'true' : 'false'}
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}
             className={`fixed top-0 right-0 h-full w-full ${
               agent.id === 'r1' ? 'max-w-[540px]' : 'max-w-[420px]'
-            } bg-white dark:bg-[#1e2023] shadow-2xl z-50 border-l border-slate-200 dark:border-white/[0.08] flex flex-col`}
+            } bg-white dark:bg-[#1e2023] z-50 border-l flex flex-col transition-shadow duration-200 ${
+              isRunning
+                ? 'border-amber-500/85 dark:border-yellow-400/85 shadow-[-10px_0_34px_-8px_rgba(245,158,11,0.42)]'
+                : 'border-slate-200 dark:border-white/[0.08] shadow-2xl'
+            }`}
           >
-            {/* Bordure électrique verticale à gauche du tiroir */}
             {isRunning && (
               <span
                 className="pointer-events-none absolute left-0 top-0 bottom-0 w-[3px] orbit-edge-surge z-20"
@@ -261,45 +258,6 @@ export function AgentSidePanel({
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label
-                        htmlFor="edit-agent-provider"
-                        className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-                      >
-                        AI Engine
-                      </label>
-                      <select
-                        id="edit-agent-provider"
-                        value={editProvider}
-                        onChange={(e) => setEditProvider(e.target.value as NonNullable<Agent['provider']>)}
-                        className="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
-                      >
-                        <option value="gemini">Gemini</option>
-                        <option value="ollama">Ollama (Open Source)</option>
-                        <option value="openai-compatible">vLLM / OpenAI-Compat</option>
-                      </select>
-                    </div>
-                    {editProvider !== 'gemini' && (
-                      <div>
-                        <label
-                          htmlFor="edit-agent-model"
-                          className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-                        >
-                          Model
-                        </label>
-                        <input
-                          id="edit-agent-model"
-                          type="text"
-                          placeholder="qwen2.5:7b"
-                          value={editModel}
-                          onChange={(e) => setEditModel(e.target.value)}
-                          className="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
-                        />
-                      </div>
-                    )}
-                  </div>
-
                   <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
@@ -337,13 +295,6 @@ export function AgentSidePanel({
                   <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                     {agent.description}
                   </p>
-
-                  {agent.provider && agent.provider !== 'gemini' && (
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-[#4edea3] text-xs font-semibold">
-                      <span>Open Source: {agent.provider}</span>
-                      {agent.model && <span className="font-mono">· {agent.model}</span>}
-                    </div>
-                  )}
 
                   {/* Status Row */}
                   <div className="flex items-center justify-between px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-800">
@@ -582,8 +533,14 @@ export function AgentSidePanel({
                         <span className="inline-flex items-center gap-1.5 font-medium">
                           {isRunning ? (
                             <>
-                              <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-500" />
-                              Executing workflow...
+                              <Zap
+                                className="w-3.5 h-3.5 text-amber-500 dark:text-yellow-300 fill-current orbit-zap-flicker"
+                                aria-hidden="true"
+                              />
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-500 dark:text-yellow-200" />
+                              <span className="text-amber-800 dark:text-yellow-200">
+                                Executing workflow...
+                              </span>
                             </>
                           ) : lastResult === 'success' ? (
                             <>
@@ -600,17 +557,17 @@ export function AgentSidePanel({
                         <span className="font-mono tabular-nums">{Math.round(progress)}%</span>
                       </div>
                       <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                        <motion.div
-                          className={`h-full rounded-full ${
+                        <div
+                          className={`h-full rounded-full transition-[width] duration-200 ease-out ${
                             lastResult === 'error'
                               ? 'bg-red-500'
                               : lastResult === 'success'
                               ? 'bg-emerald-500'
-                              : 'orbit-bar-surge'
+                              : isRunning
+                              ? 'orbit-bar-surge'
+                              : 'bg-orange-500'
                           }`}
-                          initial={{ width: 0 }}
-                          animate={{ width: `${progress}%` }}
-                          transition={{ duration: 0.2 }}
+                          style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
                         />
                       </div>
                     </div>
@@ -710,7 +667,7 @@ export function AgentSidePanel({
                             className="w-full py-2.5 px-3 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors shadow-xs"
                           >
                             <Columns2 className="w-4 h-4" />
-                            <span>Ouvrir dans le Studio (PDF / DOCX)</span>
+                            <span>Open in Studio (PDF / DOCX)</span>
                           </button>
                         )}
 

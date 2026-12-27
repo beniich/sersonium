@@ -8,7 +8,7 @@ import {
 
 const RADIAL_BOLT_COUNT = 6;
 const PERIMETER_SPARK_COUNT = 2;
-const FRAME_INTERVAL_MS = 75; // ~13 fps pour un crépitement net et réactif
+const FRAME_INTERVAL_MS = 90; // ~11 fps for crisp, authentic Tesla-coil crackle
 const STADIUM_WIDTH = 112;
 const STADIUM_HALF = STADIUM_WIDTH / 2;
 
@@ -49,6 +49,12 @@ interface OrbitElectricCircuitOverlayProps {
   state: OrbitElectricState;
 }
 
+/**
+ * Renders the animated high-voltage electric circuit overlay over OrbitDiagram's
+ * central 184px stadium loop column. Uses layered concentric strokes instead of
+ * per-element SVG feGaussianBlur filters so motion stays fluid even on software
+ * renderers and mobile devices. Mounted only while Agent Orbit is active.
+ */
 export function OrbitElectricCircuitOverlay({ state }: OrbitElectricCircuitOverlayProps) {
   const uid = useId().replace(/:/g, '');
   const { ref, size } = useElementSize<HTMLDivElement>();
@@ -69,7 +75,7 @@ export function OrbitElectricCircuitOverlay({ state }: OrbitElectricCircuitOverl
   const { width, height } = size;
   const cx = width / 2;
   const cy = height / 2;
-  const hubCy = Math.max(40, cy - 12);
+  const hubCy = Math.max(40, cy - 12); // Center of the 62x62 hub box above "Sensorium AI"
   const loopTop = height * 0.025;
   const loopHeight = Math.max(0, height * 0.95);
   const loopBottom = loopTop + loopHeight;
@@ -116,6 +122,7 @@ export function OrbitElectricCircuitOverlay({ state }: OrbitElectricCircuitOverl
       const hasLeft = leftActive.size > 0;
       const hasRight = rightActive.size > 0;
 
+      // Distribute 6 radial arcs biased toward active rail(s), balanced during surge
       const sides: Array<'left' | 'right'> =
         current.isFullCircuitSurge || (hasLeft && hasRight) || (!hasLeft && !hasRight)
           ? ['left', 'right', 'left', 'right', 'left', 'right']
@@ -129,6 +136,7 @@ export function OrbitElectricCircuitOverlay({ state }: OrbitElectricCircuitOverl
         const sideRows = side === 'left' ? current.activeRowIndices.left : current.activeRowIndices.right;
         const isPrimarySide = current.isFullCircuitSurge || sideRows.length > 0;
 
+        // Aim the first primary bolt slightly toward the active row's vertical direction
         const spread = [-0.32, -0.1, 0.14, 0.28, -0.18, 0.2][i];
         const flickerY = (((seedBase * 17 + i * 31) % 21) - 10) * 1.4;
         const startX = cx + dir * 30;
@@ -159,6 +167,7 @@ export function OrbitElectricCircuitOverlay({ state }: OrbitElectricCircuitOverl
         );
       }
 
+      // Perimeter crackling arcs racing clockwise along the vertical stadium loop
       const sparks = generateStadiumLoopSparks({
         cx,
         topY: loopTop,
@@ -176,6 +185,7 @@ export function OrbitElectricCircuitOverlay({ state }: OrbitElectricCircuitOverl
         setTriplet(sparkHaloRefs.current[i], sparkMidRefs.current[i], sparkCoreRefs.current[i], d);
       }
 
+      // Horizontal discharge bolts along each of the 6 connectors
       ORBIT_ROW_CENTERS_PCT.forEach((pct, rowIdx) => {
         const y = (pct / 100) * height;
         const configs: Array<{ key: string; x1: number; x2: number; active: boolean }> = [
@@ -276,18 +286,106 @@ export function OrbitElectricCircuitOverlay({ state }: OrbitElectricCircuitOverl
             </linearGradient>
           </defs>
 
-          {/* Halo plasma multi-couches autour de la boucle */}
-          <rect x={loopLeft} y={loopTop} width={STADIUM_WIDTH} height={loopHeight} rx={loopRadius} ry={loopRadius} stroke="var(--orbit-electric-outer)" strokeOpacity="0.14" strokeWidth="12" />
-          <rect x={loopLeft} y={loopTop} width={STADIUM_WIDTH} height={loopHeight} rx={loopRadius} ry={loopRadius} stroke="var(--orbit-electric-mid)" strokeOpacity="0.26" strokeWidth="6.5" />
-          <rect x={loopLeft} y={loopTop} width={STADIUM_WIDTH} height={loopHeight} rx={loopRadius} ry={loopRadius} stroke="var(--orbit-electric-track)" strokeWidth="2.4" />
+          {/* Soft multi-ring plasma halo around the stadium loop (zero blur filter cost) */}
+          <rect
+            x={loopLeft}
+            y={loopTop}
+            width={STADIUM_WIDTH}
+            height={loopHeight}
+            rx={loopRadius}
+            ry={loopRadius}
+            stroke="var(--orbit-electric-outer)"
+            strokeOpacity="0.14"
+            strokeWidth="12"
+          />
+          <rect
+            x={loopLeft}
+            y={loopTop}
+            width={STADIUM_WIDTH}
+            height={loopHeight}
+            rx={loopRadius}
+            ry={loopRadius}
+            stroke="var(--orbit-electric-mid)"
+            strokeOpacity="0.26"
+            strokeWidth="6.5"
+          />
 
-          {/* Impulsions rapides tournant sur la boucle */}
-          <rect x={loopLeft} y={loopTop} width={STADIUM_WIDTH} height={loopHeight} rx={loopRadius} ry={loopRadius} pathLength={1000} stroke="var(--orbit-electric-outer)" strokeOpacity="0.32" strokeWidth="8.5" strokeLinecap="round" strokeDasharray="195 305" className="orbit-electric-loop-fast" />
-          <rect x={loopLeft} y={loopTop} width={STADIUM_WIDTH} height={loopHeight} rx={loopRadius} ry={loopRadius} pathLength={1000} stroke={`url(#${strokeGradId})`} strokeWidth={state.intensity === 'multi' ? '4.4' : '3.8'} strokeLinecap="round" strokeDasharray="190 310" className="orbit-electric-loop-fast" />
-          <rect x={loopLeft} y={loopTop} width={STADIUM_WIDTH} height={loopHeight} rx={loopRadius} ry={loopRadius} pathLength={1000} stroke="var(--orbit-electric-hot)" strokeWidth="2" strokeLinecap="round" strokeDasharray="72 428" className="orbit-electric-loop-core" />
-          <rect x={loopLeft} y={loopTop} width={STADIUM_WIDTH} height={loopHeight} rx={loopRadius} ry={loopRadius} pathLength={1000} stroke="var(--orbit-electric-core)" strokeWidth="2.8" strokeLinecap="round" strokeDasharray="24 226" className="orbit-electric-loop-spark" />
+          {/* Crisp conductive base line */}
+          <rect
+            x={loopLeft}
+            y={loopTop}
+            width={STADIUM_WIDTH}
+            height={loopHeight}
+            rx={loopRadius}
+            ry={loopRadius}
+            stroke="var(--orbit-electric-track)"
+            strokeWidth="2.4"
+          />
 
-          {/* Connecteurs horizontaux électrifiés */}
+          {/* Fast dual-phase high-voltage loop surge + outer glow band */}
+          <rect
+            x={loopLeft}
+            y={loopTop}
+            width={STADIUM_WIDTH}
+            height={loopHeight}
+            rx={loopRadius}
+            ry={loopRadius}
+            pathLength={1000}
+            stroke="var(--orbit-electric-outer)"
+            strokeOpacity="0.32"
+            strokeWidth="8.5"
+            strokeLinecap="round"
+            strokeDasharray="195 305"
+            className="orbit-electric-loop-fast"
+          />
+          <rect
+            x={loopLeft}
+            y={loopTop}
+            width={STADIUM_WIDTH}
+            height={loopHeight}
+            rx={loopRadius}
+            ry={loopRadius}
+            pathLength={1000}
+            stroke={`url(#${strokeGradId})`}
+            strokeWidth={state.intensity === 'multi' ? '4.4' : '3.8'}
+            strokeLinecap="round"
+            strokeDasharray="190 310"
+            className="orbit-electric-loop-fast"
+          />
+
+          {/* White-hot filament core racing ahead */}
+          <rect
+            x={loopLeft}
+            y={loopTop}
+            width={STADIUM_WIDTH}
+            height={loopHeight}
+            rx={loopRadius}
+            ry={loopRadius}
+            pathLength={1000}
+            stroke="var(--orbit-electric-hot)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeDasharray="72 428"
+            className="orbit-electric-loop-core"
+          />
+
+          {/* Rapid crackle spark pulses */}
+          <rect
+            x={loopLeft}
+            y={loopTop}
+            width={STADIUM_WIDTH}
+            height={loopHeight}
+            rx={loopRadius}
+            ry={loopRadius}
+            pathLength={1000}
+            stroke="var(--orbit-electric-core)"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeDasharray="24 226"
+            className="orbit-electric-loop-spark"
+          />
+
+          {/* Energized horizontal connector plasma tracks */}
           {ORBIT_ROW_CENTERS_PCT.map((pct, rowIdx) => {
             const y = (pct / 100) * height;
             const isLeft = leftActiveSet.has(rowIdx);
@@ -296,47 +394,157 @@ export function OrbitElectricCircuitOverlay({ state }: OrbitElectricCircuitOverl
               <React.Fragment key={pct}>
                 {(isLeft || state.isFullCircuitSurge) && (
                   <>
-                    <line x1={loopLeft} y1={y} x2={0} y2={y} stroke="var(--orbit-electric-outer)" strokeOpacity={isLeft ? 0.28 : 0.14} strokeWidth={isLeft ? 8 : 5} />
-                    <line x1={loopLeft} y1={y} x2={0} y2={y} stroke="var(--orbit-electric-mid)" strokeOpacity={isLeft ? 0.85 : 0.42} strokeWidth={isLeft ? 3 : 1.8} />
+                    <line
+                      x1={loopLeft}
+                      y1={y}
+                      x2={0}
+                      y2={y}
+                      stroke="var(--orbit-electric-outer)"
+                      strokeOpacity={isLeft ? 0.28 : 0.14}
+                      strokeWidth={isLeft ? 8 : 5}
+                    />
+                    <line
+                      x1={loopLeft}
+                      y1={y}
+                      x2={0}
+                      y2={y}
+                      stroke="var(--orbit-electric-mid)"
+                      strokeOpacity={isLeft ? 0.85 : 0.42}
+                      strokeWidth={isLeft ? 3 : 1.8}
+                    />
                   </>
                 )}
                 {(isRight || state.isFullCircuitSurge) && (
                   <>
-                    <line x1={loopRight} y1={y} x2={width} y2={y} stroke="var(--orbit-electric-outer)" strokeOpacity={isRight ? 0.28 : 0.14} strokeWidth={isRight ? 8 : 5} />
-                    <line x1={loopRight} y1={y} x2={width} y2={y} stroke="var(--orbit-electric-mid)" strokeOpacity={isRight ? 0.85 : 0.42} strokeWidth={isRight ? 3 : 1.8} />
+                    <line
+                      x1={loopRight}
+                      y1={y}
+                      x2={width}
+                      y2={y}
+                      stroke="var(--orbit-electric-outer)"
+                      strokeOpacity={isRight ? 0.28 : 0.14}
+                      strokeWidth={isRight ? 8 : 5}
+                    />
+                    <line
+                      x1={loopRight}
+                      y1={y}
+                      x2={width}
+                      y2={y}
+                      stroke="var(--orbit-electric-mid)"
+                      strokeOpacity={isRight ? 0.85 : 0.42}
+                      strokeWidth={isRight ? 3 : 1.8}
+                    />
                   </>
                 )}
               </React.Fragment>
             );
           })}
 
-          {/* Arcs radiaux dynamiques (hub -> rails) */}
+          {/* Dynamic jagged radial bolts from hub to stadium rails */}
           {Array.from({ length: RADIAL_BOLT_COUNT }).map((_, i) => (
             <React.Fragment key={`radial-${i}`}>
-              <path ref={(el) => { radialHaloRefs.current[i] = el; }} stroke="var(--orbit-electric-outer)" strokeOpacity="0.28" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-              <path ref={(el) => { radialMidRefs.current[i] = el; }} stroke="var(--orbit-electric-mid)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-              <path ref={(el) => { radialCoreRefs.current[i] = el; }} data-bolt-kind="radial" stroke="var(--orbit-electric-hot)" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+              <path
+                ref={(el) => {
+                  radialHaloRefs.current[i] = el;
+                }}
+                stroke="var(--orbit-electric-outer)"
+                strokeOpacity="0.28"
+                strokeWidth="6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                ref={(el) => {
+                  radialMidRefs.current[i] = el;
+                }}
+                stroke="var(--orbit-electric-mid)"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                ref={(el) => {
+                  radialCoreRefs.current[i] = el;
+                }}
+                data-bolt-kind="radial"
+                stroke="var(--orbit-electric-hot)"
+                strokeWidth="1.25"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </React.Fragment>
           ))}
 
-          {/* Étincelles périmétriques */}
+          {/* Dynamic perimeter crackling sparks hugging the stadium loop */}
           {Array.from({ length: PERIMETER_SPARK_COUNT }).map((_, i) => (
             <React.Fragment key={`spark-${i}`}>
-              <path ref={(el) => { sparkHaloRefs.current[i] = el; }} stroke="var(--orbit-electric-outer)" strokeOpacity="0.3" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
-              <path ref={(el) => { sparkMidRefs.current[i] = el; }} stroke="var(--orbit-electric-core)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-              <path ref={(el) => { sparkCoreRefs.current[i] = el; }} data-bolt-kind="perimeter" stroke="var(--orbit-electric-hot)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+              <path
+                ref={(el) => {
+                  sparkHaloRefs.current[i] = el;
+                }}
+                stroke="var(--orbit-electric-outer)"
+                strokeOpacity="0.3"
+                strokeWidth="6.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                ref={(el) => {
+                  sparkMidRefs.current[i] = el;
+                }}
+                stroke="var(--orbit-electric-core)"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                ref={(el) => {
+                  sparkCoreRefs.current[i] = el;
+                }}
+                data-bolt-kind="perimeter"
+                stroke="var(--orbit-electric-hot)"
+                strokeWidth="1.35"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </React.Fragment>
           ))}
 
-          {/* Décharges sur les connecteurs actifs */}
+          {/* Dynamic jagged discharge bolts across active horizontal connectors */}
           {ORBIT_ROW_CENTERS_PCT.map((_, rowIdx) =>
             (['L', 'R'] as const).map((side) => {
               const key = `${side}${rowIdx}`;
               return (
                 <React.Fragment key={`conn-${key}`}>
-                  <path ref={(el) => { connHaloRefs.current[key] = el; }} stroke="var(--orbit-electric-outer)" strokeOpacity="0.32" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
-                  <path ref={(el) => { connMidRefs.current[key] = el; }} stroke="var(--orbit-electric-mid)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                  <path ref={(el) => { connCoreRefs.current[key] = el; }} data-bolt-kind="connector" stroke="var(--orbit-electric-hot)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+                  <path
+                    ref={(el) => {
+                      connHaloRefs.current[key] = el;
+                    }}
+                    stroke="var(--orbit-electric-outer)"
+                    strokeOpacity="0.32"
+                    strokeWidth="6.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    ref={(el) => {
+                      connMidRefs.current[key] = el;
+                    }}
+                    stroke="var(--orbit-electric-mid)"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    ref={(el) => {
+                      connCoreRefs.current[key] = el;
+                    }}
+                    data-bolt-kind="connector"
+                    stroke="var(--orbit-electric-hot)"
+                    strokeWidth="1.35"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
                 </React.Fragment>
               );
             })
@@ -352,7 +560,10 @@ interface OrbitElectricCardContourProps {
   radius?: number;
 }
 
-/** Contour électrique tournant autour d'une carte de groupe active. */
+/**
+ * Lightweight ResizeObserver-measured rotating electric contour wrapping
+ * an actively running GroupCard or mobile hub header (zero blur filters).
+ */
 export function OrbitElectricCardContour({
   testId = 'group-electric-contour',
   radius = 16,
@@ -363,7 +574,11 @@ export function OrbitElectricCardContour({
   const gradId = `card-electric-grad-${uid}`;
 
   return (
-    <div ref={ref} className="pointer-events-none absolute inset-0 z-20 overflow-visible" aria-hidden="true">
+    <div
+      ref={ref}
+      className="pointer-events-none absolute inset-0 z-20 overflow-visible"
+      aria-hidden="true"
+    >
       {size.width > 0 && size.height > 0 && (
         <svg
           data-testid={testId}
@@ -380,11 +595,78 @@ export function OrbitElectricCardContour({
               <stop offset="100%" stopColor="var(--orbit-electric-mid)" />
             </linearGradient>
           </defs>
-          <rect x={pad} y={pad} width={size.width} height={size.height} rx={radius} ry={radius} stroke="var(--orbit-electric-track)" strokeWidth="1.5" />
-          <rect x={pad} y={pad} width={size.width} height={size.height} rx={radius} ry={radius} pathLength={1000} stroke="var(--orbit-electric-outer)" strokeOpacity="0.26" strokeWidth="7" strokeLinecap="round" strokeDasharray="180 320" className="orbit-electric-loop-fast" />
-          <rect x={pad} y={pad} width={size.width} height={size.height} rx={radius} ry={radius} pathLength={1000} stroke={`url(#${gradId})`} strokeWidth="3.2" strokeLinecap="round" strokeDasharray="175 325" className="orbit-electric-loop-fast" />
-          <rect x={pad} y={pad} width={size.width} height={size.height} rx={radius} ry={radius} pathLength={1000} stroke="var(--orbit-electric-hot)" strokeWidth="1.5" strokeLinecap="round" strokeDasharray="68 432" className="orbit-electric-loop-core" />
-          <rect x={pad} y={pad} width={size.width} height={size.height} rx={radius} ry={radius} pathLength={1000} stroke="var(--orbit-electric-core)" strokeWidth="2.2" strokeLinecap="round" strokeDasharray="24 476" className="orbit-electric-loop-spark" />
+
+          <rect
+            x={pad}
+            y={pad}
+            width={size.width}
+            height={size.height}
+            rx={radius}
+            ry={radius}
+            stroke="var(--orbit-electric-track)"
+            strokeWidth="1.5"
+          />
+
+          <rect
+            x={pad}
+            y={pad}
+            width={size.width}
+            height={size.height}
+            rx={radius}
+            ry={radius}
+            pathLength={1000}
+            stroke="var(--orbit-electric-outer)"
+            strokeOpacity="0.26"
+            strokeWidth="7"
+            strokeLinecap="round"
+            strokeDasharray="180 320"
+            className="orbit-electric-loop-fast"
+          />
+
+          <rect
+            x={pad}
+            y={pad}
+            width={size.width}
+            height={size.height}
+            rx={radius}
+            ry={radius}
+            pathLength={1000}
+            stroke={`url(#${gradId})`}
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeDasharray="175 325"
+            className="orbit-electric-loop-fast"
+          />
+
+          <rect
+            x={pad}
+            y={pad}
+            width={size.width}
+            height={size.height}
+            rx={radius}
+            ry={radius}
+            pathLength={1000}
+            stroke="var(--orbit-electric-hot)"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeDasharray="68 432"
+            className="orbit-electric-loop-core"
+          />
+
+          <rect
+            x={pad}
+            y={pad}
+            width={size.width}
+            height={size.height}
+            rx={radius}
+            ry={radius}
+            pathLength={1000}
+            stroke="var(--orbit-electric-core)"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeDasharray="24 476"
+            className="orbit-electric-loop-spark"
+          />
         </svg>
       )}
     </div>

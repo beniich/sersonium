@@ -27,6 +27,9 @@ const ALL_WORKSPACE_VIEWS: WorkspaceView[] = [
   'calculator',
   'inventory',
   'inventory-settings',
+  'ingest',
+  'field',
+  'fleet',
 ];
 
 test('resolveServicePlacardGuide provides a complete guide for every workspace page', () => {

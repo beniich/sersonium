@@ -43,6 +43,8 @@ import { securityRouter } from './routes/security';
 import { servicesRouter } from './routes/services';
 import { claimsRouter } from './routes/claims';
 import { inventoryRouter } from './routes/inventory';
+import { ingestRouter } from './routes/ingest';
+import { fleetRouter } from './routes/fleet';
 import { issueAccessToken, issueCsrfToken, issueRefreshToken } from './services/jwt';
 import {
   buildBaselineServiceTelemetry,
@@ -254,6 +256,8 @@ export function createOrbitApiRouter(): express.Router {
   router.use('/services', servicesRouter);
   router.use('/claims', claimsRouter);
   router.use('/inventory', inventoryRouter);
+  router.use('/ingest', ingestRouter);
+  router.use('/fleet', fleetRouter);
   router.use('/security', securityRouter);
   
 

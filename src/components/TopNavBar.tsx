@@ -6,6 +6,7 @@ import {
   Plus,
   Settings,
   Users,
+  LogIn,
   LogOut,
   Globe,
   Crown,
@@ -24,12 +25,16 @@ import {
   SlidersHorizontal,
   Warehouse,
   QrCode,
+  Smartphone,
+  UploadCloud,
+  Navigation,
 } from 'lucide-react';
 import type { OrgMember, Organization } from '../data/organizations';
 import {
   filterOrganizations,
   formatOrgMetaSubtitle,
 } from '../utils/organizations';
+import { resolveAuthHeaderVisibility } from '../utils/authHeaderState';
 import type { WorkspaceView } from '../types/agent';
 
 export type TopBarModalType =
@@ -38,6 +43,7 @@ export type TopBarModalType =
   | 'members'
   | 'subscription'
   | 'google'
+  | 'signin'
   | 'signup'
   | null;
 
@@ -97,6 +103,10 @@ export function TopNavBar({
     () => filterOrganizations(organizations, orgSearchQuery),
     [organizations, orgSearchQuery]
   );
+
+  const authHeader = resolveAuthHeaderVisibility({
+    isAuthenticated: Boolean(authUser),
+  });
 
   useEffect(() => {
     if (!isOrgMenuOpen && !isLauncherOpen) return;
@@ -192,6 +202,9 @@ export function TopNavBar({
                   { id: 'claims' as WorkspaceView, label: 'CAFM Claims', meta: isWorkspaceUnlocked ? `${openClaimsCount} open` : 'Locked', icon: ClipboardList },
                   { id: 'inventory' as WorkspaceView, label: 'Stock & Inventory', meta: !isWorkspaceUnlocked ? 'Locked' : inventoryAlertCount > 0 ? `${inventoryAlertCount} alerts` : 'Stock', icon: Warehouse },
                   { id: 'inventory-settings' as WorkspaceView, label: 'Stock & QR Settings', meta: !isWorkspaceUnlocked ? 'Locked' : authUser?.role === 'Owner' ? 'QR & Rules' : 'Read-only', icon: QrCode },
+                  { id: 'field' as WorkspaceView, label: 'Field Mode', meta: isWorkspaceUnlocked ? 'QR & Offline' : 'Locked', icon: Smartphone },
+                  { id: 'fleet' as WorkspaceView, label: 'GeoFleet', meta: isWorkspaceUnlocked ? 'GPS · iButton' : 'Locked', icon: Navigation },
+                  { id: 'ingest' as WorkspaceView, label: 'Import & Data', meta: isWorkspaceUnlocked ? 'CSV · AI · API' : 'Locked', icon: UploadCloud },
                   { id: 'cafm-settings' as WorkspaceView, label: 'CAFM Settings', meta: !isWorkspaceUnlocked ? 'Locked' : authUser?.role === 'Owner' ? 'Superadmin' : 'Read-only', icon: SlidersHorizontal },
                   { id: 'vitrine' as WorkspaceView, label: 'Showcase', meta: 'Showcase', icon: Globe },
                   { id: 'calculator' as WorkspaceView, label: 'Quota Calculator', meta: 'Tokens & API', icon: Calculator },
@@ -589,45 +602,64 @@ export function TopNavBar({
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={() => {
-            if (isWorkspaceUnlocked && authUser) {
-              onNavigateView('profile');
-            } else {
-              onOpenModal('signup');
-            }
-          }}
-          title={isWorkspaceUnlocked && authUser ? 'Ouvrir mon profil' : 'Sign in or register'}
-          data-testid="topbar-auth-button"
-          className={`hidden md:flex items-center gap-1.5 px-2 2xl:px-2.5 py-1 rounded-full border text-[11px] transition whitespace-nowrap shrink-0 cursor-pointer ${
-            activeView === 'profile'
-              ? 'bg-slate-900 dark:bg-white text-white dark:text-[#111317] border-transparent font-semibold'
-              : 'bg-white dark:bg-[#1e2023] hover:bg-slate-50 dark:hover:bg-[#282a2d] border-slate-200 dark:border-white/[0.06] text-slate-700 dark:text-white/80 hover:text-slate-950 dark:hover:text-white'
-          }`}
-        >
-          {authUser ? (
-            <>
-              {authUser.avatarDataUrl ? (
-                <img
-                  src={authUser.avatarDataUrl}
-                  alt={authUser.name}
-                  className="w-4 h-4 rounded-full object-cover shrink-0"
-                />
-              ) : (
-                <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-white/15 text-[9px] font-bold flex items-center justify-center shrink-0">
-                  {authUser.initials}
-                </span>
-              )}
-              <span className="font-semibold max-w-[96px] truncate">{authUser.name}</span>
-            </>
-          ) : (
-            <>
-              <UserPlus className="w-3.5 h-3.5 text-slate-500 dark:text-white/60 shrink-0" />
-              <span>Sign up</span>
-            </>
-          )}
-        </button>
+        {authHeader.showSignUp && (
+          <button
+            type="button"
+            onClick={() => onOpenModal('signup')}
+            title="Create or manage account"
+            data-testid="topbar-signup-button"
+            data-auth-action="signup"
+            className="flex items-center gap-1.5 px-2.5 2xl:px-3 py-1 rounded-full border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#1e2023] hover:bg-slate-50 dark:hover:bg-[#282a2d] text-slate-700 dark:text-white/80 hover:text-slate-950 dark:hover:text-white text-[11px] font-medium transition whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <UserPlus className="w-3.5 h-3.5 text-slate-500 dark:text-white/60 shrink-0" />
+            <span>Sign up</span>
+          </button>
+        )}
+
+        {authHeader.showProfile && authUser ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (isWorkspaceUnlocked) {
+                onNavigateView('profile');
+              } else {
+                onOpenModal('signup');
+              }
+            }}
+            title={isWorkspaceUnlocked ? 'Open my profile' : 'Manage active account'}
+            data-testid="topbar-auth-button"
+            className={`hidden md:flex items-center gap-1.5 px-2 2xl:px-2.5 py-1 rounded-full border text-[11px] transition whitespace-nowrap shrink-0 cursor-pointer ${
+              activeView === 'profile'
+                ? 'bg-slate-900 dark:bg-white text-white dark:text-[#111317] border-transparent font-semibold'
+                : 'bg-white dark:bg-[#1e2023] hover:bg-slate-50 dark:hover:bg-[#282a2d] border-slate-200 dark:border-white/[0.06] text-slate-700 dark:text-white/80 hover:text-slate-950 dark:hover:text-white'
+            }`}
+          >
+            {authUser.avatarDataUrl ? (
+              <img
+                src={authUser.avatarDataUrl}
+                alt={authUser.name}
+                className="w-4 h-4 rounded-full object-cover shrink-0"
+              />
+            ) : (
+              <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-white/15 text-[9px] font-bold flex items-center justify-center shrink-0">
+                {authUser.initials}
+              </span>
+            )}
+            <span className="font-semibold max-w-[96px] truncate">{authUser.name}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onOpenModal('signin')}
+            title="Sign in to your account"
+            data-testid="topbar-auth-button"
+            data-auth-action="signin"
+            className="flex items-center gap-1.5 px-2.5 2xl:px-3 py-1 rounded-full border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#1e2023] hover:bg-slate-50 dark:hover:bg-[#282a2d] text-slate-700 dark:text-white/80 hover:text-slate-950 dark:hover:text-white text-[11px] font-medium transition whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <LogIn className="w-3.5 h-3.5 text-slate-500 dark:text-white/60 shrink-0" />
+            <span>Sign in</span>
+          </button>
+        )}
       </div>
     </div>
   );

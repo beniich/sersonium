@@ -206,7 +206,7 @@ export function ServiceDiagramArtwork({
           {identity.codeLabel}
         </text>
 
-        {/* Minimal 3-step flow indicator (Entrée → Traitement → Résultat) */}
+        {/* Minimal 3-step flow indicator (Input → Processing → Output) */}
         <line
           x1="77"
           y1="52"
@@ -263,7 +263,7 @@ export function ServiceDiagramArtwork({
       viewBox="0 0 820 260"
       className={`w-full h-auto block ${className}`}
       role="img"
-      aria-label={`Schéma Entrée, Traitement et Résultat pour ${spec.title}`}
+      aria-label={`Input, Processing, and Output diagram for ${spec.title}`}
     >
       <rect width="820" height="260" rx="14" fill={p.bg} />
       <g>
@@ -354,10 +354,10 @@ export function ServiceDiagramArtwork({
               fill={p.textMuted}
             >
               {node.code === '01'
-                ? 'Source & signal métier'
+                ? 'Source & business signal'
                 : node.code === '02'
-                  ? 'Moteur & règles actives'
-                  : 'Sortie exploitable'}
+                  ? 'Active engine & rules'
+                  : 'Actionable output'}
             </text>
           </g>
         );

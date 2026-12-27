@@ -16,6 +16,9 @@ export type ServicePlacardActionId =
   | 'open-inventory-scanner'
   | 'open-inventory'
   | 'open-inventory-settings'
+  | 'open-ingest'
+  | 'open-field'
+  | 'open-fleet'
   | 'open-claims'
   | 'open-cafm-settings'
   | 'open-approvals'
@@ -58,73 +61,73 @@ export const PLACARD_PREFS_STORAGE_KEY = 'sensorium_service_placard_prefs_v1';
 const BASE_PLACARDS: Record<ServicePlacardViewKey, ServicePlacardGuide> = {
   overview: {
     id: 'overview',
-    title: 'Vue d’ensemble',
-    summary: 'Pilotez les workflows actifs, validations en attente et l’activité globale de l’espace.',
+    title: 'Overview',
+    summary: 'Monitor active workflows, pending approvals, and overall workspace activity.',
     keyPoints: [
-      'Suivez les exécutions récentes et la santé globale sur 24h, 7j ou 30j.',
-      'Déclenchez vos automatisations prioritaires ou traitez les approbations en attente.',
-      'Accédez en un clic aux modules Stock, Réclamations CAFM, Agents et Services.',
+      'Track recent executions and overall health over 24h, 7d, or 30d.',
+      'Trigger priority automations or clear pending approvals.',
+      'Jump in one click to Inventory, CAFM Claims, Agents, and Services.',
     ],
     subServices: [
       {
         label: 'Agent Orbit (36)',
-        detail: 'Constellation d’agents spécialisés et studio documentaire.',
+        detail: 'Specialized agent constellation and document studio.',
         targetView: 'orbit',
       },
       {
-        label: `Catalogue Services (${SENSORIUM_TOTAL_SERVICES})`,
-        detail: 'Supervision des 20 rubriques métiers et diagnostics SLA.',
+        label: `Service Catalog (${SENSORIUM_TOTAL_SERVICES})`,
+        detail: 'Supervision of 20 business domains and SLA diagnostics.',
         targetView: 'services',
       },
       {
-        label: 'Stock & Inventaire',
-        detail: 'Pièces détachées, scan QR/code-barres et valorisation.',
+        label: 'Inventory & Stock',
+        detail: 'Spare parts, QR/barcode scanning, and valuation.',
         targetView: 'inventory',
       },
       {
-        label: 'Réclamations CAFM',
-        detail: 'Tickets techniques, assignation et suivi d’intervention.',
+        label: 'CAFM Claims',
+        detail: 'Technical tickets, assignment, and intervention tracking.',
         targetView: 'claims',
       },
     ],
-    quickAction: { label: 'Nouveau workflow', actionId: 'new-workflow' },
+    quickAction: { label: 'New workflow', actionId: 'new-workflow' },
   },
   orbit: {
     id: 'orbit',
     title: 'Agent Orbit · 36 Agents',
-    summary: 'Orchestrez 36 agents spécialisés en constellation interactive ou en studio documentaire.',
+    summary: 'Orchestrate 36 specialized agents in an interactive constellation or document studio.',
     keyPoints: [
-      'Cliquez sur n’importe quel agent de la constellation pour inspecter ou lancer une tâche.',
-      'Utilisez la barre de commande en bas pour cibler des pôles ou agents par ordre direct.',
-      'Basculez vers le mode Studio pour générer des livrables PDF, DOCX et analyses multi-pièces.',
+      'Click any agent in the constellation to inspect it or start a task.',
+      'Use the bottom command bar to target hubs or agents with a direct prompt.',
+      'Switch to Studio mode to generate PDF, DOCX, and multi-file analyses.',
     ],
     subServices: [
       {
-        label: 'Mode Studio Documentaire',
-        detail: 'Workspace conversationnel avec génération de livrables structurés.',
+        label: 'Document Studio Mode',
+        detail: 'Conversational workspace with structured deliverable generation.',
         actionId: 'open-orbit-studio',
       },
       {
-        label: 'Catalogue des 128 Services',
-        detail: 'Voir les endpoints et rubriques reliés à chaque agent.',
+        label: '128 Services Catalog',
+        detail: 'View endpoints and domains linked to each agent.',
         targetView: 'services',
       },
       {
-        label: 'Historique des exécutions',
-        detail: 'Consulter les journaux, latences et résultats passés.',
+        label: 'Execution History',
+        detail: 'Inspect logs, latencies, and past outputs.',
         targetView: 'history',
       },
     ],
-    quickAction: { label: 'Ouvrir Studio', actionId: 'open-orbit-studio' },
+    quickAction: { label: 'Open Studio', actionId: 'open-orbit-studio' },
   },
   services: {
     id: 'services',
-    title: `Catalogue · ${SENSORIUM_TOTAL_SERVICES} Services`,
-    summary: 'Explorez les 20 rubriques techniques, la télémétrie en direct, le jumeau 3D et les plans d’action.',
+    title: `Catalog · ${SENSORIUM_TOTAL_SERVICES} Services`,
+    summary: 'Explore 20 technical domains, live telemetry, the 3D twin, and action plans.',
     keyPoints: [
-      'Filtrez les 128 services par nom, statut SLA ou pilier métier depuis la barre de recherche.',
-      'Ouvrez le Jumeau Numérique BIM 3D ou le répertoire des rôles pour inspecter chaque nœud.',
-      'Lancez un diagnostic opérationnel ou envoyez un ordre direct vers Agent Orbit.',
+      'Filter the 128 services by name, SLA status, or business pillar from the search bar.',
+      'Open the 3D BIM Digital Twin or role directory to inspect any node.',
+      'Run an operational diagnostic or send a direct order to Agent Orbit.',
     ],
     subServices: [
       ...SENSORIUM_RUBRIQUES.slice(0, 4).map((rubrique) => ({
@@ -134,310 +137,379 @@ const BASE_PLACARDS: Record<ServicePlacardViewKey, ServicePlacardGuide> = {
         rubriqueId: rubrique.id,
       })),
       {
-        label: `Répertoire (${SENSORIUM_TOTAL_SERVICES} rôles)`,
-        detail: 'Tableau complet filtrable par nom, agent et latence SLA.',
+        label: `Directory (${SENSORIUM_TOTAL_SERVICES} roles)`,
+        detail: 'Complete table filterable by name, agent, and SLA latency.',
         actionId: 'open-services-directory',
       },
       {
-        label: 'Jumeau Numérique BIM 3D',
-        detail: 'Topologie 3D interactive des nœuds et capteurs du bâtiment.',
+        label: '3D BIM Digital Twin',
+        detail: 'Interactive 3D topology of building nodes and sensors.',
         actionId: 'open-services-twin',
       },
     ],
-    quickAction: { label: 'Ouvrir Agent Orbit', actionId: 'open-orbit' },
+    quickAction: { label: 'Open Agent Orbit', actionId: 'open-orbit' },
   },
   claims: {
     id: 'claims',
-    title: 'Réclamations CAFM',
-    summary: 'Centralisez les incidents bâtiments, priorités SLA, ordres de travail et pièces associées.',
+    title: 'CAFM Claims',
+    summary: 'Centralize building incidents, SLA priorities, work orders, and linked spare parts.',
     keyPoints: [
-      'Créez et qualifiez les tickets incidents avec sévérité, bâtiment, zone et demandeur.',
-      'Suivez le cycle complet : Nouveau, En cours, En attente pièces et Clôturé.',
-      'Reliez les interventions aux pièces détachées du stock ou aux règles SLA Superadmin.',
+      'Create and qualify incident tickets with severity, building, zone, and requester.',
+      'Track the full lifecycle: New, In Progress, Awaiting Parts, and Closed.',
+      'Link interventions to inventory spare parts or Superadmin SLA rules.',
     ],
     subServices: [
       {
-        label: 'Paramètres CAFM',
-        detail: 'Catégories, délais SLA, escalades et règles d’approbation.',
+        label: 'CAFM Settings',
+        detail: 'Categories, SLA deadlines, escalations, and approval rules.',
         targetView: 'cafm-settings',
       },
       {
-        label: 'Stock & Pièces détachées',
-        detail: 'Sorties de stock rattachées aux ordres de travail (WO).',
+        label: 'Inventory & Spare Parts',
+        detail: 'Stock withdrawals tied to work orders (WO).',
         targetView: 'inventory',
       },
       {
-        label: 'File d’approbations',
-        detail: 'Valider les interventions ou commandes soumises.',
+        label: 'Approvals Queue',
+        detail: 'Approve submitted interventions or orders.',
         targetView: 'approvals',
       },
     ],
-    quickAction: { label: 'Paramètres CAFM', actionId: 'open-cafm-settings' },
+    quickAction: { label: 'CAFM Settings', actionId: 'open-cafm-settings' },
   },
   'cafm-settings': {
     id: 'cafm-settings',
-    title: 'Paramètres CAFM',
-    summary: 'Configurez les catégories de maintenance, seuils SLA, sites et règles d’escalade.',
+    title: 'CAFM Settings',
+    summary: 'Configure maintenance categories, SLA thresholds, sites, and escalation rules.',
     keyPoints: [
-      'Personnalisez les catégories d’incidents et les délais cibles de prise en charge.',
-      'Définissez les sites, bâtiments et équipes assignées par défaut.',
-      'Activez l’approbation automatique ou manuelle des tickets critiques.',
+      'Customize incident categories and target response times.',
+      'Set default sites, buildings, and assigned teams.',
+      'Toggle automatic or manual approval for critical tickets.',
     ],
     subServices: [
       {
-        label: 'Registre Réclamations',
-        detail: 'Retourner à la liste active des tickets et interventions.',
+        label: 'Claims Registry',
+        detail: 'Return to the active list of tickets and interventions.',
         targetView: 'claims',
       },
       {
-        label: 'Paramètres Stock & QR',
-        detail: 'Synchroniser les entrepôts et règles de sortie sur WO.',
+        label: 'Stock & QR Settings',
+        detail: 'Sync warehouses and WO withdrawal rules.',
         targetView: 'inventory-settings',
       },
     ],
-    quickAction: { label: 'Voir les réclamations', actionId: 'open-claims' },
+    quickAction: { label: 'View claims', actionId: 'open-claims' },
   },
   inventory: {
     id: 'inventory',
-    title: 'Stock & Inventaire',
-    summary: 'Gérez les pièces détachées, scans QR/code-barres, mouvements IN/OUT et rapports de valorisation.',
+    title: 'Inventory & Stock',
+    summary: 'Manage spare parts, QR/barcode scans, IN/OUT movements, and valuation reports.',
     keyPoints: [
-      'Scannez un code QR ou un lecteur code-barres USB/HID pour ajuster les quantités en 1 clic.',
-      'Générez des planches A4 d’étiquettes QR (PNG/SVG/PDF) pour vos rayons et équipements.',
-      'Exportez les rapports Valorisation & Rotation des stocks en CSV ou PDF paysage.',
+      'Scan a QR code or use a USB/HID barcode reader to adjust quantities in one click.',
+      'Generate printable A4 QR label sheets (PNG/SVG/PDF) for shelves and assets.',
+      'Export Inventory Valuation & Turnover reports as CSV or landscape PDF.',
     ],
     subServices: [
       {
-        label: 'Scanner QR & Code-barres',
-        detail: 'Caméra, pistolet code-barres 1D (Code-128/EAN) et saisie manuelle.',
+        label: 'QR & Barcode Scanner',
+        detail: 'Camera, 1D barcode gun (Code-128/EAN), and manual entry.',
         actionId: 'open-inventory-scanner',
       },
       {
-        label: 'Paramètres Stock & QR',
-        detail: 'Catégories, entrepôts, seuils min, préfixes SKU et format QR.',
+        label: 'Stock & QR Settings',
+        detail: 'Categories, warehouses, min thresholds, SKU prefixes, and QR format.',
         targetView: 'inventory-settings',
       },
       {
-        label: 'Réclamations CAFM',
-        detail: 'Associer les sorties OUT aux ordres de travail actifs.',
+        label: 'CAFM Claims',
+        detail: 'Tie OUT withdrawals to active work orders.',
         targetView: 'claims',
       },
     ],
-    quickAction: { label: 'Scanner QR / Code-barres', actionId: 'open-inventory-scanner' },
+    quickAction: { label: 'Scan QR / Barcode', actionId: 'open-inventory-scanner' },
   },
   'inventory-settings': {
     id: 'inventory-settings',
-    title: 'Paramètres Stock & QR',
-    summary: 'Paramétrez les catégories, entrepôts, seuils d’alerte, préfixes SKU et étiquettes QR.',
+    title: 'Stock & QR Settings',
+    summary: 'Configure categories, warehouses, alert thresholds, SKU prefixes, and QR labels.',
     keyPoints: [
-      'Gérez vos catégories avec seuils min par défaut et vos entrepôts/emplacements.',
-      'Configurez la numérotation automatique des SKU (préfixe, séparateur, longueur).',
-      'Choisissez le format QR (URI, JSON ou SKU), la correction d’erreur et la prévisualisation.',
+      'Manage categories with default min thresholds and warehouses/locations.',
+      'Configure automatic SKU numbering (prefix, separator, padding length).',
+      'Choose QR format (URI, JSON, or SKU), error correction, and live preview.',
     ],
     subServices: [
       {
-        label: 'Registre des stocks',
-        detail: 'Consulter les articles, alertes et journal des mouvements.',
+        label: 'Inventory Registry',
+        detail: 'View items, alerts, and movement log.',
         targetView: 'inventory',
       },
       {
-        label: 'Scanner un article',
-        detail: 'Tester immédiatement la lecture QR ou code-barres.',
+        label: 'Scan an item',
+        detail: 'Immediately test QR or barcode scanning.',
         actionId: 'open-inventory-scanner',
       },
     ],
-    quickAction: { label: 'Ouvrir le Stock', actionId: 'open-inventory' },
+    quickAction: { label: 'Open Inventory', actionId: 'open-inventory' },
+  },
+  ingest: {
+    id: 'ingest',
+    title: 'Import & Data',
+    summary: 'Import CSV, Excel, and JSON files, extract work orders with AI, and connect webhooks.',
+    keyPoints: [
+      '4-step wizard: template download, auto-mapping, dry-run validation, and import.',
+      'AI extraction from photos or PDFs with human field-by-field review before saving.',
+      'Scoped API keys and live webhook tester for IoT sensors, BMS, and ERP feeds.',
+    ],
+    subServices: [
+      {
+        label: 'Field Mode',
+        detail: 'Fast mobile capture with QR, photos, GPS, and offline queue.',
+        targetView: 'field',
+      },
+      {
+        label: '128 Services Catalog',
+        detail: 'Inspect ingested data directly inside each service record.',
+        targetView: 'services',
+      },
+    ],
+    quickAction: { label: 'Open Field Mode', actionId: 'open-field' },
+  },
+  field: {
+    id: 'field',
+    title: 'Field Mode',
+    summary: 'Fast mobile capture for technicians: QR, compressed photos, GPS, and auto-sync offline queue.',
+    keyPoints: [
+      '6 quick actions (CAFM incident, stock, reading, intervention, asset) plus 128 services.',
+      'Local IndexedDB offline storage with automatic background sync when online.',
+      'Built-in duplicate protection and direct access to AI paper work order scanning.',
+    ],
+    subServices: [
+      {
+        label: 'Import & Data',
+        detail: 'Bulk CSV/Excel imports, AI extraction, and API connectors.',
+        targetView: 'ingest',
+      },
+      {
+        label: 'CAFM Claims',
+        detail: 'Track reported incidents and their SLA deadlines.',
+        targetView: 'claims',
+      },
+    ],
+    quickAction: { label: 'Open Import & Data', actionId: 'open-ingest' },
+  },
+  fleet: {
+    id: 'fleet',
+    title: 'GeoFleet',
+    summary: 'Global real-time geolocation platform, iButton driver identification, and fleet SLA tracking.',
+    keyPoints: [
+      'Track vehicles live (speed, heading, engine status) with entity-scoped RBAC filtering.',
+      'Identify each driver via iButton key, alert on exceptions, and enforce 0 km/h restart inhibit.',
+      'Export PDF/Excel reports and manage reservations, missions, SLA tickets, and unlimited accounts.',
+    ],
+    subServices: [
+      {
+        label: 'Field Mode',
+        detail: 'Offline mobile capture with QR and compressed photos.',
+        targetView: 'field',
+      },
+      {
+        label: 'CAFM Claims',
+        detail: 'Correlate field interventions and mission orders.',
+        targetView: 'claims',
+      },
+    ],
+    quickAction: { label: 'Open Field Mode', actionId: 'open-field' },
   },
   workflows: {
     id: 'workflows',
-    title: 'Workflows Automatisés',
-    summary: 'Créez, activez et exécutez vos chaînes d’automatisation reliées aux agents et services.',
+    title: 'Automated Workflows',
+    summary: 'Create, enable, and run automation chains connected to agents and services.',
     keyPoints: [
-      'Classez vos workflows par domaine (Finance, People ops, IT & access).',
-      'Lancez une exécution manuelle ou mettez en pause un flux en un clic.',
-      'Reliez chaque automatisation à un agent dédié et suivez son historique.',
+      'Organize workflows by domain (Finance, People ops, IT & access).',
+      'Trigger a manual run or pause a flow in one click.',
+      'Link each automation to a dedicated agent and track its execution history.',
     ],
     subServices: [
       {
-        label: 'File d’approbations',
-        detail: 'Valider les étapes humaines requises par vos workflows.',
+        label: 'Approvals Queue',
+        detail: 'Validate human checkpoints required by your workflows.',
         targetView: 'approvals',
       },
       {
-        label: 'Historique d’exécution',
-        detail: 'Analyser les durées, statuts et journaux détaillés.',
+        label: 'Execution History',
+        detail: 'Analyze durations, statuses, and detailed logs.',
         targetView: 'history',
       },
     ],
-    quickAction: { label: 'Nouveau workflow', actionId: 'new-workflow' },
+    quickAction: { label: 'New workflow', actionId: 'new-workflow' },
   },
   approvals: {
     id: 'approvals',
-    title: 'Approbations Humaines',
-    summary: 'Validez ou refusez les demandes critiques déclenchées par les workflows et tickets CAFM.',
+    title: 'Human Approvals',
+    summary: 'Approve or reject critical requests triggered by workflows and CAFM tickets.',
     keyPoints: [
-      'Examinez chaque demande avec son contexte, son origine et son niveau d’urgence.',
-      'Approuvez ou refusez individuellement ou par lot pour débloquer les workflows.',
-      'Chaque décision est journalisée pour la traçabilité multi-utilisateur.',
+      'Review each request with its context, origin, and urgency level.',
+      'Approve or reject individually or in batches to unblock workflows.',
+      'Every decision is logged for multi-user traceability.',
     ],
     subServices: [
       {
-        label: 'Workflows actifs',
-        detail: 'Voir les flux automatisés qui génèrent ces validations.',
+        label: 'Active Workflows',
+        detail: 'See automated flows generating these validations.',
         targetView: 'workflows',
       },
       {
-        label: 'Historique',
-        detail: 'Consulter l’audit complet des exécutions validées.',
+        label: 'History',
+        detail: 'Review the complete audit of validated executions.',
         targetView: 'history',
       },
     ],
-    quickAction: { label: 'Voir les workflows', actionId: 'new-workflow' },
+    quickAction: { label: 'View workflows', actionId: 'new-workflow' },
   },
   history: {
     id: 'history',
-    title: 'Historique des Exécutions',
-    summary: 'Auditez chaque exécution d’agent et de workflow avec logs, latence et livrables.',
+    title: 'Execution History',
+    summary: 'Audit every agent and workflow execution with logs, latency, and deliverables.',
     keyPoints: [
-      'Filtrez les exécutions réussies ou en erreur pour diagnostiquer rapidement.',
-      'Ouvrez le détail d’un run pour relire le prompt, les journaux et les livrables.',
-      'Relancez un agent directement dans le Studio en cas d’ajustement nécessaire.',
+      'Filter succeeded or failed runs to diagnose issues quickly.',
+      'Open any run detail to read the prompt, logs, and deliverables.',
+      'Re-run an agent directly in Studio whenever adjustments are needed.',
     ],
     subServices: [
       {
         label: 'Agent Orbit',
-        detail: 'Relancer un agent ou inspecter son panneau de configuration.',
+        detail: 'Rerun an agent or inspect its configuration panel.',
         targetView: 'orbit',
       },
       {
-        label: 'Calculateur de quotas',
-        detail: 'Estimer la consommation de runs et tokens selon votre charge.',
+        label: 'Quota Calculator',
+        detail: 'Estimate run and token usage for your workload.',
         targetView: 'calculator',
       },
     ],
-    quickAction: { label: 'Ouvrir Agent Orbit', actionId: 'open-orbit' },
+    quickAction: { label: 'Open Agent Orbit', actionId: 'open-orbit' },
   },
   users: {
     id: 'users',
-    title: 'Gestion Multi-Utilisateurs',
-    summary: 'Administrez les membres, rôles d’accès, invitations et paramètres de l’organisation.',
+    title: 'Multi-User Management',
+    summary: 'Administer members, access roles, invitations, and organization settings.',
     keyPoints: [
-      'Invitez des collaborateurs par jeton d’accès et attribuez les rôles (Owner, Admin, Opérateur).',
-      'Basculer d’une organisation à une autre isole strictement les données par tenant.',
-      'Surveillez les sièges utilisés par rapport au forfait actif.',
+      'Invite collaborators via access token and assign roles (Owner, Admin, Operator).',
+      'Switching organizations strictly isolates data per tenant.',
+      'Track seats used against your active plan.',
     ],
     subServices: [
       {
-        label: 'Calculateur de quotas',
-        detail: 'Dimensionner vos besoins en sièges et volumes mensuels.',
+        label: 'Quota Calculator',
+        detail: 'Size your seat and monthly volume requirements.',
         targetView: 'calculator',
       },
       {
-        label: 'Paramètres CAFM',
-        detail: 'Gérer les droits Superadmin sur les réclamations.',
+        label: 'CAFM Settings',
+        detail: 'Manage Superadmin permissions on claims.',
         targetView: 'cafm-settings',
       },
     ],
-    quickAction: { label: 'Calculer les quotas', actionId: 'open-calculator' },
+    quickAction: { label: 'Calculate quotas', actionId: 'open-calculator' },
   },
   profile: {
     id: 'profile',
-    title: 'Profil Opérateur',
-    summary: 'Mettez à jour votre identité, rôle métier, avatar et préférences de session.',
+    title: 'Operator Profile',
+    summary: 'Update your identity, business role, avatar, and session preferences.',
     keyPoints: [
-      'Modifiez votre nom affiché, intitulé de poste et photo de profil.',
-      'Vérifiez votre organisation active et votre niveau d’autorisation.',
-      'Personnalisez votre mode clair/sombre et les préférences d’affichage.',
+      'Edit your display name, job title, and profile photo.',
+      'Check your active organization and permission level.',
+      'Customize light/dark mode and display preferences.',
     ],
     subServices: [
       {
-        label: 'Vue d’ensemble',
-        detail: 'Revenir au tableau de bord principal de l’espace.',
+        label: 'Overview',
+        detail: 'Return to the main workspace dashboard.',
         targetView: 'overview',
       },
       {
-        label: 'Multi-utilisateurs',
-        detail: 'Gérer les collègues et rôles du même tenant.',
+        label: 'Multi-User',
+        detail: 'Manage colleagues and roles within the same tenant.',
         targetView: 'users',
       },
     ],
-    quickAction: { label: 'Tableau de bord', actionId: 'open-orbit' },
+    quickAction: { label: 'Dashboard', actionId: 'open-orbit' },
   },
   vitrine: {
     id: 'vitrine',
-    title: 'Vitrine SENSORIUM CAFM',
-    summary: 'Découvrez les 6 piliers applicatifs, les capacités BIM/IoT et les cas d’usage métiers.',
+    title: 'SENSORIUM CAFM Showcase',
+    summary: 'Discover the 6 application pillars, BIM/IoT capabilities, and business use cases.',
     keyPoints: [
-      'Parcourez les solutions GMAO, jumeau numérique 3D, IA copilote et ERP multi-sites.',
-      'Comparez les bénéfices opérationnels avant d’activer un espace de démonstration.',
-      'Accédez au calculateur de quotas ou démarrez directement l’essai découverte.',
+      'Browse CMMS, 3D digital twin, AI copilot, and multi-site ERP solutions.',
+      'Compare operational benefits before activating a demo workspace.',
+      'Open the quota calculator or start a discovery trial directly.',
     ],
     subServices: [
       {
-        label: 'Calculateur de Quotas',
-        detail: 'Estimer les coûts tokens, runs agents et sièges.',
+        label: 'Quota Calculator',
+        detail: 'Estimate token costs, agent runs, and seats.',
         targetView: 'calculator',
       },
       {
-        label: 'Catalogue 128 Services',
-        detail: 'Explorer les microservices disponibles dans la plateforme.',
+        label: '128 Services Catalog',
+        detail: 'Explore available microservices in the platform.',
         targetView: 'services',
       },
     ],
-    quickAction: { label: 'Calculateur de quotas', actionId: 'open-calculator' },
+    quickAction: { label: 'Quota calculator', actionId: 'open-calculator' },
   },
   calculator: {
     id: 'calculator',
-    title: 'Calculateur de Quotas',
-    summary: 'Simulez vos besoins mensuels en runs IA, utilisateurs et coûts selon votre volume d’activité.',
+    title: 'Quota Calculator',
+    summary: 'Simulate monthly AI run, user, and cost needs based on your activity volume.',
     keyPoints: [
-      'Ajustez le nombre de sites, tickets CAFM, articles en stock et fréquence des agents.',
-      'Identifiez immédiatement le forfait le plus adapté sans surdimensionnement.',
-      'Comparez les options mensuelles et annuelles en toute transparence.',
+      'Adjust sites, CAFM tickets, stock items, and agent run frequency.',
+      'Identify the right-sized plan immediately without overprovisioning.',
+      'Compare monthly and annual options transparently.',
     ],
     subServices: [
       {
-        label: 'Vitrine Produit',
-        detail: 'Consulter la présentation complète des modules SENSORIUM.',
+        label: 'Product Showcase',
+        detail: 'View the complete overview of SENSORIUM modules.',
         targetView: 'vitrine',
       },
       {
-        label: 'Multi-utilisateurs',
-        detail: 'Vérifier les sièges actuellement utilisés dans votre espace.',
+        label: 'Multi-User',
+        detail: 'Verify seats currently used in your workspace.',
         targetView: 'users',
       },
     ],
-    quickAction: { label: 'Voir la Vitrine', actionId: 'open-vitrine' },
+    quickAction: { label: 'View Showcase', actionId: 'open-vitrine' },
   },
   'access-gate': {
     id: 'access-gate',
-    title: 'Accès Espace Multi-Tenant',
-    summary: 'Créez un compte ou connectez-vous puis activez un pass pour débloquer tous les modules.',
+    title: 'Multi-Tenant Workspace Access',
+    summary: 'Create an account or sign in, then activate a pass to unlock all modules.',
     keyPoints: [
-      'Étape 1 : Inscrivez votre organisation ou connectez-vous avec votre compte Google/email.',
-      'Étape 2 : Activez le Pass Découverte 10 jours ou le forfait adapté à votre équipe.',
-      'Accédez librement à la Vitrine et au Calculateur de quotas même avant activation.',
+      'Step 1: Register your organization or sign in with Google/email.',
+      'Step 2: Activate the 10-day Discovery Pass or the plan suited to your team.',
+      'Browse the Showcase and Quota Calculator freely even before activation.',
     ],
     subServices: [
       {
-        label: 'Vitrine SENSORIUM',
-        detail: 'Explorer les fonctionnalités CAFM, IA et Stock avant inscription.',
+        label: 'SENSORIUM Showcase',
+        detail: 'Explore CAFM, AI, and Inventory features before signing up.',
         targetView: 'vitrine',
       },
       {
-        label: 'Calculateur de Quotas',
-        detail: 'Estimer votre consommation mensuelle et vos besoins en sièges.',
+        label: 'Quota Calculator',
+        detail: 'Estimate your monthly usage and seat requirements.',
         targetView: 'calculator',
       },
     ],
-    quickAction: { label: 'Ouvrir le Calculateur', actionId: 'open-calculator' },
+    quickAction: { label: 'Open Calculator', actionId: 'open-calculator' },
   },
 };
 
 export interface ResolveServicePlacardInput {
   activeView: WorkspaceView;
   isWorkspaceUnlocked: boolean;
-  orbitMode?: 'constellation' | 'studio';
+  orbitMode?: 'constellation' | 'studio' | 'ice';
   servicesCatalogMode?: 'categories' | 'directory' | 'twin';
   selectedRubriqueId?: string | null;
   selectedPillar?: SensoriumRubrique['pillar'] | null;
@@ -470,33 +542,59 @@ export function resolveServicePlacardGuide(
     const base = BASE_PLACARDS[key];
     return {
       ...base,
-      quickAction: { label: 'Activer un accès', actionId: 'open-signup' },
+      quickAction: { label: 'Activate access', actionId: 'open-signup' },
     };
   }
 
   if (key === 'orbit' && input.orbitMode === 'studio') {
     return {
       id: 'orbit-studio',
-      title: 'Agent Orbit · Studio Documentaire',
-      summary: 'Dialoguez avec l’agent sélectionné, joignez des PDF/DOCX/CSV et exportez des rapports structurés.',
+      title: 'Agent Orbit · Document Studio',
+      summary: 'Chat with the selected agent, attach PDF/DOCX/CSV files, and export structured reports.',
       keyPoints: [
-        'Sélectionnez un agent à gauche puis envoyez votre instruction avec ou sans pièces jointes.',
-        'Suivez les étapes de raisonnement et prévisualisez chaque livrable multi-onglets.',
-        'Revenez à la vue Constellation pour piloter l’ensemble des 36 agents en parallèle.',
+        'Pick an agent on the left and send your prompt with or without attachments.',
+        'Follow reasoning steps and preview every multi-tab deliverable.',
+        'Switch back to Constellation view to steer all 36 agents in parallel.',
       ],
       subServices: [
         {
-          label: 'Vue Constellation (36)',
-          detail: 'Retourner au graphe global des 6 pôles et 36 agents.',
+          label: 'Constellation View (36)',
+          detail: 'Return to the global graph of 6 hubs and 36 agents.',
           actionId: 'open-orbit-constellation',
         },
         {
-          label: 'Historique des runs',
-          detail: 'Revoir les conversations et exports déjà générés.',
+          label: 'Run History',
+          detail: 'Review conversations and previously generated exports.',
           targetView: 'history',
         },
       ],
-      quickAction: { label: 'Vue Constellation', actionId: 'open-orbit-constellation' },
+      quickAction: { label: 'Constellation View', actionId: 'open-orbit-constellation' },
+    };
+  }
+
+  if (key === 'orbit' && input.orbitMode === 'ice') {
+    return {
+      id: 'orbit-ice',
+      title: 'Agent Orbit · Ice Orbit',
+      summary: 'Frosted-glass conversational bar with animated Canvas 2D skaters connected to 36 AI agents.',
+      keyPoints: [
+        'Choose an expert agent and send your prompt directly from the frosted bar.',
+        'Switch themes (Frost, Neon, Pastel, Midnight) and tune skaters, speed, snow, and opacity.',
+        'Switch to Studio anytime to attach files or export deliverables.',
+      ],
+      subServices: [
+        {
+          label: 'Constellation View (36)',
+          detail: 'Return to the global graph of 6 hubs and 36 agents.',
+          actionId: 'open-orbit-constellation',
+        },
+        {
+          label: 'Run History',
+          detail: 'View conversations and generated reports.',
+          targetView: 'history',
+        },
+      ],
+      quickAction: { label: 'Constellation View', actionId: 'open-orbit-constellation' },
     };
   }
 
@@ -509,22 +607,22 @@ export function resolveServicePlacardGuide(
           title: svc.name,
           summary: svc.summary,
           keyPoints: [
-            `Rubrique : ${rubrique.title} (${rubrique.pillar}) · Domaine : ${rubrique.cluster}.`,
-            `Latence nominale ${svc.latencyMs} ms · Agent Orbit rattaché (${svc.linkedAgentId}).`,
-            'Consultez la fiche de réflexion ci-contre pour exécuter l’audit IA ou relancer l’agent.',
+            `Domain: ${rubrique.title} (${rubrique.pillar}) · Cluster: ${rubrique.cluster}.`,
+            `Nominal latency ${svc.latencyMs} ms · Linked Orbit agent (${svc.linkedAgentId}).`,
+            'Open the reflection sheet alongside to run an AI audit or trigger the agent.',
           ],
           subServices: rubrique.services.map((sibling) => ({
             label: sibling.name,
             detail:
               sibling.id === svc.id
-                ? `Service actif · ${sibling.latencyMs} ms`
+                ? `Active service · ${sibling.latencyMs} ms`
                 : sibling.summary,
             targetView: 'services' as WorkspaceView,
             rubriqueId: rubrique.id,
             serviceId: sibling.id,
           })),
           quickAction: {
-            label: 'Retour à la rubrique',
+            label: 'Back to domain',
             actionId: 'clear-service-selection',
           },
         };
@@ -540,9 +638,9 @@ export function resolveServicePlacardGuide(
         title: `${rubrique.title} (${rubrique.count} services)`,
         summary: rubrique.description,
         keyPoints: [
-          `Pilier : ${rubrique.pillar} · Domaine : ${rubrique.cluster}.`,
-          `Inspectez la latence et l'agent lié pour chacun des ${rubrique.count} sous-services.`,
-          'Cliquez sur un sous-service ci-contre ou dans le catalogue pour ouvrir sa fiche complète.',
+          `Pillar: ${rubrique.pillar} · Cluster: ${rubrique.cluster}.`,
+          `Inspect latency and linked agent for each of the ${rubrique.count} sub-services.`,
+          'Click a sub-service here or in the catalog to open its complete sheet.',
         ],
         subServices: rubrique.services.map((svc) => ({
           label: svc.name,
@@ -552,7 +650,7 @@ export function resolveServicePlacardGuide(
           serviceId: svc.id,
         })),
         quickAction: {
-          label: `Tous les services (${SENSORIUM_TOTAL_SERVICES})`,
+          label: `All services (${SENSORIUM_TOTAL_SERVICES})`,
           actionId: 'clear-rubrique-filter',
         },
       };
@@ -565,12 +663,12 @@ export function resolveServicePlacardGuide(
     if (matchingRubriques.length > 0) {
       return {
         id: `services-pillar:${input.selectedPillar}`,
-        title: `Pilier · ${input.selectedPillar}`,
-        summary: `Regroupe ${matchingRubriques.length} rubriques et ${totalCount} services spécialisés sur ce domaine.`,
+        title: `Pillar · ${input.selectedPillar}`,
+        summary: `Groups ${matchingRubriques.length} domains and ${totalCount} specialized services in this area.`,
         keyPoints: [
-          'Chaque rubrique ci-dessous regroupe des endpoints dédiés avec suivi SLA en temps réel.',
-          'Sélectionnez une rubrique pour afficher ses sous-services et agents associés.',
-          'Réinitialisez le filtre à tout moment pour retrouver les 128 services.',
+          'Each domain below groups dedicated endpoints with real-time SLA tracking.',
+          'Select a domain to view its sub-services and associated agents.',
+          'Reset the filter anytime to return to all 128 services.',
         ],
         subServices: matchingRubriques.slice(0, 6).map((rub) => ({
           label: rub.title,
@@ -579,7 +677,7 @@ export function resolveServicePlacardGuide(
           rubriqueId: rub.id,
         })),
         quickAction: {
-          label: 'Réinitialiser le filtre',
+          label: 'Reset filter',
           actionId: 'clear-rubrique-filter',
         },
       };
@@ -589,52 +687,52 @@ export function resolveServicePlacardGuide(
   if (key === 'services' && input.servicesCatalogMode === 'twin') {
     return {
       id: 'services-twin',
-      title: 'Catalogue · Jumeau Numérique BIM 3D',
-      summary: 'Visualisez en 3D les nœuds techniques, capteurs IoT et services critiques du bâtiment.',
+      title: 'Catalog · 3D BIM Digital Twin',
+      summary: 'Visualize technical nodes, IoT sensors, and critical building services in 3D.',
       keyPoints: [
-        'Faites pivoter ou zoomez sur la scène 3D pour explorer les clusters opérationnels.',
-        'Cliquez sur un nœud du jumeau pour afficher immédiatement le rôle et l’audit du service.',
-        'Revenez à la vue Catégories pour piloter les plans de remédiation par rubrique.',
+        'Rotate or zoom the 3D scene to explore operational clusters.',
+        'Click any twin node to immediately view its role and service audit.',
+        'Switch back to Categories view to manage remediation plans by domain.',
       ],
       subServices: [
         {
-          label: 'Vue par 20 Rubriques',
-          detail: 'Cartes SLA, plan d’action et diagnostic détaillé par domaine.',
+          label: '20 Domains View',
+          detail: 'SLA cards, action plan, and detailed diagnostics per domain.',
           actionId: 'open-services-categories',
         },
         {
-          label: `Répertoire (${SENSORIUM_TOTAL_SERVICES} rôles)`,
-          detail: 'Liste tabulaire filtrable de l’ensemble des endpoints.',
+          label: `Directory (${SENSORIUM_TOTAL_SERVICES} roles)`,
+          detail: 'Filterable tabular list of all endpoints.',
           actionId: 'open-services-directory',
         },
       ],
-      quickAction: { label: 'Vue Catégories', actionId: 'open-services-categories' },
+      quickAction: { label: 'Categories View', actionId: 'open-services-categories' },
     };
   }
 
   if (key === 'services' && input.servicesCatalogMode === 'directory') {
     return {
       id: 'services-directory',
-      title: `Répertoire · ${SENSORIUM_TOTAL_SERVICES} Services`,
-      summary: 'Parcourez en tableau tous les services, agents rattachés, SLA et latences p95.',
+      title: `Directory · ${SENSORIUM_TOTAL_SERVICES} Services`,
+      summary: 'Browse all services, linked agents, SLAs, and p95 latencies in a table.',
       keyPoints: [
-        'Filtrez instantanément les 128 services par mot-clé, rubrique ou état opérationnel.',
-        'Ouvrez directement la fiche de réflexion d’un service ou son agent Orbit associé.',
-        'Exportez un rapport complet PDF ou Word DOCX pour vos comités techniques.',
+        'Instantly filter the 128 services by keyword, domain, or operational status.',
+        'Open a service reflection sheet or its linked Orbit agent directly.',
+        'Export a complete PDF or Word DOCX report for technical committees.',
       ],
       subServices: [
         {
-          label: 'Vue par 20 Rubriques',
-          detail: 'Regroupement par pôles métiers et plan d’action IA.',
+          label: '20 Domains View',
+          detail: 'Grouped by business hubs with AI action plans.',
           actionId: 'open-services-categories',
         },
         {
-          label: 'Jumeau Numérique BIM 3D',
-          detail: 'Basculer vers la topologie spatiale interactive.',
+          label: '3D BIM Digital Twin',
+          detail: 'Switch to the interactive spatial topology.',
           actionId: 'open-services-twin',
         },
       ],
-      quickAction: { label: 'Vue Catégories', actionId: 'open-services-categories' },
+      quickAction: { label: 'Categories View', actionId: 'open-services-categories' },
     };
   }
 

@@ -52,6 +52,7 @@ import {
 } from '../utils/servicesAnalytics';
 import { OperationalActionPlanPanel } from './OperationalActionPlanPanel';
 import { ServiceReflectionDrawer } from './ServiceReflectionDrawer';
+import { mapServiceIdToPreferredTarget } from '../data/ingestionSchemas';
 import { ServicesRoleDirectoryTable } from './ServicesRoleDirectoryTable';
 import { ServicesStatisticsPanel } from './ServicesStatisticsPanel';
 import { ThreeBimTwinViewer } from './ThreeBimTwinViewer';
@@ -79,6 +80,7 @@ interface ServicesCatalogViewProps {
   onOpenOrbit: () => void;
   onOpenOrbitWithOrder?: (order: string) => void;
   onInspectAgent: (agentId: string) => void;
+  onInjectForService?: (targetId: string) => void;
 }
 
 type ReflectionTarget =
@@ -121,6 +123,7 @@ export function ServicesCatalogView({
   onOpenOrbit,
   onOpenOrbitWithOrder,
   onInspectAgent,
+  onInjectForService,
 }: ServicesCatalogViewProps) {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<ServiceStatusFilter>('all');
@@ -1221,6 +1224,23 @@ export function ServicesCatalogView({
         onRunGeminiDiagnostic={() => void handleRunGeminiDiagnostic()}
         onInspectAgent={handleInspectAgentFromDrawer}
         onOpenOrbitWithOrder={handleOpenOrbitFromDrawer}
+        onInjectForScope={
+          onInjectForService
+            ? (scope, id) => {
+                setReflectionTarget(null);
+                onInspectedServiceChange?.(null);
+                if (scope === 'service') {
+                  onInjectForService(mapServiceIdToPreferredTarget(id));
+                } else {
+                  const rub = enrichedData.rubriques.find((r) => r.id === id);
+                  const firstSvc = rub?.services[0];
+                  onInjectForService(
+                    firstSvc ? mapServiceIdToPreferredTarget(firstSvc.id) : `service:${id}`
+                  );
+                }
+              }
+            : undefined
+        }
       />
     </div>
   );

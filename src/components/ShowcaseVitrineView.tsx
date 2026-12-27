@@ -30,6 +30,7 @@ interface ShowcaseVitrineViewProps {
   isWorkspaceUnlocked: boolean;
   onAccessPlatform: () => void;
   onStartGmailTrial?: () => void;
+  onStartEmailDemo?: () => void;
   onExplorePillar?: (pillar: SensoriumRubrique['pillar']) => void;
   onBackToGate?: () => void;
 }
@@ -92,6 +93,7 @@ export function ShowcaseVitrineView({
   isWorkspaceUnlocked,
   onAccessPlatform,
   onStartGmailTrial,
+  onStartEmailDemo,
   onExplorePillar,
   onBackToGate,
 }: ShowcaseVitrineViewProps) {
@@ -205,10 +207,10 @@ export function ShowcaseVitrineView({
   return (
     <div
       data-testid="showcase-vitrine-view"
-      className="bg-white dark:bg-[#141619] rounded-[22px] border border-slate-200/80 dark:border-white/[0.08] shadow-xs overflow-hidden text-[#111317] dark:text-[#e8eaed]"
+      className="shrink-0 w-full bg-white dark:bg-[#141619] rounded-[22px] border border-slate-200/80 dark:border-white/[0.08] shadow-xs overflow-x-clip text-[#111317] dark:text-[#e8eaed]"
     >
       {/* Showcase Header Navigation (3-Zone Clean Bar) */}
-      <header className="sticky top-0 z-20 bg-white/95 dark:bg-[#141619]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-white/[0.08] px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <header className="sticky top-0 z-20 rounded-t-[22px] bg-white/95 dark:bg-[#141619]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-white/[0.08] px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-4 min-w-0">
           {onBackToGate && (
             <button
@@ -583,7 +585,7 @@ export function ShowcaseVitrineView({
       <section
         ref={modulesSectionRef}
         id="vitrine-modules"
-        className="px-4 sm:px-8 lg:px-12 py-12 lg:py-16 border-b border-slate-100 dark:border-white/[0.06]"
+        className="scroll-mt-16 px-4 sm:px-8 lg:px-12 py-12 lg:py-16 border-b border-slate-100 dark:border-white/[0.06]"
       >
         <div className="max-w-7xl mx-auto space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -673,7 +675,7 @@ export function ShowcaseVitrineView({
       <section
         ref={securitySectionRef}
         id="vitrine-security"
-        className="px-4 sm:px-8 lg:px-12 py-12 lg:py-16 bg-[#F8F9FA] dark:bg-[#111317] border-b border-slate-100 dark:border-white/[0.06]"
+        className="scroll-mt-16 px-4 sm:px-8 lg:px-12 py-12 lg:py-16 bg-[#F8F9FA] dark:bg-[#111317] border-b border-slate-100 dark:border-white/[0.06]"
       >
         <div className="max-w-7xl mx-auto space-y-12">
           {/* Split A: Security & Identity */}
@@ -806,7 +808,7 @@ export function ShowcaseVitrineView({
       <section
         ref={cloudSectionRef}
         id="vitrine-cloud"
-        className="px-4 sm:px-8 lg:px-12 py-12 lg:py-16 border-b border-slate-100 dark:border-white/[0.06]"
+        className="scroll-mt-16 px-4 sm:px-8 lg:px-12 py-12 lg:py-16 border-b border-slate-100 dark:border-white/[0.06]"
       >
         <div className="max-w-7xl mx-auto space-y-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -927,7 +929,7 @@ export function ShowcaseVitrineView({
       <section
         ref={gallerySectionRef}
         id="vitrine-galerie"
-        className="px-4 sm:px-8 lg:px-12 py-12 lg:py-16 bg-[#F8F9FA] dark:bg-[#111317] border-b border-slate-100 dark:border-white/[0.06]"
+        className="scroll-mt-16 px-4 sm:px-8 lg:px-12 py-12 lg:py-16 bg-[#F8F9FA] dark:bg-[#111317] border-b border-slate-100 dark:border-white/[0.06]"
       >
         <div className="max-w-7xl mx-auto space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
@@ -971,7 +973,7 @@ export function ShowcaseVitrineView({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setSelectedCategory(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition tabular-nums ${
+                  className={`cursor-pointer px-3.5 py-1.5 rounded-lg text-xs font-semibold transition tabular-nums ${
                     isSelected
                       ? 'bg-[#111317] dark:bg-white text-white dark:text-[#111317]'
                       : 'bg-white dark:bg-[#1a1d22] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-[#EA580C]/50'
@@ -1010,7 +1012,7 @@ export function ShowcaseVitrineView({
                   type="button"
                   onClick={() => setActiveAsset(asset)}
                   data-testid={`vitrine-card-${asset.id}`}
-                  className="group rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#1a1d22] overflow-hidden text-left flex flex-col hover:border-[#EA580C]/60 hover:shadow-md transition"
+                  className="cursor-pointer group rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#1a1d22] overflow-hidden text-left flex flex-col hover:border-[#EA580C]/60 hover:shadow-md transition"
                 >
                   <div className="relative w-full aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-[#0c0e11]">
                     <img
@@ -1045,7 +1047,7 @@ export function ShowcaseVitrineView({
       <section
         ref={demoSectionRef}
         id="vitrine-demo"
-        className="px-4 sm:px-8 lg:px-12 py-12 lg:py-16"
+        className="scroll-mt-16 px-4 sm:px-8 lg:px-12 py-12 lg:py-16"
       >
         <div className="max-w-7xl mx-auto space-y-12">
           {/* 4 Impact Figures */}
@@ -1123,7 +1125,7 @@ export function ShowcaseVitrineView({
                 >
                   <div className="inline-flex items-center gap-2 text-emerald-600 dark:text-[#4edea3] text-sm font-bold">
                     <CheckCircle2 className="w-5 h-5" />
-                    <span>Demo request submitted</span>
+                    <span>Walkthrough request recorded</span>
                   </div>
                   <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
                     Thank you, <span className="font-semibold">{demoSubmitted.fullName}</span> (
@@ -1131,17 +1133,33 @@ export function ShowcaseVitrineView({
                     24 hours at <span className="font-mono text-xs">{demoSubmitted.email}</span> to
                     walk through &ldquo;{demoSubmitted.moduleFocus}&rdquo;.
                   </p>
+                  {!isWorkspaceUnlocked && (
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      This contact request does not unlock the workspace automatically. To open a live demo account right now, choose one of the instant activation options below:
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-3 pt-2">
-                    {!isWorkspaceUnlocked && onStartGmailTrial ? (
+                    {!isWorkspaceUnlocked && onStartEmailDemo && (
                       <button
                         type="button"
-                        onClick={onStartGmailTrial}
+                        data-testid="vitrine-instant-demo-button"
+                        onClick={onStartEmailDemo}
                         className="px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
+                        <span>Create Instant Demo Account (10-Day Free Pass)</span>
+                      </button>
+                    )}
+                    {!isWorkspaceUnlocked && onStartGmailTrial && (
+                      <button
+                        type="button"
+                        onClick={onStartGmailTrial}
+                        className="px-4 py-2.5 rounded-xl bg-[#111317] dark:bg-white text-white dark:text-[#111317] text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                      >
                         <span>Start 24h Gmail Trial Now</span>
                       </button>
-                    ) : (
+                    )}
+                    {isWorkspaceUnlocked && (
                       <button
                         type="button"
                         onClick={onAccessPlatform}
@@ -1161,7 +1179,7 @@ export function ShowcaseVitrineView({
                 </div>
               ) : (
                 <form onSubmit={handleSubmitDemo} noValidate className="space-y-4">
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <h3 className="text-xl font-bold text-[#111317] dark:text-white">
                       Ready to transform your operational management?
                     </h3>
@@ -1169,6 +1187,16 @@ export function ShowcaseVitrineView({
                       Schedule a personalized walkthrough of SENSORIUM CAFM PRO with our solutions
                       architects.
                     </p>
+                    {!isWorkspaceUnlocked && onStartEmailDemo && (
+                      <button
+                        type="button"
+                        onClick={onStartEmailDemo}
+                        className="text-[11px] font-semibold text-[#EA580C] hover:underline inline-flex items-center gap-1 pt-0.5"
+                      >
+                        <span>Want instant access now? Create a free 10-Day Demo Pass</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -1314,7 +1342,7 @@ export function ShowcaseVitrineView({
       </section>
 
       {/* QUIET FOOTER */}
-      <footer className="bg-[#111317] text-slate-300 px-4 sm:px-8 lg:px-12 py-6 border-t border-white/10">
+      <footer className="rounded-b-[22px] bg-[#111317] text-slate-300 px-4 sm:px-8 lg:px-12 py-6 border-t border-white/10">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <div className="flex items-center gap-3">
             <div className="w-[108px] h-7 overflow-hidden flex items-center justify-center shrink-0">

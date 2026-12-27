@@ -11,6 +11,9 @@ import {
   SlidersHorizontal,
   Warehouse,
   QrCode,
+  Smartphone,
+  UploadCloud,
+  Navigation,
   X,
 } from 'lucide-react';
 import { SENSORIUM_RUBRIQUES, SENSORIUM_TOTAL_SERVICES } from '../data/sensoriumCatalog';
@@ -162,6 +165,9 @@ export function CommandPaletteModal({
                 { id: 'claims' as WorkspaceView, label: 'CAFM Claims', icon: ClipboardList },
                 { id: 'inventory' as WorkspaceView, label: 'Stock & Inventory', icon: Warehouse },
                 { id: 'inventory-settings' as WorkspaceView, label: 'Stock & QR Settings', icon: QrCode },
+                { id: 'field' as WorkspaceView, label: 'Field Mode', icon: Smartphone },
+                { id: 'fleet' as WorkspaceView, label: 'GeoFleet', icon: Navigation },
+                { id: 'ingest' as WorkspaceView, label: 'Import & Data', icon: UploadCloud },
                 { id: 'cafm-settings' as WorkspaceView, label: 'CAFM Settings', icon: SlidersHorizontal },
                 { id: 'workflows' as WorkspaceView, label: 'Workflows', icon: Zap },
                 { id: 'history' as WorkspaceView, label: 'Run history', icon: History },

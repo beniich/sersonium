@@ -47,6 +47,14 @@ import type {
   InventorySkuRule,
   InventoryWarehouseConfig,
 } from '../data/inventoryStock';
+import type {
+  DuplicatePolicy,
+  IngestionApiKeySummary,
+  IngestionAttachment,
+  IngestionBatch,
+  IngestionLocation,
+  ServiceRecord,
+} from '../data/ingestionSchemas';
 
 export interface AuthSessionSnapshot {
   accessToken: string | null;
@@ -1428,4 +1436,667 @@ export const inventoryApi = {
 };
 
 
+
+
+export interface IngestPreviewRow {
+  rowIndex: number;
+  action: 'create' | 'update' | 'skip' | 'error';
+  summary: string;
+  refId?: string;
+  warnings: string[];
+  errors: Array<{ field: string; message: string }>;
+}
+
+export interface IngestBatchResponse {
+  ok: boolean;
+  dryRun: boolean;
+  batch: IngestionBatch;
+  preview: IngestPreviewRow[];
+  touchedClaims?: boolean;
+  touchedInventory?: boolean;
+}
+
+export interface IngestExtractResponse {
+  ok: true;
+  model: string;
+  summary: string;
+  fields: Record<string, string | number | boolean | null>;
+  confidence: Record<string, 'high' | 'review'>;
+  warnings: string[];
+}
+
+export const ingestApi = {
+  async listRecords(filters?: {
+    targetId?: string;
+    serviceId?: string;
+    rubriqueId?: string;
+    channel?: string;
+    q?: string;
+    limit?: number;
+  }): Promise<{ records: ServiceRecord[] }> {
+    const qs = new URLSearchParams();
+    if (filters?.targetId) qs.set('targetId', filters.targetId);
+    if (filters?.serviceId) qs.set('serviceId', filters.serviceId);
+    if (filters?.rubriqueId) qs.set('rubriqueId', filters.rubriqueId);
+    if (filters?.channel) qs.set('channel', filters.channel);
+    if (filters?.q) qs.set('q', filters.q);
+    if (typeof filters?.limit === 'number') qs.set('limit', String(filters.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await secureFetch(`/api/orbit-v1/ingest/records${suffix}`);
+    return parseJsonOrThrow(res);
+  },
+
+  async listBatches(limit = 100): Promise<{ batches: IngestionBatch[] }> {
+    const res = await secureFetch(`/api/orbit-v1/ingest/batches?limit=${encodeURIComponent(String(limit))}`);
+    return parseJsonOrThrow(res);
+  },
+
+  async submitField(params: {
+    targetId: string;
+    payload: Record<string, unknown>;
+    attachments?: IngestionAttachment[];
+    location?: IngestionLocation | null;
+    idempotencyKey?: string;
+    channel?: 'field_mobile' | 'ai_extract';
+    duplicatePolicy?: DuplicatePolicy;
+  }): Promise<{
+    ok: boolean;
+    batch: IngestionBatch;
+    record: ServiceRecord | null;
+    refId: string | null;
+    touchedClaims: boolean;
+    touchedInventory: boolean;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/ingest/submit', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async runBatch(params: {
+    targetId: string;
+    rows: Array<Record<string, unknown>>;
+    duplicatePolicy?: DuplicatePolicy;
+    dryRun?: boolean;
+    fileName?: string | null;
+  }): Promise<IngestBatchResponse> {
+    const res = await secureFetch('/api/orbit-v1/ingest/batch', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async extractDocument(params: {
+    targetId: string;
+    mimeType: string;
+    base64Data: string;
+    fileName?: string;
+    hint?: string;
+  }): Promise<IngestExtractResponse> {
+    const res = await secureFetch('/api/orbit-v1/ingest/extract', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async deleteRecord(id: string): Promise<{ ok: boolean }> {
+    const res = await secureFetch(`/api/orbit-v1/ingest/records/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async listApiKeys(): Promise<{ keys: IngestionApiKeySummary[] }> {
+    const res = await secureFetch('/api/orbit-v1/ingest/api-keys');
+    return parseJsonOrThrow(res);
+  },
+
+  async createApiKey(params: {
+    label: string;
+    allowedTargets: string[];
+    expiresInDays?: number | null;
+  }): Promise<{ key: IngestionApiKeySummary; plainKey: string }> {
+    const res = await secureFetch('/api/orbit-v1/ingest/api-keys', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async revokeApiKey(id: string): Promise<{ ok: boolean }> {
+    const res = await secureFetch(`/api/orbit-v1/ingest/api-keys/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async callWebhookTest(
+    apiKey: string,
+    body: Record<string, unknown>,
+    idempotencyKey?: string
+  ): Promise<{ status: number; ok: boolean; data: unknown }> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey.trim()}`,
+    };
+    if (idempotencyKey?.trim()) {
+      headers['x-idempotency-key'] = idempotencyKey.trim();
+    }
+    const res = await fetch('/api/orbit-v1/ingest/webhook', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { status: res.status, ok: res.ok, data };
+  },
+};
+
+export const fleetApi = {
+  async getState(): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/state');
+    return parseJsonOrThrow(res);
+  },
+
+  async getLiveTick(): Promise<{
+    vehicles: import('../data/geoFlotte').FleetVehicle[];
+    lastTickAt: string;
+    simulationEnabled?: boolean;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/live');
+    return parseJsonOrThrow(res);
+  },
+
+  async checkinTelemetry(payload: {
+    vehicleId?: string;
+    plate?: string;
+    trackerSerial?: string;
+    deviceImei?: string;
+    simIccid?: string;
+    simPhoneNumber?: string;
+    lat: number;
+    lng: number;
+    speedKmh?: number | null;
+    headingDeg?: number | null;
+    accuracyM?: number | null;
+    ignitionOn?: boolean | null;
+    iButtonSerial?: string | null;
+    batteryPct?: number | null;
+    fuelPct?: number | null;
+    gsmSignalPct?: number | null;
+    satellites?: number | null;
+    networkType?: string | null;
+    note?: string | null;
+    source?: 'mobile_gps' | 'gps_hardware' | 'api_webhook' | 'gps_import';
+  }): Promise<{
+    ok: boolean;
+    vehicle: import('../data/geoFlotte').FleetVehicle;
+    generatedAlerts: import('../data/geoFlotte').FleetAlert[];
+    fleet: import('../data/geoFlotte').FleetTenantState;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/telemetry/checkin', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async updateSettings(payload: {
+    simulationEnabled: boolean;
+  }): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async createVehicle(payload: {
+    plate: string;
+    brand: string;
+    model: string;
+    type: import('../data/geoFlotte').FleetVehicleType;
+    entityId: string;
+    trackerSerial: string;
+    deviceImei?: string;
+    deviceProtocol?: import('../data/geoFlotte').FleetDeviceProtocol;
+    simIccid?: string;
+    simPhoneNumber?: string;
+    simCarrier?: string;
+    simApn?: string;
+    simStatus?: import('../data/geoFlotte').FleetSimStatus;
+    hasCanbus: boolean;
+    odometerKm?: number;
+    lat?: number;
+    lng?: number;
+  }): Promise<{
+    vehicle: import('../data/geoFlotte').FleetVehicle;
+    fleet: import('../data/geoFlotte').FleetTenantState;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/vehicles', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async updateVehicleHardware(
+    vehicleId: string,
+    payload: {
+      trackerSerial?: string;
+      deviceImei?: string | null;
+      deviceProtocol?: import('../data/geoFlotte').FleetDeviceProtocol;
+      simIccid?: string | null;
+      simPhoneNumber?: string | null;
+      simCarrier?: string | null;
+      simApn?: string | null;
+      simStatus?: import('../data/geoFlotte').FleetSimStatus;
+      networkType?: string | null;
+      hasCanbus?: boolean;
+    }
+  ): Promise<{
+    vehicle: import('../data/geoFlotte').FleetVehicle;
+    fleet: import('../data/geoFlotte').FleetTenantState;
+  }> {
+    const res = await secureFetch(
+      `/api/orbit-v1/fleet/vehicles/${encodeURIComponent(vehicleId)}/hardware`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    return parseJsonOrThrow(res);
+  },
+
+  async importTelemetry(payload: {
+    vehicleId?: string;
+    plate?: string;
+    trackerSerial?: string;
+    deviceImei?: string;
+    simIccid?: string;
+    simPhoneNumber?: string;
+    format?: import('../data/geoFlotte').FleetImportFormat | 'auto';
+    rawText?: string;
+    frames?: Array<Record<string, unknown>>;
+    lat?: number;
+    lng?: number;
+    speedKmh?: number | null;
+    headingDeg?: number | null;
+    batteryPct?: number | null;
+    gsmSignalPct?: number | null;
+    satellites?: number | null;
+    networkType?: string | null;
+    note?: string | null;
+    timestamp?: string | null;
+    source?: 'mobile_gps' | 'gps_hardware' | 'api_webhook' | 'gps_import';
+  }): Promise<{
+    ok: boolean;
+    importedCount: number;
+    detectedFormat: import('../data/geoFlotte').FleetImportFormat;
+    warnings: string[];
+    vehicle: import('../data/geoFlotte').FleetVehicle;
+    vehicles: import('../data/geoFlotte').FleetVehicle[];
+    generatedAlerts: import('../data/geoFlotte').FleetAlert[];
+    fleet: import('../data/geoFlotte').FleetTenantState;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/import', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async listDeviceKeys(): Promise<{
+    keys: import('../data/geoFlotte').FleetDeviceApiKeySummary[];
+  }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/device-keys');
+    return parseJsonOrThrow(res);
+  },
+
+  async createDeviceKey(payload: {
+    label: string;
+    allowedVehicleIds?: string[];
+  }): Promise<{
+    key: import('../data/geoFlotte').FleetDeviceApiKeySummary;
+    plainKey: string;
+    fleet: import('../data/geoFlotte').FleetTenantState;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/device-keys', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async revokeDeviceKey(
+    keyId: string
+  ): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch(`/api/orbit-v1/fleet/device-keys/${encodeURIComponent(keyId)}`, {
+      method: 'DELETE',
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async getVehicleHistory(
+    vehicleId: string,
+    period: '24h' | '7d' | '30d'
+  ): Promise<{ history: import('../data/geoFlotte').FleetVehicleHistoryPayload }> {
+    const res = await secureFetch(
+      `/api/orbit-v1/fleet/vehicles/${encodeURIComponent(vehicleId)}/history?period=${encodeURIComponent(period)}`
+    );
+    return parseJsonOrThrow(res);
+  },
+
+  async immobilizeVehicle(
+    vehicleId: string,
+    payload: { action: 'lock' | 'unlock'; confirmed: boolean; reason: string }
+  ): Promise<{
+    vehicle: import('../data/geoFlotte').FleetVehicle;
+    fleet: import('../data/geoFlotte').FleetTenantState;
+  }> {
+    const res = await secureFetch(
+      `/api/orbit-v1/fleet/vehicles/${encodeURIComponent(vehicleId)}/immobilize`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+    return parseJsonOrThrow(res);
+  },
+
+  async recalibrateOdometer(
+    vehicleId: string,
+    odometerKm: number
+  ): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch(
+      `/api/orbit-v1/fleet/vehicles/${encodeURIComponent(vehicleId)}/odometer`,
+      { method: 'POST', body: JSON.stringify({ odometerKm }) }
+    );
+    return parseJsonOrThrow(res);
+  },
+
+  async setAlertStatus(
+    alertId: string,
+    status: 'open' | 'acknowledged' | 'resolved'
+  ): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch(
+      `/api/orbit-v1/fleet/alerts/${encodeURIComponent(alertId)}/status`,
+      { method: 'POST', body: JSON.stringify({ status }) }
+    );
+    return parseJsonOrThrow(res);
+  },
+
+  async createAlertRule(payload: {
+    name: string;
+    type: import('../data/geoFlotte').FleetAlertType;
+    severity: import('../data/geoFlotte').FleetAlertSeverity;
+    thresholdLabel: string;
+    thresholdValue?: number | null;
+    channels: import('../data/geoFlotte').FleetAlertChannel[];
+    recipients: string;
+    messageTemplate: string;
+  }): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/alert-rules', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async toggleAlertRule(
+    ruleId: string,
+    enabled: boolean
+  ): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch(`/api/orbit-v1/fleet/alert-rules/${encodeURIComponent(ruleId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async createZone(payload: {
+    name: string;
+    kind: import('../data/geoFlotte').FleetZoneKind;
+    category: import('../data/geoFlotte').FleetZoneCategory;
+    speedLimitKmh: number;
+    centerLat: number;
+    centerLng: number;
+    radiusKm: number;
+  }): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/zones', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async deleteZone(zoneId: string): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch(`/api/orbit-v1/fleet/zones/${encodeURIComponent(zoneId)}`, {
+      method: 'DELETE',
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async assignIButton(
+    serial: string,
+    driverId: string
+  ): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/ibuttons/assign', {
+      method: 'POST',
+      body: JSON.stringify({ serial, driverId }),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async revokeIButton(
+    serial: string,
+    note: string
+  ): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/ibuttons/revoke', {
+      method: 'POST',
+      body: JSON.stringify({ serial, note }),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async createReservation(payload: {
+    vehicleId: string;
+    requesterName: string;
+    purpose: string;
+    startDate: string;
+    endDate: string;
+  }): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/reservations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async decideReservation(
+    reservationId: string,
+    status: 'approved' | 'rejected',
+    note?: string
+  ): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch(
+      `/api/orbit-v1/fleet/reservations/${encodeURIComponent(reservationId)}`,
+      { method: 'PATCH', body: JSON.stringify({ status, note }) }
+    );
+    return parseJsonOrThrow(res);
+  },
+
+  async createMission(payload: {
+    vehicleId: string;
+    driverName: string;
+    destination: string;
+    departureDate: string;
+    returnDate: string;
+    objective: string;
+  }): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/missions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async createTicket(payload: {
+    vehiclePlate: string;
+    category: import('../data/geoFlotte').FleetSupportTicket['category'];
+    summary: string;
+  }): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/tickets', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async updateTicketStatus(
+    ticketId: string,
+    status: 'open' | 'in_progress' | 'resolved'
+  ): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch(`/api/orbit-v1/fleet/tickets/${encodeURIComponent(ticketId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async createInstallation(payload: {
+    vehiclePlate: string;
+    trackerSerial: string;
+    simIccid: string;
+    technicianName: string;
+    iButtonReaderInstalled: boolean;
+    notes: string;
+  }): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/installations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async createAccount(payload: {
+    name: string;
+    email: string;
+    role: import('../data/geoFlotte').FleetRole;
+    entityId: string | null;
+    temporaryUntil: string | null;
+    hierarchyPath?: string;
+  }): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/accounts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async updateAccount(
+    accountId: string,
+    payload: {
+      status?: 'active' | 'suspended';
+      role?: import('../data/geoFlotte').FleetRole;
+      temporaryUntil?: string | null;
+    }
+  ): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch(`/api/orbit-v1/fleet/accounts/${encodeURIComponent(accountId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async deleteAccount(
+    accountId: string
+  ): Promise<{ fleet: import('../data/geoFlotte').FleetTenantState }> {
+    const res = await secureFetch(`/api/orbit-v1/fleet/accounts/${encodeURIComponent(accountId)}`, {
+      method: 'DELETE',
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async getDatabase(params?: {
+    q?: string;
+    snapshotId?: string;
+    vehicleId?: string;
+    entityId?: string;
+    status?: string;
+    trigger?: string;
+    source?: string;
+    limit?: number;
+  }): Promise<import('../utils/fleetDatabase').FleetDatabaseQueryResponse> {
+    const search = new URLSearchParams();
+    if (params?.q) search.set('q', params.q);
+    if (params?.snapshotId) search.set('snapshotId', params.snapshotId);
+    if (params?.vehicleId) search.set('vehicleId', params.vehicleId);
+    if (params?.entityId) search.set('entityId', params.entityId);
+    if (params?.status && params.status !== 'all') search.set('status', params.status);
+    if (params?.trigger && params.trigger !== 'all') search.set('trigger', params.trigger);
+    if (params?.source && params.source !== 'all') search.set('source', params.source);
+    if (params?.limit) search.set('limit', String(params.limit));
+    const qs = search.toString();
+    const res = await secureFetch(`/api/orbit-v1/fleet/database${qs ? `?${qs}` : ''}`);
+    return parseJsonOrThrow(res);
+  },
+
+  async captureDatabaseSnapshot(): Promise<{
+    ok: boolean;
+    snapshotId: string;
+    recordedAt: string;
+    database: import('../utils/fleetDatabase').FleetDatabaseQueryResponse;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/database/capture', {
+      method: 'POST',
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async updateDatabaseSettings(autoCaptureEnabled: boolean): Promise<{
+    ok: boolean;
+    database: import('../utils/fleetDatabase').FleetDatabaseQueryResponse;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/database/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ autoCaptureEnabled }),
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async clearDatabase(): Promise<{
+    ok: boolean;
+    database: import('../utils/fleetDatabase').FleetDatabaseQueryResponse;
+  }> {
+    const res = await secureFetch('/api/orbit-v1/fleet/database', {
+      method: 'DELETE',
+    });
+    return parseJsonOrThrow(res);
+  },
+
+  async exportDatabaseCsv(params?: {
+    q?: string;
+    snapshotId?: string;
+    vehicleId?: string;
+    entityId?: string;
+    status?: string;
+    trigger?: string;
+    source?: string;
+  }): Promise<string> {
+    const search = new URLSearchParams();
+    if (params?.q) search.set('q', params.q);
+    if (params?.snapshotId) search.set('snapshotId', params.snapshotId);
+    if (params?.vehicleId) search.set('vehicleId', params.vehicleId);
+    if (params?.entityId) search.set('entityId', params.entityId);
+    if (params?.status && params.status !== 'all') search.set('status', params.status);
+    if (params?.trigger && params.trigger !== 'all') search.set('trigger', params.trigger);
+    if (params?.source && params.source !== 'all') search.set('source', params.source);
+    const qs = search.toString();
+    const res = await secureFetch(`/api/orbit-v1/fleet/database/export${qs ? `?${qs}` : ''}`);
+    if (!res.ok) {
+      throw new Error('Failed to export fleet database CSV.');
+    }
+    return res.text();
+  },
+};
 

@@ -75,8 +75,6 @@ export function addAgentToGroup(
     icon: AgentIconKey;
     highlighted?: boolean;
     platform?: string;
-    provider?: Agent['provider'];
-    model?: string;
   }
 ): { groups: Group[]; createdAgent: Agent | null } {
   const trimmedName = input.name.trim();
@@ -94,8 +92,6 @@ export function addAgentToGroup(
     highlighted: Boolean(input.highlighted),
     status: 'idle',
     platform: input.platform?.trim() || 'Custom',
-    ...(input.provider ? { provider: input.provider } : {}),
-    ...(input.model?.trim() ? { model: input.model.trim() } : {}),
   };
 
   const nextGroups = groups.map((group) =>

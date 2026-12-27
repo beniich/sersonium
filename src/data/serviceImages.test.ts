@@ -29,6 +29,9 @@ const ALL_VIEWS: WorkspaceView[] = [
   'calculator',
   'inventory',
   'inventory-settings',
+  'ingest',
+  'field',
+  'fleet',
 ];
 
 test('every registered service image asset exists on disk under public/', () => {

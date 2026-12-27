@@ -523,7 +523,23 @@ export function WorkspaceAccessGate({
                   />
                 </div>
 
-                {authError && <p className="text-[11px] text-rose-500">{authError}</p>}
+                {authError && (
+                  <div className="text-[11px] text-rose-500 flex flex-wrap items-center justify-between gap-2">
+                    <span>{authError}</span>
+                    {authTab === 'register' && authError.toLowerCase().includes('already exists') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthTab('login');
+                          setAuthError(null);
+                        }}
+                        className="underline font-semibold text-slate-900 dark:text-white"
+                      >
+                        Switch to Sign in
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 <button
                   type="submit"

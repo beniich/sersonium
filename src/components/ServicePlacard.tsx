@@ -42,7 +42,7 @@ export function ServicePlacard({
 
   return (
     <section
-      aria-label={`Guide du module ${guide.title}`}
+      aria-label={`Module guide: ${guide.title}`}
       data-testid="service-placard"
       data-placard-id={guide.id}
       onKeyDown={(e) => {
@@ -95,7 +95,7 @@ export function ServicePlacard({
             data-testid="service-placard-toggle-details"
             className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#16181d] hover:bg-slate-200 dark:hover:bg-white/[0.08] text-slate-700 dark:text-[#e2e2e6] text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>{isExpanded ? 'Réduire' : 'Détails'}</span>
+            <span>{isExpanded ? 'Collapse' : 'Details'}</span>
             <ChevronDown
               className={`w-3 h-3 transition-transform duration-150 ${
                 isExpanded ? 'rotate-180' : ''
@@ -115,8 +115,8 @@ export function ServicePlacard({
               onClick={onOpenDiagram}
               data-testid="service-diagram-thumbnail"
               data-diagram-id={diagramSpec.id}
-              aria-label={`Identifier et agrandir le service : ${diagramSpec.title}`}
-              title={`${visual.title} — Cliquer pour agrandir le visuel et le schéma`}
+              aria-label={`Inspect and expand service: ${diagramSpec.title}`}
+              title={`${visual.title} — Click to enlarge visual and diagram`}
               className="w-[96px] h-[40px] sm:w-[112px] sm:h-[44px] rounded-lg border border-slate-200/90 dark:border-white/[0.12] hover:border-[#EA580C] dark:hover:border-[#EA580C] overflow-hidden relative shrink-0 group transition-colors cursor-pointer bg-slate-100 dark:bg-[#141619] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
             >
               {imgFailed ? (
@@ -156,8 +156,8 @@ export function ServicePlacard({
               type="button"
               onClick={onHide}
               data-testid="service-placard-hide-button"
-              aria-label="Masquer le pancarte sur cette page"
-              title="Masquer sur cette page (réouvrable via Aide)"
+              aria-label="Hide banner on this page"
+              title="Hide on this page (reopen via Help)"
               className="w-7 h-7 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08] flex items-center justify-center transition cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -179,7 +179,7 @@ export function ServicePlacard({
         >
           <div className="lg:col-span-5 space-y-1.5">
             <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              Points clés d’utilisation
+              Key usage points
             </div>
             <ol className="space-y-1">
               {guide.keyPoints.map((point, idx) => (
@@ -198,7 +198,7 @@ export function ServicePlacard({
 
           <div className="lg:col-span-7 space-y-1.5">
             <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              Sous-services &amp; modules liés ({guide.subServices.length})
+              Sub-services &amp; linked modules ({guide.subServices.length})
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {guide.subServices.map((sub) => {

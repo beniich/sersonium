@@ -4,17 +4,30 @@ import {
   createSingleFlightRunner,
   guardPopupOperationConsumer,
   normalizeFirebaseAuthError,
+  shouldFallbackToGis,
   wrapEventManagerForPopupSafety,
   type PopupConsumerLike,
 } from './googleAuthHelpers';
 
-test('normalizeFirebaseAuthError maps Firebase popup and internal assertion errors to user-friendly messages', () => {
+test('normalizeFirebaseAuthError maps Firebase, GIS, and internal assertion errors to user-friendly messages', () => {
   assert.equal(
     normalizeFirebaseAuthError({ code: 'auth/popup-closed-by-user' }).message,
     'Google sign-in popup was closed before completing.'
   );
   assert.equal(
+    normalizeFirebaseAuthError({ type: 'popup_closed' }).message,
+    'Google sign-in popup was closed before completing.'
+  );
+  assert.equal(
+    normalizeFirebaseAuthError({ error: 'access_denied' }).message,
+    'Google sign-in popup was closed before completing.'
+  );
+  assert.equal(
     normalizeFirebaseAuthError({ code: 'auth/popup-blocked' }).message,
+    'Browser blocked the Google sign-in popup. Please allow popups and try again.'
+  );
+  assert.equal(
+    normalizeFirebaseAuthError({ type: 'popup_failed_to_open' }).message,
     'Browser blocked the Google sign-in popup. Please allow popups and try again.'
   );
   assert.equal(
@@ -31,11 +44,31 @@ test('normalizeFirebaseAuthError maps Firebase popup and internal assertion erro
   );
 });
 
-test('createSingleFlightRunner coalesces concurrent calls and resets after completion or failure', async () => {
+test('shouldFallbackToGis triggers only on environment, storage, domain, or internal popup errors', () => {
+  assert.equal(shouldFallbackToGis({ code: 'auth/web-storage-unsupported' }), true);
+  assert.equal(shouldFallbackToGis({ code: 'auth/unauthorized-domain' }), true);
+  assert.equal(shouldFallbackToGis({ code: 'auth/operation-not-supported-in-this-environment' }), true);
+  assert.equal(shouldFallbackToGis({ code: 'auth/internal-error' }), true);
+  assert.equal(
+    shouldFallbackToGis(new Error('INTERNAL ASSERTION FAILED: Pending promise was never set')),
+    true
+  );
+  assert.equal(
+    shouldFallbackToGis(new Error('Unable to verify that the app domain is authorized')),
+    true
+  );
+  assert.equal(shouldFallbackToGis({ code: 'auth/popup-closed-by-user' }), false);
+  assert.equal(shouldFallbackToGis({ code: 'auth/cancelled-popup-request' }), false);
+  assert.equal(shouldFallbackToGis({ code: 'auth/popup-blocked' }), false);
+});
+
+test('createSingleFlightRunner executes synchronously, coalesces concurrent calls, and resets after completion or failure', async () => {
   let invocations = 0;
   let shouldFail = false;
+  let syncStarted = false;
 
   const run = createSingleFlightRunner(async () => {
+    syncStarted = true;
     invocations += 1;
     await new Promise((resolve) => setTimeout(resolve, 15));
     if (shouldFail) {
@@ -44,7 +77,10 @@ test('createSingleFlightRunner coalesces concurrent calls and resets after compl
     return `ok-${invocations}`;
   });
 
-  const [first, second] = await Promise.all([run(), run()]);
+  const p1 = run();
+  assert.equal(syncStarted, true);
+  const p2 = run();
+  const [first, second] = await Promise.all([p1, p2]);
   assert.equal(invocations, 1);
   assert.equal(first, 'ok-1');
   assert.equal(second, 'ok-1');
@@ -57,6 +93,11 @@ test('createSingleFlightRunner coalesces concurrent calls and resets after compl
   const third = await run();
   assert.equal(invocations, 3);
   assert.equal(third, 'ok-3');
+
+  const syncThrowRun = createSingleFlightRunner<string>(() => {
+    throw new Error('sync-boom');
+  });
+  await assert.rejects(() => syncThrowRun(), /sync-boom/);
 });
 
 test('guardPopupOperationConsumer prevents Pending promise was never set crash when settled mid-flight', async () => {

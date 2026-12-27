@@ -21,6 +21,7 @@ import {
   SlidersHorizontal,
   Trash2,
   Truck,
+  UploadCloud,
   Warehouse,
   X,
 } from 'lucide-react';
@@ -62,6 +63,7 @@ interface InventoryManagerViewProps {
   initialOpenPrintSheet?: boolean;
   onConsumeInitialOpenPrintSheet?: () => void;
   onOpenSettings?: () => void;
+  onOpenIngestion?: (targetId: string, mode?: 'import' | 'field') => void;
   onItemsChange: (items: InventoryItem[]) => void;
   onMovementsChange: (movements: InventoryMovement[]) => void;
   onNotify: (tone: 'success' | 'error', message: string) => void;
@@ -83,6 +85,7 @@ export function InventoryManagerView({
   initialOpenPrintSheet = false,
   onConsumeInitialOpenPrintSheet,
   onOpenSettings,
+  onOpenIngestion,
   onItemsChange,
   onMovementsChange,
   onNotify,
@@ -580,6 +583,18 @@ export function InventoryManagerView({
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#EA580C]" />
               <span>QR Settings</span>
+            </button>
+          )}
+
+          {onOpenIngestion && (
+            <button
+              type="button"
+              onClick={() => onOpenIngestion('native:inventory-items', 'import')}
+              data-testid="open-ingestion-from-inventory-button"
+              className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-[#16181d] hover:bg-slate-200 dark:hover:bg-white/[0.08] border border-slate-200/80 dark:border-white/[0.08] text-slate-700 dark:text-[#e2e2e6] text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            >
+              <UploadCloud className="w-3.5 h-3.5 text-[#EA580C]" />
+              <span>Import</span>
             </button>
           )}
 

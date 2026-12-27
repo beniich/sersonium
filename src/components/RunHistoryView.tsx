@@ -117,7 +117,7 @@ export function RunHistoryView({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0066FF] hover:bg-[#0052CC] text-white text-xs font-semibold transition-colors"
                 >
                   <Columns2 className="w-3.5 h-3.5" />
-                  <span>Ouvrir Studio</span>
+                  <span>Open Studio</span>
                 </button>
               )}
               {onPreviewRun && (
@@ -222,7 +222,7 @@ export function RunHistoryView({
                           <button
                             type="button"
                             onClick={() => onOpenStudio(run)}
-                            title="Ouvrir dans le Studio"
+                            title="Open in Studio"
                             aria-label={`Studio ${run.agentName}`}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0066FF]/10 hover:bg-[#0066FF]/20 text-xs font-semibold text-[#0056B3] dark:text-blue-300 transition-colors"
                           >

@@ -35,6 +35,10 @@ import {
   Warehouse,
   QrCode,
   HelpCircle,
+  Smartphone,
+  UploadCloud,
+  Snowflake,
+  Navigation,
 } from 'lucide-react';
 import {
   SENSORIUM_RUBRIQUES,
@@ -93,6 +97,13 @@ import { CafmClaimsView } from './components/CafmClaimsView';
 import { CafmSettingsView } from './components/CafmSettingsView';
 import { InventoryManagerView } from './components/InventoryManagerView';
 import { InventorySettingsView } from './components/InventorySettingsView';
+import { DataIngestionHubView, type IngestionHubTab } from './components/DataIngestionHubView';
+import { FieldCaptureView } from './components/FieldCaptureView';
+import { GeoFlotteView } from './components/fleet/GeoFlotteView';
+import { FleetMobileBeacon } from './components/fleet/FleetMobileBeacon';
+import { IceOrbitView } from './components/IceOrbitView';
+import { useOfflineSync } from './utils/useOfflineSync';
+import type { OfflineQueueItem } from './utils/offlineIngestQueue';
 import { ServicePlacard } from './components/ServicePlacard';
 import { ServiceDiagramModal } from './components/ServiceDiagramModal';
 import {
@@ -166,9 +177,28 @@ const VIEW_LABELS: Record<WorkspaceView, { crumb: string; title: string }> = {
   calculator: { crumb: 'QUOTA CALCULATOR', title: 'Token & API Quota Calculator' },
   inventory: { crumb: 'INVENTORY · LOGISTICS', title: 'Spare Parts & Stock Manager' },
   'inventory-settings': { crumb: 'STOCK · QR & SETTINGS', title: 'Stock & QR Settings' },
+  field: { crumb: 'FIELD · MOBILE & OFFLINE', title: 'Field Mode' },
+  fleet: { crumb: 'GEOFLEET · FLEET & GPS', title: 'GeoFleet' },
+  ingest: { crumb: 'INGESTION · 128 SERVICES', title: 'Import & Data' },
 };
 
 export default function App() {
+  const [isFleetBeacon] = useState<boolean>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('fleetBeacon') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  if (isFleetBeacon) {
+    return <FleetMobileBeacon />;
+  }
+
+  return <WorkspaceApp />;
+}
+
+function WorkspaceApp() {
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('theme');
@@ -247,7 +277,7 @@ export default function App() {
   const [isCreateWorkflowOpen, setIsCreateWorkflowOpen] = useState(false);
   const [selectedRunForConclusion, setSelectedRunForConclusion] = useState<RunRecord | null>(null);
   const [selectedRunForPreview, setSelectedRunForPreview] = useState<RunRecord | null>(null);
-  const [orbitMode, setOrbitMode] = useState<'constellation' | 'studio'>('constellation');
+  const [orbitMode, setOrbitMode] = useState<'constellation' | 'studio' | 'ice'>('constellation');
   const [studioAgentId, setStudioAgentId] = useState<string | null>(null);
   const [studioActiveRun, setStudioActiveRun] = useState<RunRecord | null>(null);
   const [studioBusy, setStudioBusy] = useState(false);
@@ -369,6 +399,60 @@ export default function App() {
     [authSession.isAuthenticated, authSession.user, activeOrg]
   );
 
+  const [pendingIngestTab, setPendingIngestTab] = useState<IngestionHubTab | null>(null);
+  const [pendingIngestTargetId, setPendingIngestTargetId] = useState<string | null>(null);
+  const [pendingIngestAiDraft, setPendingIngestAiDraft] = useState<OfflineQueueItem | null>(null);
+  const [pendingFieldTargetId, setPendingFieldTargetId] = useState<string | null>(null);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+
+  const hydrateStateRef = useRef<(measureLatency?: boolean) => Promise<void>>(async () => {});
+  const offlineSync = useOfflineSync({
+    tenantId: activeOrg?.id,
+    userId: authSession.user?.id,
+    isAuthenticated: isWorkspaceUnlocked,
+    onSynced: () => {
+      void hydrateStateRef.current(false);
+    },
+    onNotify: (tone, message) => setActionBanner({ tone, message }),
+  });
+
+  const handleOpenIngestion = (
+    targetId?: string,
+    mode: 'import' | 'field' | 'ai' | 'api' | 'journal' = 'import',
+    aiDraft?: OfflineQueueItem
+  ) => {
+    if (mode === 'field') {
+      if (targetId) setPendingFieldTargetId(targetId);
+      setActiveView('field');
+      setIsMobileSidebarOpen(false);
+      return;
+    }
+    setPendingIngestTab(mode);
+    if (targetId) setPendingIngestTargetId(targetId);
+    if (aiDraft) setPendingIngestAiDraft(aiDraft);
+    setActiveView('ingest');
+    setIsMobileSidebarOpen(false);
+  };
+
+  const wasWorkspaceUnlockedRef = useRef(isWorkspaceUnlocked);
+  useEffect(() => {
+    const wasUnlocked = wasWorkspaceUnlockedRef.current;
+    wasWorkspaceUnlockedRef.current = isWorkspaceUnlocked;
+    if (!wasUnlocked && isWorkspaceUnlocked) {
+      setAuthPromptReason(null);
+      setTopBarModal((prev) =>
+        prev === 'signin' || prev === 'signup' || prev === 'subscription' ? null : prev
+      );
+      setActiveView((prev) =>
+        prev === 'vitrine' || prev === 'calculator'
+          ? pendingStockSku
+            ? 'inventory'
+            : 'overview'
+          : prev
+      );
+    }
+  }, [isWorkspaceUnlocked, pendingStockSku]);
+
   // Global Cmd+K / Ctrl+K shortcut for Command Palette (only when unlocked)
   useEffect(() => {
     const handleGlobalKey = (e: KeyboardEvent) => {
@@ -466,6 +550,7 @@ export default function App() {
       setIsRefreshing(false);
     }
   };
+  hydrateStateRef.current = hydrateState;
 
   useEffect(() => {
     if (isWorkspaceUnlocked) {
@@ -696,7 +781,7 @@ export default function App() {
         ? `Account created for ${res.user.name} · Organization "${res.organization.name}" unlocked.`
         : `Account created for ${res.user.name}. Activate a plan or Discovery Pass to unlock workspace data.`,
     });
-    if (topBarModal === 'signup') {
+    if (topBarModal === 'signin' || topBarModal === 'signup') {
       setTopBarModal(unlocked ? null : 'subscription');
     }
   };
@@ -716,7 +801,7 @@ export default function App() {
         ? `Welcome ${res.user.name} (${res.organization.name}).`
         : `Welcome ${res.user.name}. Activate a plan or Discovery Pass to unlock workspace data.`,
     });
-    if (topBarModal === 'signup') {
+    if (topBarModal === 'signin' || topBarModal === 'signup') {
       setTopBarModal(unlocked ? null : 'subscription');
     }
   };
@@ -741,12 +826,18 @@ export default function App() {
           ? `Signed in with ${res.googleEmail} (${res.organization.name}).`
           : `Signed in with ${res.googleEmail}. The 24h trial has already been used; choose a plan to unlock.`,
     });
-    if (res.trialAlreadyUsed && !unlocked) {
+    if (
+      unlocked &&
+      (topBarModal === 'signin' || topBarModal === 'signup' || topBarModal === 'subscription')
+    ) {
+      setTopBarModal(null);
+    } else if (res.trialAlreadyUsed && !unlocked) {
       setTopBarModal('subscription');
     }
   };
 
-  const handleLogoutUser = async () => {
+  const performLogoutUser = async () => {
+    setIsLogoutConfirmOpen(false);
     await Promise.all([authApi.logout(), signOutGoogle()]);
     setOrganizations([]);
     setActiveOrgId('');
@@ -769,6 +860,14 @@ export default function App() {
       tone: 'success',
       message: 'Signed out cleanly. Workspace locked.',
     });
+  };
+
+  const handleLogoutUser = async () => {
+    if (offlineSync.totalPendingCount > 0) {
+      setIsLogoutConfirmOpen(true);
+      return;
+    }
+    await performLogoutUser();
   };
 
   const executeAgentById = async (agent: Agent, prompt: string) => {
@@ -938,8 +1037,6 @@ export default function App() {
       name: string;
       description: string;
       highlighted: boolean;
-      provider?: Agent['provider'];
-      model?: string;
     }
   ) => {
     const res = await secureFetch(`/api/orbit-v1/agents/${encodeURIComponent(agentId)}`, {
@@ -976,8 +1073,6 @@ export default function App() {
     icon: AgentIconKey;
     highlighted: boolean;
     platform: string;
-    provider?: Agent['provider'];
-    model?: string;
   }) => {
     const res = await secureFetch('/api/orbit-v1/agents', {
       method: 'POST',
@@ -1229,6 +1324,15 @@ export default function App() {
         break;
       case 'open-inventory-settings':
         handleNavigateView('inventory-settings');
+        break;
+      case 'open-ingest':
+        handleNavigateView('ingest');
+        break;
+      case 'open-field':
+        handleNavigateView('field');
+        break;
+      case 'open-fleet':
+        handleNavigateView('fleet');
         break;
       case 'open-claims':
         handleNavigateView('claims');
@@ -1663,18 +1767,32 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleNavigateView('orbit')}
+              data-orbit-active={isOrbitWorking ? 'true' : 'false'}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
                 activeView === 'orbit'
                   ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
                   : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              } ${
+                isOrbitWorking
+                  ? 'ring-1 ring-amber-400/85 dark:ring-yellow-400/80 shadow-[0_0_16px_-4px_rgba(245,158,11,0.58)]'
+                  : ''
               }`}
             >
               <span className="flex items-center gap-2.5">
-                <Bot className="w-4 h-4" />
+                <Bot className={`w-4 h-4 ${isOrbitWorking ? 'text-amber-600 dark:text-yellow-300' : ''}`} />
                 <span>Agent Orbit</span>
               </span>
-              <span className="text-[11px] text-[#8E929C] font-normal tabular-nums">
-                {stats.totalAgents}
+              <span
+                className={`inline-flex items-center gap-1 text-[11px] tabular-nums ${
+                  isOrbitWorking
+                    ? 'font-semibold text-amber-700 dark:text-yellow-300'
+                    : 'text-[#8E929C] font-normal'
+                }`}
+              >
+                {isOrbitWorking && (
+                  <Zap className="w-3 h-3 fill-current orbit-zap-flicker" aria-hidden="true" />
+                )}
+                <span>{stats.totalAgents}</span>
               </span>
             </button>
 
@@ -1783,6 +1901,69 @@ export default function App() {
               <span className="text-[10px] text-[#8E929C] font-mono uppercase tabular-nums">
                 {inventorySettings.qrConfig.payloadMode}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateView('field')}
+              data-testid="sidebar-field-button"
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                activeView === 'field'
+                  ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
+                  : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Smartphone className="w-4 h-4 text-[#EA580C]" />
+                <span>Field Mode</span>
+              </span>
+              {offlineSync.totalPendingCount > 0 ? (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 font-semibold text-[10px] tabular-nums">
+                  {offlineSync.totalPendingCount}
+                </span>
+              ) : (
+                !offlineSync.isOnline && (
+                  <span className="text-[10px] text-amber-600 dark:text-amber-300 font-medium">
+                    Offline
+                  </span>
+                )
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateView('fleet')}
+              data-testid="sidebar-fleet-button"
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                activeView === 'fleet'
+                  ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
+                  : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Navigation className="w-4 h-4 text-[#EA580C]" />
+                <span>GeoFleet</span>
+              </span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-tight">
+                Live
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateView('ingest')}
+              data-testid="sidebar-ingest-button"
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                activeView === 'ingest'
+                  ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
+                  : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <UploadCloud className="w-4 h-4 text-[#EA580C]" />
+                <span>Import &amp; Data</span>
+              </span>
+              <span className="text-[10px] text-[#8E929C] font-mono">128</span>
             </button>
 
             <button
@@ -2207,6 +2388,22 @@ export default function App() {
               icon: QrCode,
             },
             {
+              id: 'field' as WorkspaceView,
+              label: 'Field Mode',
+              icon: Smartphone,
+              badge: offlineSync.totalPendingCount,
+            },
+            {
+              id: 'fleet' as WorkspaceView,
+              label: 'GeoFleet',
+              icon: Navigation,
+            },
+            {
+              id: 'ingest' as WorkspaceView,
+              label: 'Import & Data',
+              icon: UploadCloud,
+            },
+            {
               id: 'workflows' as WorkspaceView,
               label: `Workflows (${workflows.length})`,
               icon: Zap,
@@ -2243,6 +2440,7 @@ export default function App() {
               item.id === 'services'
                 ? activeView === 'services' && !selectedRubriqueId
                 : activeView === item.id;
+            const isOrbitEnergized = item.id === 'orbit' && isOrbitWorking;
             return (
               <button
                 key={item.id}
@@ -2250,14 +2448,22 @@ export default function App() {
                 onClick={() => handleNavigateView(item.id)}
                 aria-label={item.label}
                 title={item.label}
+                data-orbit-active={item.id === 'orbit' ? (isOrbitWorking ? 'true' : 'false') : undefined}
                 className={`w-10 h-8 shrink-0 rounded-xl flex items-center justify-center relative transition ${
                   isActive
                     ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
                     : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                } ${
+                  isOrbitEnergized
+                    ? 'ring-1 ring-amber-400/85 dark:ring-yellow-400/80 text-amber-600 dark:text-yellow-300 shadow-[0_0_14px_-3px_rgba(245,158,11,0.6)]'
+                    : ''
                 }`}
               >
                 <Icon className="w-4 h-4" />
-                {item.badge !== undefined && item.badge > 0 && (
+                {isOrbitEnergized && (
+                  <span className="absolute top-1 right-1.5 w-2 h-2 rounded-full bg-amber-400 dark:bg-yellow-300 animate-ping" />
+                )}
+                {!isOrbitEnergized && item.badge !== undefined && item.badge > 0 && (
                   <span className="absolute top-1 right-1.5 w-2 h-2 rounded-full bg-[#E5FA52] ring-1 ring-[#111317]/20" />
                 )}
               </button>
@@ -2431,10 +2637,26 @@ export default function App() {
                   label: 'Stock & QR Settings',
                   icon: QrCode,
                 },
+                {
+                  id: 'field' as WorkspaceView,
+                  label: 'Field Mode',
+                  icon: Smartphone,
+                },
+                {
+                  id: 'fleet' as WorkspaceView,
+                  label: 'GeoFleet',
+                  icon: Navigation,
+                },
+                {
+                  id: 'ingest' as WorkspaceView,
+                  label: 'Import & Data',
+                  icon: UploadCloud,
+                },
                 { id: 'history' as WorkspaceView, label: 'Run History', icon: BarChart3 },
               ].map((dockItem) => {
                 const Icon = dockItem.icon;
                 const isActive = isWorkspaceUnlocked && activeView === dockItem.id;
+                const isDockOrbitEnergized = dockItem.id === 'orbit' && isOrbitWorking;
                 return (
                   <button
                     key={dockItem.id}
@@ -2447,7 +2669,9 @@ export default function App() {
                     aria-label={dockItem.label}
                     title={isWorkspaceUnlocked ? dockItem.label : 'Authenticate & subscribe to unlock'}
                     className={`w-7 h-7 rounded-lg flex items-center justify-center transition relative ${
-                      isActive
+                      isDockOrbitEnergized
+                        ? 'bg-amber-400/20 text-yellow-300 ring-1 ring-yellow-400/85 shadow-[0_0_14px_-2px_rgba(250,204,21,0.75)]'
+                        : isActive
                         ? 'bg-white/20 text-white'
                         : 'text-white/55 hover:bg-white/10 hover:text-white'
                     }`}
@@ -2455,6 +2679,9 @@ export default function App() {
                     <Icon className="w-3.5 h-3.5" />
                     {isActive && (
                       <span className="absolute -left-1 top-1.5 w-1.5 h-1.5 rounded-full bg-[#E5FA52]" />
+                    )}
+                    {isDockOrbitEnergized && (
+                      <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-yellow-300 animate-pulse shadow-[0_0_6px_rgba(250,204,21,0.95)]" />
                     )}
                   </button>
                 );
@@ -2701,6 +2928,10 @@ export default function App() {
                     onAccessPlatform={() => {
                       setTopBarModal(authSession.user ? 'subscription' : 'signup');
                     }}
+                    onStartEmailDemo={() => {
+                      setAuthPromptReason(null);
+                      handleNavigateView('overview');
+                    }}
                     onStartGmailTrial={() => {
                       setTopBarModal('signup');
                     }}
@@ -2829,6 +3060,24 @@ export default function App() {
                           >
                             <Columns2 className="w-3.5 h-3.5" />
                             <span>Studio</span>
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="orbit-mode-ice"
+                            onClick={() => {
+                              setOrbitMode('ice');
+                              if (!studioAgentId && selectedAgentId) {
+                                setStudioAgentId(selectedAgentId);
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full transition whitespace-nowrap ${
+                              orbitMode === 'ice'
+                                ? 'bg-sky-500 text-white shadow-xs'
+                                : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6]'
+                            }`}
+                          >
+                            <Snowflake className="w-3.5 h-3.5" />
+                            <span>Ice Orbit</span>
                           </button>
                         </div>
 
@@ -3078,6 +3327,31 @@ export default function App() {
                       errorMessage={studioError}
                       variant="embedded"
                     />
+                  ) : orbitMode === 'ice' ? (
+                    <IceOrbitView
+                      groups={groups}
+                      selectedAgentId={studioAgentId ?? selectedAgentId}
+                      onSelectAgentId={(agentId) => {
+                        setStudioAgentId(agentId);
+                        setStudioActiveRun(null);
+                        setStudioError(null);
+                      }}
+                      activeRun={studioActiveRun}
+                      isBusy={studioBusy}
+                      errorMessage={studioError}
+                      aiConfigured={aiConfigured}
+                      onSendMessage={handleSendStudioFollowUp}
+                      onResetConversation={() => {
+                        setStudioActiveRun(null);
+                        setStudioError(null);
+                      }}
+                      onOpenInStudio={(run, agentId) => {
+                        setStudioAgentId(agentId);
+                        setStudioActiveRun(run);
+                        setStudioError(null);
+                        setOrbitMode('studio');
+                      }}
+                    />
                   ) : (
                     <div className="pt-0.5 pb-1 space-y-2.5">
                       <OrbitDiagram
@@ -3155,6 +3429,7 @@ export default function App() {
                       handleNavigateView('orbit');
                     }}
                     onInspectAgent={handleInspectAgentById}
+                    onInjectForService={(targetId) => handleOpenIngestion(targetId, 'import')}
                   />
                 )}
 
@@ -3168,6 +3443,7 @@ export default function App() {
                     onApprovalsChange={setApprovals}
                     onOpenSettings={() => handleNavigateView('cafm-settings')}
                     onOpenInventory={() => handleNavigateView('inventory')}
+                    onOpenIngestion={(targetId, mode) => handleOpenIngestion(targetId, mode)}
                     onNotify={(tone, message) => setActionBanner({ tone, message })}
                     onAuthError={handleProtectedHttpFailure}
                   />
@@ -3200,10 +3476,62 @@ export default function App() {
                     initialOpenPrintSheet={pendingInventoryAction === 'print-sheet'}
                     onConsumeInitialOpenPrintSheet={() => setPendingInventoryAction(null)}
                     onOpenSettings={() => handleNavigateView('inventory-settings')}
+                    onOpenIngestion={(targetId, mode) => handleOpenIngestion(targetId, mode)}
                     onItemsChange={setInventory}
                     onMovementsChange={setInventoryMovements}
                     onNotify={(tone, message) => setActionBanner({ tone, message })}
                     onAuthError={handleProtectedHttpFailure}
+                  />
+                )}
+
+                {activeView === 'field' && (
+                  <FieldCaptureView
+                    currentUser={authSession.user}
+                    knownSkus={inventory.map((i) => i.sku)}
+                    offlineSync={offlineSync}
+                    initialTargetId={pendingFieldTargetId}
+                    onConsumeInitialTarget={() => setPendingFieldTargetId(null)}
+                    onOpenAiExtract={(targetId, draft) => handleOpenIngestion(targetId, 'ai', draft)}
+                    onOpenHub={(targetId) => handleOpenIngestion(targetId, 'import')}
+                    onDataMutated={(info) => {
+                      if (info.touchedClaims || info.touchedInventory) {
+                        void hydrateState(false);
+                      }
+                    }}
+                    onNotify={(tone, message) => setActionBanner({ tone, message })}
+                  />
+                )}
+
+                {activeView === 'fleet' && (
+                  <GeoFlotteView
+                    isDark={isDark}
+                    isWorkspaceAdmin={
+                      authSession.user?.role === 'Owner' || authSession.user?.role === 'Admin'
+                    }
+                    onNotify={(tone, message) => setActionBanner({ tone, message })}
+                  />
+                )}
+
+                {activeView === 'ingest' && (
+                  <DataIngestionHubView
+                    currentUser={authSession.user}
+                    aiConfigured={aiConfigured}
+                    offlineSync={offlineSync}
+                    initialTab={pendingIngestTab}
+                    initialTargetId={pendingIngestTargetId}
+                    initialAiDraft={pendingIngestAiDraft}
+                    onConsumeInitialParams={() => {
+                      setPendingIngestTab(null);
+                      setPendingIngestTargetId(null);
+                      setPendingIngestAiDraft(null);
+                    }}
+                    onOpenFieldMode={(targetId) => handleOpenIngestion(targetId, 'field')}
+                    onDataMutated={(info) => {
+                      if (info.touchedClaims || info.touchedInventory) {
+                        void hydrateState(false);
+                      }
+                    }}
+                    onNotify={(tone, message) => setActionBanner({ tone, message })}
                   />
                 )}
 
@@ -3506,6 +3834,45 @@ export default function App() {
         isDark={isDark}
         onClose={() => setZoomedDiagramSpec(null)}
       />
+
+      {isLogoutConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm sign out"
+            className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#16181d] p-5 space-y-4 shadow-2xl"
+          >
+            <div className="space-y-1">
+              <h2 className="text-sm font-semibold text-[#111317] dark:text-white">
+                Pending offline entries ({offlineSync.totalPendingCount})
+              </h2>
+              <p className="text-xs text-[#8E929C] leading-relaxed">
+                Some field entries have not been synced yet. They will remain saved locally on this device for your account, and will only be sent after you sign back in.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsLogoutConfirmOpen(false)}
+                className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-white/[0.1] text-xs font-medium text-[#111317] dark:text-white cursor-pointer"
+              >
+                Stay signed in
+              </button>
+              <button
+                type="button"
+                onClick={() => void performLogoutUser()}
+                className="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

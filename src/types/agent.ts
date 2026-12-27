@@ -32,7 +32,7 @@ export type AgentIconKey =
   | 'network'
   | 'server';
 
-export type AiProvider = 'gemini' | 'ollama' | 'openai-compatible';
+export type AgentProvider = 'gemini' | 'ollama' | 'openai-compatible';
 
 export type Agent = {
   id: string;
@@ -42,7 +42,7 @@ export type Agent = {
   description: string;
   status: AgentStatus;
   platform?: string;
-  provider?: AiProvider;
+  provider?: AgentProvider;
   model?: string;
 };
 
@@ -213,7 +213,10 @@ export type WorkspaceView =
   | 'vitrine'
   | 'calculator'
   | 'inventory'
-  | 'inventory-settings';
+  | 'inventory-settings'
+  | 'ingest'
+  | 'field'
+  | 'fleet';
 
 export type SensoriumRubriqueIconKey =
   | 'globe'

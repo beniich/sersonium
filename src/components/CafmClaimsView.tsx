@@ -20,6 +20,7 @@ import {
   Sparkles,
   Star,
   Trash2,
+  UploadCloud,
   UserCheck,
   Warehouse,
   Wrench,
@@ -65,6 +66,7 @@ interface CafmClaimsViewProps {
   onApprovalsChange: (approvals: ApprovalItem[]) => void;
   onOpenSettings?: () => void;
   onOpenInventory?: () => void;
+  onOpenIngestion?: (targetId: string, mode?: 'import' | 'field') => void;
   onNotify: (tone: 'success' | 'error', message: string) => void;
   onAuthError?: (status: number, message: string) => boolean;
 }
@@ -151,6 +153,7 @@ export function CafmClaimsView({
   onApprovalsChange,
   onOpenSettings,
   onOpenInventory,
+  onOpenIngestion,
   onNotify,
   onAuthError,
 }: CafmClaimsViewProps) {
@@ -736,6 +739,17 @@ export function CafmClaimsView({
               >
                 <Warehouse className="w-3.5 h-3.5 text-[#EA580C]" />
                 <span>Stock &amp; Inventory</span>
+              </button>
+            )}
+            {onOpenIngestion && (
+              <button
+                type="button"
+                onClick={() => onOpenIngestion('native:cafm-claims', 'import')}
+                data-testid="open-ingestion-from-claims-button"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-100 dark:bg-[#16181d] hover:bg-slate-200 dark:hover:bg-white/[0.08] border border-slate-200/80 dark:border-white/[0.08] text-slate-800 dark:text-[#e2e2e6] text-xs font-semibold transition cursor-pointer"
+              >
+                <UploadCloud className="w-3.5 h-3.5 text-[#EA580C]" />
+                <span>Import</span>
               </button>
             )}
             {onOpenSettings && (

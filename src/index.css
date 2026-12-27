@@ -7,6 +7,19 @@
     --font-display: 'Hanken Grotesk', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-sans: 'Hanken Grotesk', 'Inter', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --orbit-electric-outer: #ea580c;
+    --orbit-electric-mid: #d97706;
+    --orbit-electric-core: #facc15;
+    --orbit-electric-hot: #fffbeb;
+    --orbit-electric-track: rgba(217, 119, 6, 0.34);
+  }
+
+  .dark {
+    --orbit-electric-outer: #f97316;
+    --orbit-electric-mid: #eab308;
+    --orbit-electric-core: #fde047;
+    --orbit-electric-hot: #fef9c3;
+    --orbit-electric-track: rgba(250, 204, 21, 0.28);
   }
 
   body {
@@ -27,11 +40,28 @@
   code, pre, .font-mono {
     font-family: var(--font-mono);
   }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  select:disabled {
+    cursor: not-allowed;
+  }
+
+  .leaflet-container img.leaflet-tile {
+    max-width: none !important;
+  }
 }
 
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -172,84 +202,6 @@
   animation: electric-contour-spark 1s linear infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .orbit-arrow-up,
-  .orbit-arrow-down,
-  .orbit-dot-pulse,
-  .chart-col-dot,
-  .orbit-electric-arc-glow,
-  .orbit-electric-arc-core,
-  .orbit-electric-arc-spark,
-  .orbit-electric-busy .orbit-electric-arc-glow,
-  .orbit-electric-busy .orbit-electric-arc-core,
-  .orbit-electric-busy .orbit-electric-arc-spark {
-    animation: none;
-  }
-}
-
-@media print {
-  body.printing-qr-sheet * {
-    visibility: hidden !important;
-  }
-
-  body.printing-qr-sheet #qr-print-sheet-printable,
-  body.printing-qr-sheet #qr-print-sheet-printable * {
-    visibility: visible !important;
-  }
-
-  body.printing-qr-sheet #qr-print-sheet-printable {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: auto !important;
-    overflow: visible !important;
-    background: #ffffff !important;
-    color: #111317 !important;
-    padding: 12mm !important;
-    margin: 0 !important;
-    box-shadow: none !important;
-    border: none !important;
-  }
-}
-
-/* ─── Agent Orbit Electric Effect ─────────────────────────────────────────── */
-:root {
-  --orbit-electric-outer: #ea580c;
-  --orbit-electric-mid: #d97706;
-  --orbit-electric-core: #facc15;
-  --orbit-electric-hot: #fffbeb;
-  --orbit-electric-track: rgba(217, 119, 6, 0.34);
-}
-
-.dark {
-  --orbit-electric-outer: #f97316;
-  --orbit-electric-mid: #eab308;
-  --orbit-electric-core: #fde047;
-  --orbit-electric-hot: #fef9c3;
-  --orbit-electric-track: rgba(250, 204, 21, 0.28);
-}
-
-@keyframes electric-contour-flow {
-  0% { stroke-dashoffset: 0; }
-  100% { stroke-dashoffset: -1000; }
-}
-
-@keyframes electric-contour-head {
-  0% { stroke-dashoffset: -95; }
-  100% { stroke-dashoffset: -1095; }
-}
-
-@keyframes electric-contour-spark {
-  0% { stroke-dashoffset: -240; opacity: 0.55; }
-  50% { opacity: 1; }
-  100% { stroke-dashoffset: -1240; opacity: 0.55; }
-}
-
-@keyframes electric-aura-pulse {
-  0%, 100% { opacity: 0.72; }
-  50% { opacity: 1; }
-}
-
 .orbit-electric-loop-fast {
   animation:
     electric-contour-flow 1.05s linear infinite,
@@ -295,26 +247,51 @@
   }
 }
 
-.orbit-hub-energized { animation: orbit-hub-charge 0.9s ease-in-out infinite; }
+.orbit-hub-energized {
+  animation: orbit-hub-charge 0.9s ease-in-out infinite;
+}
 
 @keyframes orbit-hub-ripple-expand {
-  0% { transform: scale(0.95); opacity: 0.78; }
-  100% { transform: scale(1.68); opacity: 0; }
+  0% {
+    transform: scale(0.95);
+    opacity: 0.78;
+  }
+  100% {
+    transform: scale(1.68);
+    opacity: 0;
+  }
 }
 
-.orbit-hub-ripple { animation: orbit-hub-ripple-expand 1.2s ease-out infinite; }
-.orbit-hub-ripple-delayed { animation: orbit-hub-ripple-expand 1.2s ease-out 0.6s infinite; }
+.orbit-hub-ripple {
+  animation: orbit-hub-ripple-expand 1.2s ease-out infinite;
+}
+
+.orbit-hub-ripple-delayed {
+  animation: orbit-hub-ripple-expand 1.2s ease-out 0.6s infinite;
+}
 
 @keyframes orbit-node-shock-pulse {
-  0% { transform: scale(1); opacity: 0.9; }
-  100% { transform: scale(2.4); opacity: 0; }
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
 }
 
-.orbit-node-shock { animation: orbit-node-shock-pulse 0.88s ease-out infinite; }
+.orbit-node-shock {
+  animation: orbit-node-shock-pulse 0.88s ease-out infinite;
+}
 
 @keyframes orbit-row-surge-sweep {
-  0% { transform: translateX(-120%) skewX(-18deg); }
-  100% { transform: translateX(220%) skewX(-18deg); }
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
 }
 
 .orbit-row-surge {
@@ -330,8 +307,12 @@
 }
 
 @keyframes orbit-edge-surge-run {
-  0% { background-position: 0% 0%; }
-  100% { background-position: 0% 200%; }
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 0% 200%;
+  }
 }
 
 .orbit-edge-surge {
@@ -349,8 +330,12 @@
 }
 
 @keyframes orbit-bar-surge-run {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 200% 50%; }
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
 }
 
 .orbit-bar-surge {
@@ -368,15 +353,33 @@
 }
 
 @keyframes orbit-zap-flicker-kf {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.7; transform: scale(1.12); }
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.12);
+  }
 }
 
-.orbit-zap-flicker { animation: orbit-zap-flicker-kf 0.42s steps(2, end) infinite; }
+.orbit-zap-flicker {
+  animation: orbit-zap-flicker-kf 0.42s steps(2, end) infinite;
+}
 
 @media (prefers-reduced-motion: reduce) {
+  .orbit-arrow-up,
+  .orbit-arrow-down,
   .orbit-arrow-electric-up,
   .orbit-arrow-electric-down,
+  .orbit-dot-pulse,
+  .chart-col-dot,
+  .orbit-electric-arc-glow,
+  .orbit-electric-arc-core,
+  .orbit-electric-arc-spark,
+  .orbit-electric-busy .orbit-electric-arc-glow,
+  .orbit-electric-busy .orbit-electric-arc-core,
+  .orbit-electric-busy .orbit-electric-arc-spark,
   .orbit-electric-loop-fast,
   .orbit-electric-loop-core,
   .orbit-electric-loop-spark,
@@ -389,6 +392,31 @@
   .orbit-bar-surge,
   .orbit-zap-flicker {
     animation: none;
+  }
+}
+
+@media print {
+  body.printing-qr-sheet * {
+    visibility: hidden !important;
+  }
+
+  body.printing-qr-sheet #qr-print-sheet-printable,
+  body.printing-qr-sheet #qr-print-sheet-printable * {
+    visibility: visible !important;
+  }
+
+  body.printing-qr-sheet #qr-print-sheet-printable {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #111317 !important;
+    padding: 12mm !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
   }
 }
 

@@ -32,18 +32,68 @@ export function isPendingPromiseAssertionError(err: unknown): boolean {
   );
 }
 
+export function shouldFallbackToGis(err: unknown): boolean {
+  const code =
+    typeof (err as { code?: unknown })?.code === 'string'
+      ? (err as { code: string }).code
+      : '';
+  if (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    code === 'auth/popup-blocked'
+  ) {
+    return false;
+  }
+  if (
+    code === 'auth/web-storage-unsupported' ||
+    code === 'auth/unauthorized-domain' ||
+    code === 'auth/operation-not-supported-in-this-environment' ||
+    code === 'auth/internal-error' ||
+    code === 'auth/app-not-authorized' ||
+    isPendingPromiseAssertionError(err)
+  ) {
+    return true;
+  }
+
+  const message =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'string'
+        ? err
+        : typeof (err as { message?: unknown })?.message === 'string'
+          ? String((err as { message: string }).message)
+          : '';
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('app domain is authorized') ||
+    lower.includes('unauthorized-domain') ||
+    lower.includes('web-storage-unsupported') ||
+    lower.includes('storage is blocked')
+  );
+}
+
 export function normalizeFirebaseAuthError(err: unknown): Error {
   const code = typeof (err as { code?: unknown })?.code === 'string'
     ? (err as { code: string }).code
     : '';
+  const gisType = typeof (err as { type?: unknown })?.type === 'string'
+    ? (err as { type: string }).type
+    : '';
+  const oauthError = typeof (err as { error?: unknown })?.error === 'string'
+    ? (err as { error: string }).error
+    : '';
 
-  if (code === 'auth/popup-closed-by-user') {
+  if (
+    code === 'auth/popup-closed-by-user' ||
+    gisType === 'popup_closed' ||
+    oauthError === 'access_denied'
+  ) {
     return new Error('Google sign-in popup was closed before completing.');
   }
   if (code === 'auth/cancelled-popup-request') {
     return new Error('Previous Google sign-in request was cancelled. Please try again.');
   }
-  if (code === 'auth/popup-blocked') {
+  if (code === 'auth/popup-blocked' || gisType === 'popup_failed_to_open') {
     return new Error('Browser blocked the Google sign-in popup. Please allow popups and try again.');
   }
   if (code === 'auth/unauthorized-domain') {
@@ -70,6 +120,26 @@ export function normalizeFirebaseAuthError(err: unknown): Error {
   return new Error('Google sign-in failed.');
 }
 
+export function isEmbeddedFrame(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+export function hasActiveUserGesture(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const userActivation = (
+    navigator as unknown as { userActivation?: { isActive?: boolean } }
+  ).userActivation;
+  if (!userActivation || typeof userActivation.isActive !== 'boolean') {
+    return true;
+  }
+  return userActivation.isActive;
+}
+
 export function createSingleFlightRunner<T>(fn: () => Promise<T>): () => Promise<T> {
   let inFlight: Promise<T> | null = null;
 
@@ -77,15 +147,19 @@ export function createSingleFlightRunner<T>(fn: () => Promise<T>): () => Promise
     if (inFlight) {
       return inFlight;
     }
-    const current = Promise.resolve()
-      .then(fn)
-      .finally(() => {
-        if (inFlight === current) {
-          inFlight = null;
-        }
-      });
-    inFlight = current;
-    return current;
+    let current: Promise<T>;
+    try {
+      current = Promise.resolve(fn());
+    } catch (err) {
+      current = Promise.reject(err);
+    }
+    const tracked = current.finally(() => {
+      if (inFlight === tracked) {
+        inFlight = null;
+      }
+    });
+    inFlight = tracked;
+    return tracked;
   };
 }
 

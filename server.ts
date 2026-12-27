@@ -18,6 +18,8 @@ import { kafkaService } from "./server/services/kafka.service.js";
 import { WafService } from "./server/services/waf.service.js";
 import { OutboxService } from "./server/services/outbox.service.js";
 import { startRollupWorker, stopRollupWorker } from "./server/workers/rollupWorker.js";
+import { attachFleetSocketServer, closeFleetSocketServer } from "./server/orbit/services/fleetRealtime.js";
+import { startFleetDatabaseRecorder, stopFleetDatabaseRecorder } from "./server/orbit/services/fleetDatabase.js";
 import { 
   securityHeaders, 
   payloadSanitizer,
@@ -860,6 +862,8 @@ sensorium_system_uptime_seconds ${snapshot.uptimeSeconds}
     try {
       stopRollupWorker();
       OutboxService.stopWorker();
+      await stopFleetDatabaseRecorder();
+      await closeFleetSocketServer();
     } catch (wErr) {
       console.error("[Server] Erreur lors de l'arrêt des workers:", wErr);
     }
@@ -915,6 +919,9 @@ sensorium_system_uptime_seconds ${snapshot.uptimeSeconds}
       gracefulShutdown("uncaughtException").catch(() => process.exit(1));
     }
   });
+
+  attachFleetSocketServer(httpServer);
+  startFleetDatabaseRecorder();
 
   httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`[Server] Jeton Edge API Platform & WebSocket running on port ${PORT}`);
