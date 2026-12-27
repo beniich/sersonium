@@ -4,6 +4,7 @@ import {
   BarChart3,
   BellRing,
   ClipboardCheck,
+  Compass,
   Cpu,
   Crosshair,
   Database,
@@ -54,6 +55,7 @@ import { FleetReportsTab } from './FleetReportsTab';
 import { FleetAssetsTab } from './FleetAssetsTab';
 import { FleetOperationsTab } from './FleetOperationsTab';
 import { FleetSolutionsTab } from './FleetSolutionsTab';
+import { FleetNavigationProTab } from './FleetNavigationProTab';
 import {
   FleetProductionModal,
   type FleetProductionSection,
@@ -61,6 +63,7 @@ import {
 
 type FleetTabId =
   | 'live'
+  | 'nav-pro'
   | 'solutions'
   | 'history'
   | 'database'
@@ -78,6 +81,7 @@ interface GeoFlotteViewProps {
 
 const TABS: Array<{ id: FleetTabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'live', label: 'Live Map', icon: Navigation },
+  { id: 'nav-pro', label: 'Navigation Pro & Cartes', icon: Compass },
   { id: 'solutions', label: 'Solutions', icon: LayoutGrid },
   { id: 'history', label: 'History', icon: History },
   { id: 'database', label: 'Database (2 min)', icon: Database },
@@ -1189,6 +1193,10 @@ export function GeoFlotteView({
             </div>
           </div>
         </div>
+      )}
+
+      {activeTab === 'nav-pro' && (
+        <FleetNavigationProTab vehicles={scopedVehicles} onNotify={onNotify} />
       )}
 
       {activeTab === 'solutions' && (
