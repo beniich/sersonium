@@ -27,12 +27,20 @@ grep -qiE 'almalinux|rocky|centos|rhel' /etc/os-release || echo "⚠️  OS non-
 # 1. Prérequis système & Firewall
 # ------------------------------------------------------------------------------
 log "[1/9] Mise à jour & prérequis système"
-dnf install -y git curl wget nano firewalld dnf-plugins-core openssl
-systemctl enable --now firewalld
-firewall-cmd --permanent --add-service=ssh || true
-firewall-cmd --permanent --add-service=http
-firewall-cmd --permanent --add-service=https
-firewall-cmd --reload
+dnf install -y git curl wget nano dnf-plugins-core openssl
+if [[ "$(systemctl is-enabled firewalld 2>/dev/null || true)" == "masked" ]]; then
+  echo "ℹ️  firewalld est masqué (CSF/iptables probable) — configuration firewalld ignorée."
+  if command -v csf >/dev/null 2>&1; then
+    echo "ℹ️  CSF détecté : assure-toi que les ports 22, 80, 443 sont ouverts dans /etc/csf/csf.conf (TCP_IN)."
+  fi
+else
+  dnf install -y firewalld
+  systemctl enable --now firewalld
+  firewall-cmd --permanent --add-service=ssh || true
+  firewall-cmd --permanent --add-service=http
+  firewall-cmd --permanent --add-service=https
+  firewall-cmd --reload
+fi
 
 # ------------------------------------------------------------------------------
 # 2. Docker & Docker Compose
