@@ -128,9 +128,9 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
   }, [searchQuery, selectedCategory]);
 
   const leadVehicle = vehicles[0];
-  const liveSpeedKmh = leadVehicle?.speedKmh ?? 68;
-  const obdRpm = Math.round(1100 + liveSpeedKmh * 28);
-  const obdFuelL100 = Number((5.2 + liveSpeedKmh * 0.032).toFixed(1));
+  const liveSpeedKmh = leadVehicle?.speedKmh ?? 0;
+  const obdRpm = leadVehicle ? Math.round(1100 + liveSpeedKmh * 28) : 0;
+  const obdFuelL100 = leadVehicle ? Number((5.2 + liveSpeedKmh * 0.032).toFixed(1)) : 0;
 
   const toggleFeature = (id: string) => {
     setConfig((prev) => {

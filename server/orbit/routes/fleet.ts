@@ -20,7 +20,7 @@ import {
   type FleetZoneCategory,
   type FleetZoneKind,
   type IncomingTelemetryFrame,
-  buildSeedFleetState,
+  buildEmptyFleetState,
   computeVehicleTripHistory,
   evaluateImmobilizationGuard,
   findVehicleByIdentifiers,
@@ -132,13 +132,13 @@ const VALID_IMPORT_FORMATS = new Set<FleetImportFormat | 'auto'>([
 
 function ensureFleet(ws: { fleetState?: FleetTenantState }, tenantId: string): FleetTenantState {
   if (!ws.fleetState || !Array.isArray(ws.fleetState.vehicles)) {
-    ws.fleetState = buildSeedFleetState(tenantId);
+    ws.fleetState = buildEmptyFleetState(tenantId);
   }
   if (!Array.isArray(ws.fleetState.deviceApiKeys)) {
     ws.fleetState.deviceApiKeys = [];
   }
   if (typeof ws.fleetState.simulationEnabled !== 'boolean') {
-    ws.fleetState.simulationEnabled = true;
+    ws.fleetState.simulationEnabled = false;
   }
   return ws.fleetState;
 }
@@ -1176,7 +1176,7 @@ fleetRouter.post(
       const generatedAlerts: FleetTenantState['alerts'] = [];
 
       for (const frame of framesToIngest) {
-        const ingested = ingestTelemetryFrame(fleet, frame);
+        const ingested = ingestTelemetryFrame(fleet, frame, { autoCreate: true });
         if (!ingested.ok) {
           const failure = ingested as { ok: false; error: string };
           return { status: 404 as const, error: failure.error };

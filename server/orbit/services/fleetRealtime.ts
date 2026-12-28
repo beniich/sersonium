@@ -16,56 +16,81 @@ function isSameOriginAllowed(origin: string | undefined, host: string | undefine
   }
 }
 
-export function attachFleetSocketServer(httpServer: http.Server): SocketIOServer {
+export function attachFleetSocketServer(target: http.Server | SocketIOServer): SocketIOServer {
   if (ioInstance) return ioInstance;
 
-  const io = new SocketIOServer(httpServer, {
-    path: '/socket.io',
-    transports: ['websocket', 'polling'],
-    allowRequest: (req, callback) => {
-      const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
-      const host =
-        (typeof req.headers['x-forwarded-host'] === 'string'
-          ? req.headers['x-forwarded-host']
-          : req.headers.host) || undefined;
-      if (isSameOriginAllowed(origin, host)) {
-        callback(null, true);
-      } else {
-        callback('Origin not allowed', false);
+  const isExistingIo = typeof (target as SocketIOServer).of === 'function';
+  const io = isExistingIo
+    ? (target as SocketIOServer)
+    : new SocketIOServer(target as http.Server, {
+        path: '/socket.io',
+        transports: ['websocket', 'polling'],
+        allowRequest: (req, callback) => {
+          const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+          const host =
+            (typeof req.headers['x-forwarded-host'] === 'string'
+              ? req.headers['x-forwarded-host']
+              : req.headers.host) || undefined;
+          if (isSameOriginAllowed(origin, host)) {
+            callback(null, true);
+          } else {
+            callback('Origin not allowed', false);
+          }
+        },
+      });
+
+  if (!isExistingIo) {
+    io.use((socket, next) => {
+      const rawAuthToken =
+        typeof socket.handshake.auth?.token === 'string'
+          ? socket.handshake.auth.token
+          : typeof socket.handshake.headers.authorization === 'string' &&
+              socket.handshake.headers.authorization.startsWith('Bearer ')
+            ? socket.handshake.headers.authorization.slice(7).trim()
+            : '';
+
+      if (!rawAuthToken) {
+        next(new Error('Unauthorized: missing access token'));
+        return;
       }
-    },
-  });
 
-  io.use((socket, next) => {
-    const rawAuthToken =
-      typeof socket.handshake.auth?.token === 'string'
-        ? socket.handshake.auth.token
-        : typeof socket.handshake.headers.authorization === 'string' &&
-            socket.handshake.headers.authorization.startsWith('Bearer ')
-          ? socket.handshake.headers.authorization.slice(7).trim()
-          : '';
+      const decoded = verifyAccessToken(rawAuthToken);
+      if (!decoded || !decoded.tenantId) {
+        next(new Error('Unauthorized: invalid or expired token'));
+        return;
+      }
 
-    if (!rawAuthToken) {
-      next(new Error('Unauthorized: missing access token'));
-      return;
-    }
-
-    const decoded = verifyAccessToken(rawAuthToken);
-    if (!decoded || !decoded.tenantId) {
-      next(new Error('Unauthorized: invalid or expired token'));
-      return;
-    }
-
-    socket.data.userId = decoded.sub;
-    socket.data.tenantId = decoded.tenantId;
-    socket.data.role = decoded.role;
-    next();
-  });
+      socket.data.userId = decoded.sub;
+      socket.data.tenantId = decoded.tenantId;
+      socket.data.role = decoded.role;
+      next();
+    });
+  }
 
   io.on('connection', (socket) => {
-    const tenantId = typeof socket.data.tenantId === 'string' ? socket.data.tenantId : '';
+    let tenantId = typeof socket.data.tenantId === 'string' ? socket.data.tenantId : '';
     if (!tenantId) {
-      socket.disconnect(true);
+      const rawAuthToken =
+        typeof socket.handshake.auth?.token === 'string'
+          ? socket.handshake.auth.token
+          : typeof socket.handshake.headers.authorization === 'string' &&
+              socket.handshake.headers.authorization.startsWith('Bearer ')
+            ? socket.handshake.headers.authorization.slice(7).trim()
+            : '';
+      if (rawAuthToken) {
+        const decoded = verifyAccessToken(rawAuthToken);
+        if (decoded?.tenantId) {
+          socket.data.userId = decoded.sub;
+          socket.data.tenantId = decoded.tenantId;
+          socket.data.role = decoded.role;
+          tenantId = decoded.tenantId;
+        }
+      }
+    }
+    if (!tenantId) {
+      if (!isExistingIo) {
+        socket.disconnect(true);
+      }
       return;
     }
     void socket.join(`tenant:${tenantId}`);

@@ -1254,6 +1254,67 @@ export function buildSeedFleetState(tenantId: string): FleetTenantState {
   };
 }
 
+export function buildEmptyFleetState(tenantId: string): FleetTenantState {
+  const nowIso = new Date().toISOString();
+  const entities: FleetEntity[] = [
+    {
+      ...SEED_ENTITIES[0],
+      id: `ent-${tenantId}-main`,
+      code: 'MAIN',
+      name: 'Flotte Principale',
+    },
+  ];
+  const alertRules: FleetAlertRule[] = [
+    {
+      id: 'rule-overspeed-high',
+      name: 'Excès de vitesse (> 110 km/h)',
+      type: 'overspeed',
+      severity: 'high',
+      thresholdLabel: '110 km/h',
+      thresholdValue: 110,
+      channels: ['email'],
+      recipients: [],
+      messageTemplate: 'Vitesse {speed} km/h détectée sur {plate}.',
+      enabled: true,
+    },
+    {
+      id: 'rule-power-cut',
+      name: 'Coupure alimentation traceur',
+      type: 'power_cut',
+      severity: 'critical',
+      thresholdLabel: 'Tension < 9 V',
+      thresholdValue: 9,
+      channels: ['email'],
+      recipients: [],
+      messageTemplate: 'Coupure alimentation sur {plate}.',
+      enabled: true,
+    },
+  ];
+  return {
+    version: 1,
+    entities,
+    vehicles: [],
+    drivers: [],
+    iButtons: [],
+    zones: [],
+    alertRules,
+    alerts: [],
+    reservations: [],
+    missions: [],
+    installations: [],
+    tickets: [],
+    accounts: [],
+    scheduledReports: [],
+    auditLogs: [],
+    lastTickAt: nowIso,
+    contractAvailabilityTargetPct: 99,
+    contractVehicleCapacity: 520,
+    iButtonCatalogCapacity: 3000,
+    simulationEnabled: false,
+    deviceApiKeys: [],
+  };
+}
+
 const EARTH_RADIUS_KM = 6371;
 const MAX_RECORDED_TRACK_POINTS = 360;
 const MAX_ALERTS_STORED = 300;
@@ -1401,7 +1462,7 @@ function hasRecentAlertCooldown(
 export function ingestTelemetryFrame(
   state: FleetTenantState,
   frame: IncomingTelemetryFrame,
-  options?: { actor?: string }
+  options?: { actor?: string; autoCreate?: boolean }
 ): {
   ok: true;
   vehicle: FleetVehicle;
@@ -1422,7 +1483,65 @@ export function ingestTelemetryFrame(
     return { ok: false, error: 'GPS coordinates out of range (-90..90, -180..180).' };
   }
 
-  const vehicle = findVehicleByIdentifiers(state.vehicles, frame);
+  let vehicle = findVehicleByIdentifiers(state.vehicles, frame);
+
+  if (!vehicle && options?.autoCreate) {
+    const nowIso = new Date().toISOString();
+    const rawIdent =
+      frame.plate?.trim() ||
+      frame.trackerSerial?.trim() ||
+      frame.deviceImei?.trim() ||
+      frame.vehicleId?.trim() ||
+      frame.simPhoneNumber?.trim() ||
+      `IMPORT-${String(state.vehicles.length + 1).padStart(3, '0')}`;
+    const plate = rawIdent.toUpperCase().slice(0, 24);
+    const defaultEntityId = state.entities[0]?.id ?? 'ent-main';
+    const created: FleetVehicle = {
+      id:
+        frame.vehicleId?.trim() ||
+        `veh-imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      plate,
+      brand: 'Importé',
+      model: frame.source === 'gps_import' ? 'Trace GPX/CSV' : 'Balise GPS',
+      type: 'fourgon',
+      entityId: defaultEntityId,
+      trackerSerial: frame.trackerSerial?.trim() || `TRK-${plate}`,
+      deviceImei: frame.deviceImei?.trim() || undefined,
+      simIccid: frame.simIccid?.trim() || undefined,
+      simPhoneNumber: frame.simPhoneNumber?.trim() || undefined,
+      simCarrier: 'Orange IoT',
+      simStatus: 'active',
+      hasCanbus: false,
+      driverId: null,
+      iButtonSerial: frame.iButtonSerial?.trim() || null,
+      status: (frame.speedKmh ?? 0) > 2 ? 'moving' : 'stopped',
+      lockStatus: 'unlocked',
+      ignitionOn: (frame.speedKmh ?? 0) > 2,
+      speedKmh: Math.max(0, Math.round(frame.speedKmh ?? 0)),
+      headingDeg: Math.round(frame.headingDeg ?? 0),
+      lat: frame.lat,
+      lng: frame.lng,
+      odometerKm: Math.max(0, Math.round(frame.odometerKm ?? 0)),
+      fuelPct: frame.fuelPct ?? 100,
+      consumptionL100: 6.5,
+      batteryPct: frame.batteryPct ?? 100,
+      insuranceDueDate: nowIso.slice(0, 10),
+      inspectionDueDate: nowIso.slice(0, 10),
+      nextOilChangeKm: Math.max(0, Math.round(frame.odometerKm ?? 0)) + 15000,
+      circulationPermitDueDate: nowIso.slice(0, 10),
+      routeOriginLat: frame.lat,
+      routeOriginLng: frame.lng,
+      routeTargetLat: frame.lat,
+      routeTargetLng: frame.lng,
+      routePhase: 0,
+      lastPingAt: nowIso,
+      lastRealTelemetryAt: nowIso,
+      trackingSource: frame.source,
+      recordedTrack: [],
+    };
+    state.vehicles.unshift(created);
+    vehicle = created;
+  }
 
   if (!vehicle) {
     return { ok: false, error: 'No matching vehicle found (ID, plate, IMEI, tracker, or SIM card).' };

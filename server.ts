@@ -920,7 +920,7 @@ sensorium_system_uptime_seconds ${snapshot.uptimeSeconds}
     }
   });
 
-  attachFleetSocketServer(httpServer);
+  attachFleetSocketServer(io);
   startFleetDatabaseRecorder();
 
   httpServer.listen(PORT, "0.0.0.0", () => {

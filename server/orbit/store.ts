@@ -90,7 +90,7 @@ import type {
 } from '../../src/data/ingestionSchemas';
 import {
   type FleetTenantState,
-  buildSeedFleetState,
+  buildEmptyFleetState,
 } from '../../src/data/geoFlotte';
 
 export interface StoredUser {
@@ -260,12 +260,11 @@ function seedSecurityPolicies(orgs: Organization[]): SecurityPolicy[] {
 function cloneInitialState(): OrchestratorStoreState {
   const organizations = structuredClone(INITIAL_ORGANIZATIONS);
   const workflows = deriveWorkflowMetrics(structuredClone(initialWorkflows), []);
-  const approvals = buildSeedApprovals();
   return {
     groups: structuredClone(initialGroups),
     runHistory: [],
     workflows,
-    approvals,
+    approvals: [],
     tenantWorkspaces: {},
     organizations,
     users: seedUsers(),
@@ -314,18 +313,18 @@ export function getOrInitTenantWorkspace(
   const existing = state.tenantWorkspaces[tenantId];
   if (existing) {
     if (!Array.isArray(existing.claims)) {
-      existing.claims = buildSeedClaims(tenantId);
+      existing.claims = [];
     }
     if (!Array.isArray(existing.inventory)) {
-      existing.inventory = buildSeedInventory(tenantId);
+      existing.inventory = [];
     }
     if (!Array.isArray(existing.inventoryMovements)) {
-      existing.inventoryMovements = buildSeedInventoryMovements(tenantId);
+      existing.inventoryMovements = [];
     }
     existing.cafmSettings = normalizeCafmSettings(existing.cafmSettings);
     existing.inventorySettings = normalizeInventorySettings(existing.inventorySettings);
     if (!existing.fleetState || typeof existing.fleetState !== 'object') {
-      existing.fleetState = buildSeedFleetState(tenantId);
+      existing.fleetState = buildEmptyFleetState(tenantId);
     }
     return existing;
   }
@@ -338,18 +337,19 @@ export function getOrInitTenantWorkspace(
   const rawRuns = useTopLevelSeed ? structuredClone(state.runHistory) : [];
   const rawApprovals = useTopLevelSeed
     ? reconcileWorkspaceApprovals(structuredClone(state.approvals), nowMs).approvals
-    : buildSeedApprovals(nowMs);
+    : [];
 
   const created: TenantWorkspaceState = {
     groups: useTopLevelSeed ? structuredClone(state.groups) : structuredClone(initialGroups),
     runHistory: rawRuns,
     workflows: deriveWorkflowMetrics(rawWorkflows, rawRuns, nowMs),
     approvals: rawApprovals,
-    claims: buildSeedClaims(tenantId, nowMs),
+    claims: [],
     cafmSettings: buildDefaultCafmSettings(new Date(nowMs).toISOString()),
-    inventory: buildSeedInventory(tenantId, nowMs),
-    inventoryMovements: buildSeedInventoryMovements(tenantId, nowMs),
+    inventory: [],
+    inventoryMovements: [],
     inventorySettings: buildDefaultInventorySettings(new Date(nowMs).toISOString()),
+    fleetState: buildEmptyFleetState(tenantId),
   };
   state.tenantWorkspaces[tenantId] = created;
   return created;
@@ -564,19 +564,19 @@ export async function loadStore(): Promise<OrchestratorStoreState> {
               ws.runHistory
             );
             const wsApprovals = reconcileWorkspaceApprovals(
-              Array.isArray(ws.approvals) ? ws.approvals : buildSeedApprovals()
+              Array.isArray(ws.approvals) ? ws.approvals : []
             ).approvals;
             tenantWorkspaces[tid] = {
               groups: ws.groups,
               runHistory: ws.runHistory,
               workflows: wsWorkflows,
               approvals: wsApprovals,
-              claims: Array.isArray(ws.claims) ? ws.claims : buildSeedClaims(tid),
+              claims: Array.isArray(ws.claims) ? ws.claims : [],
               cafmSettings: normalizeCafmSettings(ws.cafmSettings),
-              inventory: Array.isArray(ws.inventory) ? ws.inventory : buildSeedInventory(tid),
+              inventory: Array.isArray(ws.inventory) ? ws.inventory : [],
               inventoryMovements: Array.isArray(ws.inventoryMovements)
                 ? ws.inventoryMovements
-                : buildSeedInventoryMovements(tid),
+                : [],
               inventorySettings: normalizeInventorySettings(ws.inventorySettings),
               serviceRecords: Array.isArray(ws.serviceRecords) ? ws.serviceRecords : [],
               ingestionBatches: Array.isArray(ws.ingestionBatches) ? ws.ingestionBatches : [],
@@ -1205,9 +1205,9 @@ export async function batchDecideApprovalsInStore(
   });
 }
 
-function ensureClaimsArray(workspace: TenantWorkspaceState, tenantId: string): CafmClaim[] {
+function ensureClaimsArray(workspace: TenantWorkspaceState, _tenantId: string): CafmClaim[] {
   if (!Array.isArray(workspace.claims)) {
-    workspace.claims = buildSeedClaims(tenantId);
+    workspace.claims = [];
   }
   return workspace.claims;
 }
@@ -1882,13 +1882,13 @@ export async function resetCafmSettingsInStore(
 
 function ensureInventoryArrays(
   workspace: TenantWorkspaceState,
-  tenantId: string
+  _tenantId: string
 ): { items: InventoryItem[]; movements: InventoryMovement[] } {
   if (!Array.isArray(workspace.inventory)) {
-    workspace.inventory = buildSeedInventory(tenantId);
+    workspace.inventory = [];
   }
   if (!Array.isArray(workspace.inventoryMovements)) {
-    workspace.inventoryMovements = buildSeedInventoryMovements(tenantId);
+    workspace.inventoryMovements = [];
   }
   return {
     items: workspace.inventory,
