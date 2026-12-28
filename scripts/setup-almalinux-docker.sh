@@ -46,9 +46,9 @@ fi
 # 2. Docker & Docker Compose
 # ------------------------------------------------------------------------------
 log "[2/9] Installation de Docker + Docker Compose"
-if ! command -v docker >/dev/null 2>&1; then
+if ! rpm -q docker-ce >/dev/null 2>&1 || ! systemctl list-unit-files docker.service 2>/dev/null | grep -q 'docker\.service'; then
   dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
-  dnf install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  dnf install -y --allowerasing docker-ce docker-ce-cli containerd.io docker-compose-plugin
 fi
 systemctl enable --now docker
 docker --version
@@ -132,17 +132,37 @@ docker compose up -d --build
 docker compose ps
 
 # ------------------------------------------------------------------------------
-# 6. Installation & configuration Nginx (+ SELinux)
+# 6. Installation & configuration Nginx / Apache (+ SELinux)
 # ------------------------------------------------------------------------------
-log "[6/9] Configuration Nginx & SELinux"
-dnf install -y nginx
-systemctl enable --now nginx
-
+log "[6/9] Configuration Reverse Proxy & SELinux"
 if command -v setsebool >/dev/null 2>&1; then
   setsebool -P httpd_can_network_connect 1 || true
 fi
 
-cat > "/etc/nginx/conf.d/${DOMAIN}.conf" <<EOF
+USE_NGINX=true
+if systemctl is-active --quiet httpd 2>/dev/null && ! systemctl is-active --quiet nginx 2>/dev/null; then
+  USE_NGINX=false
+  echo "ℹ️  Apache (httpd / CWP) est actif sur le port 80 — configuration du proxy Apache."
+  APACHE_CONF_DIR="/etc/httpd/conf.d"
+  [[ -d /usr/local/apache/conf.d ]] && APACHE_CONF_DIR="/usr/local/apache/conf.d"
+  cat > "${APACHE_CONF_DIR}/${DOMAIN}.proxy.conf" <<EOF
+<VirtualHost *:80>
+    ServerName ${DOMAIN}
+    ProxyPreserveHost On
+    ProxyRequests Off
+    ProxyPass / http://127.0.0.1:3000/
+    ProxyPassReverse / http://127.0.0.1:3000/
+    RewriteEngine On
+    RewriteCond %{HTTP:Upgrade} websocket [NC]
+    RewriteCond %{HTTP:Connection} upgrade [NC]
+    RewriteRule ^/?(.*) "ws://127.0.0.1:3000/\$1" [P,L]
+</VirtualHost>
+EOF
+  httpd -t && systemctl reload httpd
+else
+  dnf install -y nginx
+  systemctl enable --now nginx
+  cat > "/etc/nginx/conf.d/${DOMAIN}.conf" <<EOF
 server {
     listen 80;
     server_name ${DOMAIN};
@@ -162,22 +182,25 @@ server {
     }
 }
 EOF
-
-nginx -t
-systemctl reload nginx
+  nginx -t && systemctl reload nginx
+fi
 
 # ------------------------------------------------------------------------------
 # 7. Certbot HTTPS (Let's Encrypt)
 # ------------------------------------------------------------------------------
 log "[7/9] Installation de Certbot"
-dnf install -y certbot python3-certbot-nginx
-if [[ -n "$CERTBOT_EMAIL" ]]; then
-  certbot --nginx --non-interactive --agree-tos -m "$CERTBOT_EMAIL" -d "$DOMAIN" --redirect || {
-    echo "⚠️  Certbot a échoué (vérifiez que le DNS A de ${DOMAIN} pointe vers ce serveur)."
-  }
+if [[ "$USE_NGINX" == "true" ]]; then
+  dnf install -y certbot python3-certbot-nginx
+  if [[ -n "$CERTBOT_EMAIL" ]]; then
+    certbot --nginx --non-interactive --agree-tos -m "$CERTBOT_EMAIL" -d "$DOMAIN" --redirect || {
+      echo "⚠️  Certbot a échoué (vérifiez que le DNS A de ${DOMAIN} pointe vers ce serveur)."
+    }
+  else
+    echo "ℹ️  Aucun email Certbot passé : lance ensuite manuellement :"
+    echo "    sudo certbot --nginx -d ${DOMAIN}"
+  fi
 else
-  echo "ℹ️  Aucun email Certbot passé : lance ensuite manuellement :"
-  echo "    sudo certbot --nginx -d ${DOMAIN}"
+  echo "ℹ️  Proxy Apache/CWP configuré : active SSL via CWP AutoSSL pour ${DOMAIN}."
 fi
 
 # ------------------------------------------------------------------------------
