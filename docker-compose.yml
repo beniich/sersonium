@@ -110,7 +110,7 @@ services:
   # 6. MinIO Sovereign S3-Compatible Object Store
   # -------------------------------------------------------------
   minio:
-    image: minio/minio:latest
+    image: pgsty/minio:latest
     container_name: sensorium-minio
     restart: unless-stopped
     ports:
