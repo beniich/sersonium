@@ -129,6 +129,7 @@ fi
 # ------------------------------------------------------------------------------
 log "[5/9] Build & démarrage Docker Compose"
 docker compose up -d --build
+docker compose exec -T sensorium-app npx prisma db push --skip-generate || true
 docker compose ps
 
 # ------------------------------------------------------------------------------
