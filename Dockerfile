@@ -22,6 +22,11 @@ RUN npx prisma generate
 # Copy complete project source
 COPY . .
 
+ARG VITE_GOOGLE_MAPS_API_KEY=""
+ENV VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY
+ARG VITE_PAYPAL_CLIENT_ID="sb"
+ENV VITE_PAYPAL_CLIENT_ID=$VITE_PAYPAL_CLIENT_ID
+
 # Compile Frontend (Vite) and Backend (esbuild / TypeScript)
 RUN npm run build
 
