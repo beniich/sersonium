@@ -159,7 +159,13 @@ if systemctl is-active --quiet httpd 2>/dev/null && ! systemctl is-active --quie
     RewriteRule ^/?(.*) "ws://127.0.0.1:3000/\$1" [P,L]
 </VirtualHost>
 EOF
-  httpd -t && systemctl reload httpd
+  if command -v httpd >/dev/null 2>&1; then
+    httpd -t && systemctl reload httpd
+  elif [[ -x /usr/local/apache/bin/apachectl ]]; then
+    /usr/local/apache/bin/apachectl -t && systemctl reload httpd
+  else
+    systemctl reload httpd
+  fi
 else
   dnf install -y nginx
   systemctl enable --now nginx

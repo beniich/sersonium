@@ -39,7 +39,7 @@ ENV NODE_ENV=production
 ENV PORT=3000
 
 # Install runtime utilities & CA certificates for secure TLS
-RUN apk add --no-cache curl ca-certificates dumb-init
+RUN apk add --no-cache curl ca-certificates dumb-init openssl
 
 # Create non-root user for Zero-Trust container security
 RUN addgroup -S -g 1001 sensorium && \
