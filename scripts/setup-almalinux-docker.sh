@@ -216,14 +216,17 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 8. Service systemd pour démarrage automatique
+# 8. Service systemd (reboot) & Timer auto-déploiement (commit GitHub)
 # ------------------------------------------------------------------------------
-log "[8/9] Création du service systemd sersonium.service"
+log "[8/9] Création des services systemd (reboot + auto-deploy sur commit)"
+chmod +x "${APP_DIR}/scripts/autodeploy.sh" 2>/dev/null || true
+
 cat > /etc/systemd/system/sersonium.service <<EOF
 [Unit]
 Description=Sersonium Application (Docker Compose)
 Requires=docker.service
-After=docker.service
+After=docker.service network-online.target csf.service
+Wants=network-online.target
 
 [Service]
 Type=oneshot
@@ -237,8 +240,34 @@ TimeoutStartSec=0
 WantedBy=multi-user.target
 EOF
 
+cat > /etc/systemd/system/sersonium-autodeploy.service <<EOF
+[Unit]
+Description=Sersonium Auto-Deploy on GitHub Commit
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=${APP_DIR}
+ExecStart=/usr/bin/env bash ${APP_DIR}/scripts/autodeploy.sh
+EOF
+
+cat > /etc/systemd/system/sersonium-autodeploy.timer <<EOF
+[Unit]
+Description=Check origin/main every 2 minutes for new Sersonium commits
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+Unit=sersonium-autodeploy.service
+
+[Install]
+WantedBy=timers.target
+EOF
+
 systemctl daemon-reload
 systemctl enable sersonium.service
+systemctl enable --now sersonium-autodeploy.timer
 
 # ------------------------------------------------------------------------------
 # 9. Vérification finale
