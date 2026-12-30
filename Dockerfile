@@ -8,7 +8,7 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 # Install build dependencies for native bindings if required
-RUN apk add --no-cache python3 make g++
+RUN apk add --no-cache python3 make g++ openssl
 
 # Copy package descriptors first to leverage layer caching
 COPY package*.json ./

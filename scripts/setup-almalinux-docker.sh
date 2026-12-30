@@ -31,6 +31,11 @@ dnf install -y git curl wget nano dnf-plugins-core openssl
 if [[ "$(systemctl is-enabled firewalld 2>/dev/null || true)" == "masked" ]]; then
   echo "ℹ️  firewalld est masqué (CSF/iptables probable) — configuration firewalld ignorée."
   if command -v csf >/dev/null 2>&1; then
+    if grep -q '^DOCKER = "0"' /etc/csf/csf.conf 2>/dev/null; then
+      sed -i 's/^DOCKER = "0"/DOCKER = "1"/' /etc/csf/csf.conf
+      csf -r || true
+      echo "✅ CSF : option DOCKER=\"1\" activée pour autoriser le pont Docker."
+    fi
     echo "ℹ️  CSF détecté : assure-toi que les ports 22, 80, 443 sont ouverts dans /etc/csf/csf.conf (TCP_IN)."
   fi
 else
