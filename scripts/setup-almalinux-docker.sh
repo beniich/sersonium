@@ -16,6 +16,9 @@ CERTBOT_EMAIL="${2:-}"
 APP_DIR="${APP_DIR:-/opt/sersonium}"
 REPO_URL="${REPO_URL:-https://github.com/beniich/sersonium.git}"
 OWNER="${SUDO_USER:-root}"
+OLLAMA_MODEL="${OLLAMA_MODEL:-qwen2.5:7b}"
+SKIP_OLLAMA="${SKIP_OLLAMA:-0}"
+CLOUDFLARE_TUNNEL_TOKEN="${CLOUDFLARE_TUNNEL_TOKEN:-}"
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERREUR: %s\n' "$*" >&2; exit 1; }
@@ -33,10 +36,22 @@ if [[ "$(systemctl is-enabled firewalld 2>/dev/null || true)" == "masked" ]]; th
   if command -v csf >/dev/null 2>&1; then
     if grep -q '^DOCKER = "0"' /etc/csf/csf.conf 2>/dev/null; then
       sed -i 's/^DOCKER = "0"/DOCKER = "1"/' /etc/csf/csf.conf
-      csf -r || true
-      echo "✅ CSF : option DOCKER=\"1\" activée pour autoriser le pont Docker."
+      echo "✅ CSF : option DOCKER=\"1\" activée."
     fi
-    echo "ℹ️  CSF détecté : assure-toi que les ports 22, 80, 443 sont ouverts dans /etc/csf/csf.conf (TCP_IN)."
+    if grep -q '^DOCKER_NETWORK4 = ' /etc/csf/csf.conf 2>/dev/null; then
+      sed -i 's|^DOCKER_NETWORK4 = .*|DOCKER_NETWORK4 = "172.16.0.0/12"|' /etc/csf/csf.conf
+    fi
+    if ! grep -q 'br-+' /etc/csf/csfpost.sh 2>/dev/null; then
+      cat >> /etc/csf/csfpost.sh <<'EOF'
+iptables -I INPUT -i br-+ -j ACCEPT
+iptables -I OUTPUT -o br-+ -j ACCEPT
+iptables -I FORWARD -i br-+ -j ACCEPT
+iptables -I FORWARD -o br-+ -j ACCEPT
+EOF
+      chmod +x /etc/csf/csfpost.sh
+    fi
+    csf -r || true
+    echo "ℹ️  CSF détecté : règles Docker (172.16.0.0/12 + br-+) appliquées."
   fi
 else
   dnf install -y firewalld
@@ -104,8 +119,10 @@ MINIO_ACCESS_KEY=minioadmin
 MINIO_SECRET_KEY=minioadmin_secret_2026
 MINIO_DEFAULT_BUCKET=sensorium-vault
 
-# Clés optionnelles (IA Gemini / PayPal / Google OAuth)
+# IA (Gemini & Ollama local)
 GEMINI_API_KEY=${GEMINI_API_KEY:-}
+OLLAMA_BASE_URL=http://host.docker.internal:11434
+OLLAMA_DEFAULT_MODEL=${OLLAMA_MODEL}
 GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
 GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
 PAYPAL_MODE=${PAYPAL_MODE:-sandbox}
@@ -127,6 +144,27 @@ services:
       - .env
 EOF
   chown "${OWNER}:${OWNER}" "${APP_DIR}/docker-compose.override.yml"
+fi
+
+# ------------------------------------------------------------------------------
+# 4b. Installation & configuration d'Ollama (IA Open-Source locale)
+# ------------------------------------------------------------------------------
+if [[ "$SKIP_OLLAMA" != "1" ]] && [[ -f "${APP_DIR}/scripts/setup-ollama-almalinux.sh" ]]; then
+  log "[4b] Installation / liaison d'Ollama (${OLLAMA_MODEL})"
+  bash "${APP_DIR}/scripts/setup-ollama-almalinux.sh" "$OLLAMA_MODEL" || echo "⚠️  Ollama non configuré (poursuite)."
+fi
+
+# ------------------------------------------------------------------------------
+# 4c. Cloudflare Tunnel (cloudflared)
+# ------------------------------------------------------------------------------
+if ! command -v cloudflared >/dev/null 2>&1; then
+  log "[4c] Installation de cloudflared"
+  curl -fsSL -o /tmp/cloudflared.rpm https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-x86_64.rpm \
+    && rpm -ivh /tmp/cloudflared.rpm && rm -f /tmp/cloudflared.rpm || true
+fi
+if [[ -n "$CLOUDFLARE_TUNNEL_TOKEN" ]] && command -v cloudflared >/dev/null 2>&1; then
+  cloudflared service install "$CLOUDFLARE_TUNNEL_TOKEN" || true
+  systemctl enable --now cloudflared || true
 fi
 
 # ------------------------------------------------------------------------------
