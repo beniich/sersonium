@@ -43,7 +43,8 @@ RUN apk add --no-cache curl ca-certificates dumb-init openssl
 
 # Create non-root user for Zero-Trust container security
 RUN addgroup -S -g 1001 sensorium && \
-    adduser -S -u 1001 -G sensorium sensorium
+    adduser -S -u 1001 -G sensorium sensorium && \
+    mkdir -p /app/data && chown -R sensorium:sensorium /app/data
 
 # Copy node_modules and built bundles
 COPY --from=builder --chown=sensorium:sensorium /app/node_modules ./node_modules
