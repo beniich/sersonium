@@ -125,6 +125,11 @@ export interface FleetTelemetryPoint {
   fuelPct?: number | null;
   gsmSignalPct?: number | null;
   satellites?: number | null;
+  gpsSats?: number | null;
+  glonassSats?: number | null;
+  galileoSats?: number | null;
+  beidouSats?: number | null;
+  constellationMode?: string | null;
   networkType?: string | null;
   ignitionOn: boolean;
   iButtonSerial?: string | null;
@@ -168,6 +173,11 @@ export interface FleetVehicle {
   networkType?: string | null;
   gsmSignalPct?: number | null;
   satellites?: number | null;
+  gpsSats?: number | null;
+  glonassSats?: number | null;
+  galileoSats?: number | null;
+  beidouSats?: number | null;
+  constellationMode?: string | null;
   lastTelemetryNote?: string | null;
   hasCanbus: boolean;
   lat: number;
@@ -1398,6 +1408,11 @@ export interface IncomingTelemetryFrame {
   fuelPct?: number | null;
   gsmSignalPct?: number | null;
   satellites?: number | null;
+  gpsSats?: number | null;
+  glonassSats?: number | null;
+  galileoSats?: number | null;
+  beidouSats?: number | null;
+  constellationMode?: string | null;
   networkType?: string | null;
   ignitionOn?: boolean | null;
   iButtonSerial?: string | null;
@@ -1594,10 +1609,46 @@ export function ingestTelemetryFrame(
     typeof frame.gsmSignalPct === 'number' && Number.isFinite(frame.gsmSignalPct)
       ? Math.max(0, Math.min(100, Math.round(frame.gsmSignalPct)))
       : vehicle.gsmSignalPct ?? null;
+
+  const clampSat = (val: number | null | undefined, fallback: number | null | undefined): number | null =>
+    typeof val === 'number' && Number.isFinite(val)
+      ? Math.max(0, Math.min(64, Math.round(val)))
+      : fallback ?? null;
+
+  const nextGpsSats = clampSat(frame.gpsSats, vehicle.gpsSats);
+  const nextGlonassSats = clampSat(frame.glonassSats, vehicle.glonassSats);
+  const nextGalileoSats = clampSat(frame.galileoSats, vehicle.galileoSats);
+  const nextBeidouSats = clampSat(frame.beidouSats, vehicle.beidouSats);
+
+  const hasConstellationBreakdown =
+    nextGpsSats !== null ||
+    nextGlonassSats !== null ||
+    nextGalileoSats !== null ||
+    nextBeidouSats !== null;
+
+  const computedSumSats = hasConstellationBreakdown
+    ? (nextGpsSats ?? 0) + (nextGlonassSats ?? 0) + (nextGalileoSats ?? 0) + (nextBeidouSats ?? 0)
+    : null;
+
   const nextSatellites =
     typeof frame.satellites === 'number' && Number.isFinite(frame.satellites)
       ? Math.max(0, Math.min(64, Math.round(frame.satellites)))
+      : computedSumSats !== null
+      ? Math.max(0, Math.min(64, computedSumSats))
       : vehicle.satellites ?? null;
+
+  const activeConstellations: string[] = [];
+  if ((nextGpsSats ?? 0) > 0) activeConstellations.push('GPS');
+  if ((nextGlonassSats ?? 0) > 0) activeConstellations.push('GLONASS');
+  if ((nextGalileoSats ?? 0) > 0) activeConstellations.push('GALILEO');
+  if ((nextBeidouSats ?? 0) > 0) activeConstellations.push('BEIDOU');
+
+  const nextConstellationMode =
+    typeof frame.constellationMode === 'string' && frame.constellationMode.trim()
+      ? frame.constellationMode.trim().toUpperCase().slice(0, 48)
+      : activeConstellations.length > 0
+      ? activeConstellations.join('+')
+      : vehicle.constellationMode ?? null;
   const nextNetwork =
     typeof frame.networkType === 'string' && frame.networkType.trim()
       ? frame.networkType.trim().slice(0, 24)
@@ -1639,6 +1690,11 @@ export function ingestTelemetryFrame(
     vehicle.networkType = nextNetwork;
     vehicle.gsmSignalPct = nextGsmSignal;
     vehicle.satellites = nextSatellites;
+    vehicle.gpsSats = nextGpsSats;
+    vehicle.glonassSats = nextGlonassSats;
+    vehicle.galileoSats = nextGalileoSats;
+    vehicle.beidouSats = nextBeidouSats;
+    vehicle.constellationMode = nextConstellationMode;
     if (vehicle.simStatus === 'offline') {
       vehicle.simStatus = 'active';
     }

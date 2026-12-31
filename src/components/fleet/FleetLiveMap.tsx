@@ -918,6 +918,48 @@ export function FleetLiveMap({
                 </span>
               </div>
             )}
+            {(typeof selectedVehicle.gpsSats === 'number' ||
+              typeof selectedVehicle.glonassSats === 'number' ||
+              typeof selectedVehicle.galileoSats === 'number' ||
+              typeof selectedVehicle.beidouSats === 'number' ||
+              selectedVehicle.constellationMode) && (
+              <div className="rounded-lg border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03] p-2 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px]">
+                  <span className="font-semibold text-slate-600 dark:text-slate-300">
+                    Unit Sensors · GNSS
+                  </span>
+                  <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                    {selectedVehicle.constellationMode || 'GPS+GLONASS+GALILEO+BEIDOU'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-1 text-center font-mono text-[10px]">
+                  <div className="rounded bg-white dark:bg-[#1e2023] py-0.5">
+                    <span className="block text-[9px] text-slate-400">GPS</span>
+                    <span className="font-bold text-slate-800 dark:text-white">
+                      {selectedVehicle.gpsSats ?? '—'}
+                    </span>
+                  </div>
+                  <div className="rounded bg-white dark:bg-[#1e2023] py-0.5">
+                    <span className="block text-[9px] text-slate-400">GLONASS</span>
+                    <span className="font-bold text-slate-800 dark:text-white">
+                      {selectedVehicle.glonassSats ?? '—'}
+                    </span>
+                  </div>
+                  <div className="rounded bg-white dark:bg-[#1e2023] py-0.5">
+                    <span className="block text-[9px] text-slate-400">GALILEO</span>
+                    <span className="font-bold text-slate-800 dark:text-white">
+                      {selectedVehicle.galileoSats ?? '—'}
+                    </span>
+                  </div>
+                  <div className="rounded bg-white dark:bg-[#1e2023] py-0.5">
+                    <span className="block text-[9px] text-slate-400">BEIDOU</span>
+                    <span className="font-bold text-slate-800 dark:text-white">
+                      {selectedVehicle.beidouSats ?? '—'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
             {selectedVehicle.lastTelemetryNote && (
               <div className="pt-1 text-[10px] text-slate-500 dark:text-slate-400 italic truncate">
                 Note: {selectedVehicle.lastTelemetryNote}

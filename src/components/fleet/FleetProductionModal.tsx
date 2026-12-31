@@ -857,6 +857,11 @@ export function FleetProductionModal({
                     {typeof hwVehicle.satellites === 'number' && (
                       <span>{hwVehicle.satellites} GNSS sat.</span>
                     )}
+                    {hwVehicle.constellationMode && (
+                      <span className="font-mono text-sky-600 dark:text-sky-400">
+                        {hwVehicle.constellationMode} (GPS:{hwVehicle.gpsSats ?? 0} · GLO:{hwVehicle.glonassSats ?? 0} · GAL:{hwVehicle.galileoSats ?? 0} · BDS:{hwVehicle.beidouSats ?? 0})
+                      </span>
+                    )}
                   </div>
                 )}
               </div>

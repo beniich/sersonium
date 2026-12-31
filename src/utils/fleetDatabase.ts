@@ -41,6 +41,11 @@ export interface FleetDatabaseRecord {
   odometerKm: number;
   gsmSignalPct: number | null;
   satellites: number | null;
+  gpsSats?: number | null;
+  glonassSats?: number | null;
+  galileoSats?: number | null;
+  beidouSats?: number | null;
+  constellationMode?: string | null;
   lockStatus: FleetLockStatus;
 }
 
@@ -175,6 +180,11 @@ export function buildFleetSnapshot(params: {
       odometerKm: Math.round(v.odometerKm ?? 0),
       gsmSignalPct: typeof v.gsmSignalPct === 'number' ? Math.round(v.gsmSignalPct) : null,
       satellites: typeof v.satellites === 'number' ? Math.round(v.satellites) : null,
+      gpsSats: typeof v.gpsSats === 'number' ? Math.round(v.gpsSats) : null,
+      glonassSats: typeof v.glonassSats === 'number' ? Math.round(v.glonassSats) : null,
+      galileoSats: typeof v.galileoSats === 'number' ? Math.round(v.galileoSats) : null,
+      beidouSats: typeof v.beidouSats === 'number' ? Math.round(v.beidouSats) : null,
+      constellationMode: v.constellationMode ?? null,
       lockStatus: v.lockStatus ?? 'unlocked',
     };
   });
@@ -303,6 +313,11 @@ export function buildDatabaseCsv(records: FleetDatabaseRecord[]): string {
     'Odometer (km)',
     'GSM Signal (%)',
     'Satellites',
+    'GPS Sats',
+    'GLONASS Sats',
+    'GALILEO Sats',
+    'BEIDOU Sats',
+    'Constellation Mode',
     'Lock Status',
   ];
 
@@ -331,6 +346,11 @@ export function buildDatabaseCsv(records: FleetDatabaseRecord[]): string {
     r.odometerKm,
     r.gsmSignalPct ?? '',
     r.satellites ?? '',
+    r.gpsSats ?? '',
+    r.glonassSats ?? '',
+    r.galileoSats ?? '',
+    r.beidouSats ?? '',
+    r.constellationMode ?? '',
     r.lockStatus,
   ]);
 

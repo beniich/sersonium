@@ -324,6 +324,45 @@ function normalizeRawTelemetryPayload(
     };
   }
 
+  const attrs =
+    raw.attributes && typeof raw.attributes === 'object' && !Array.isArray(raw.attributes)
+      ? (raw.attributes as Record<string, unknown>)
+      : {};
+
+  const gpsSats = parseOptionalNumber(
+    raw.gpsSats ?? raw.gps_sats ?? raw.satGps ?? attrs.gpsSats ?? attrs.gps_sats ?? attrs.satGps
+  );
+  const glonassSats = parseOptionalNumber(
+    raw.glonassSats ??
+      raw.glonass_sats ??
+      raw.satGlonass ??
+      attrs.glonassSats ??
+      attrs.glonass_sats ??
+      attrs.satGlonass
+  );
+  const galileoSats = parseOptionalNumber(
+    raw.galileoSats ??
+      raw.galileo_sats ??
+      raw.satGalileo ??
+      attrs.galileoSats ??
+      attrs.galileo_sats ??
+      attrs.satGalileo
+  );
+  const beidouSats = parseOptionalNumber(
+    raw.beidouSats ??
+      raw.beidou_sats ??
+      raw.satBeidou ??
+      raw.bdsSats ??
+      attrs.beidouSats ??
+      attrs.beidou_sats ??
+      attrs.satBeidou ??
+      attrs.bdsSats
+  );
+  const constellationMode = cleanText(
+    raw.constellationMode ?? raw.gnssMode ?? raw.gnss ?? attrs.constellationMode ?? attrs.gnssMode,
+    48
+  );
+
   const networkType = cleanText(raw.networkType ?? raw.network ?? raw.connectionType, 24);
   const note = cleanText(raw.note ?? raw.message ?? raw.comment, 180);
 
@@ -337,21 +376,29 @@ function normalizeRawTelemetryPayload(
     lat,
     lng,
     speedKmh,
-    headingDeg: parseOptionalNumber(raw.headingDeg ?? raw.heading ?? raw.bearing),
-    accuracyM: parseOptionalNumber(raw.accuracyM ?? raw.accuracy ?? raw.hdop),
-    batteryPct: parseOptionalNumber(raw.batteryPct ?? raw.batt ?? raw.battery),
-    fuelPct: parseOptionalNumber(raw.fuelPct ?? raw.fuel),
-    gsmSignalPct: parseOptionalNumber(raw.gsmSignalPct ?? raw.gsm ?? raw.rssi ?? raw.signal),
-    satellites: parseOptionalNumber(raw.satellites ?? raw.sats ?? raw.sat),
+    headingDeg: parseOptionalNumber(raw.headingDeg ?? raw.heading ?? raw.bearing ?? raw.course),
+    accuracyM: parseOptionalNumber(raw.accuracyM ?? raw.accuracy ?? raw.hdop ?? attrs.hdop),
+    batteryPct: parseOptionalNumber(raw.batteryPct ?? raw.batt ?? raw.battery ?? attrs.batteryLevel),
+    fuelPct: parseOptionalNumber(raw.fuelPct ?? raw.fuel ?? attrs.fuel),
+    gsmSignalPct: parseOptionalNumber(raw.gsmSignalPct ?? raw.gsm ?? raw.rssi ?? raw.signal ?? attrs.rssi),
+    satellites: parseOptionalNumber(raw.satellites ?? raw.sats ?? raw.sat ?? attrs.sat),
+    gpsSats,
+    glonassSats,
+    galileoSats,
+    beidouSats,
+    constellationMode: constellationMode || undefined,
     networkType: networkType || undefined,
-    ignitionOn: parseOptionalBool(raw.ignitionOn ?? raw.ignition),
+    ignitionOn: parseOptionalBool(raw.ignitionOn ?? raw.ignition ?? attrs.ignition),
     iButtonSerial:
       raw.iButtonSerial === null || raw.ibutton === null
         ? null
-        : cleanText(raw.iButtonSerial ?? raw.ibutton ?? raw.driverTag, 32) || undefined,
-    odometerKm: parseOptionalNumber(raw.odometerKm ?? raw.odometer),
+        : cleanText(
+            raw.iButtonSerial ?? raw.ibutton ?? raw.driverTag ?? attrs.driverUniqueId,
+            32
+          ) || undefined,
+    odometerKm: parseOptionalNumber(raw.odometerKm ?? raw.odometer ?? attrs.odometer),
     note: note || undefined,
-    timestamp: parseTimestampValue(raw.timestamp ?? raw.ts),
+    timestamp: parseTimestampValue(raw.timestamp ?? raw.ts ?? raw.fixTime ?? raw.deviceTime),
     source,
   };
 }
@@ -564,6 +611,101 @@ const handleOsmAndIngest = asyncHandler(async (req, res) => {
 
 fleetRouter.get('/ingest/osmand', fleetIngestRateLimit, handleOsmAndIngest);
 fleetRouter.post('/ingest/osmand', fleetIngestRateLimit, handleOsmAndIngest);
+
+// Traccar Server Forwarding Webhook (JSON { device, position } or flat payload)
+fleetRouter.post(
+  '/ingest/traccar',
+  fleetIngestRateLimit,
+  asyncHandler(async (req, res) => {
+    const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const headerKey =
+      typeof req.headers['x-fleet-api-key'] === 'string' ? req.headers['x-fleet-api-key'].trim() : '';
+    const queryToken = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+    const rawKey = bearer || headerKey || queryToken;
+    if (!rawKey) {
+      res.status(401).json({ error: 'Traccar device API key required.' });
+      return;
+    }
+
+    const auth = await authenticateFleetDeviceKey(rawKey);
+    if (!auth.ok) {
+      const failure = auth as { ok: false; statusCode: number; error: string };
+      res.status(failure.statusCode).json({ error: failure.error });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const deviceObj =
+      body.device && typeof body.device === 'object' && !Array.isArray(body.device)
+        ? (body.device as Record<string, unknown>)
+        : {};
+    const posObj =
+      body.position && typeof body.position === 'object' && !Array.isArray(body.position)
+        ? (body.position as Record<string, unknown>)
+        : body;
+
+    const mergedRaw: Record<string, unknown> = {
+      ...posObj,
+      trackerSerial: posObj.trackerSerial ?? deviceObj.uniqueId ?? body.uniqueId ?? body.deviceId ?? body.id,
+      deviceImei: posObj.deviceImei ?? deviceObj.uniqueId ?? body.imei,
+      plate: posObj.plate ?? deviceObj.name ?? body.plate,
+      speedUnit: posObj.speedUnit ?? (body.position ? 'knots' : undefined),
+    };
+
+    const parsed = normalizeRawTelemetryPayload(mergedRaw, 'gps_hardware');
+    if ('error' in parsed) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+
+    const outcome = await withStoreTransaction((state) => {
+      const ws = getOrInitTenantWorkspace(state, auth.tenantId);
+      const fleet = ensureFleet(ws, auth.tenantId);
+      const candidate = findVehicleByIdentifiers(fleet.vehicles, parsed);
+      if (candidate && !isVehicleAllowedByDeviceKey(auth.key, candidate)) {
+        return { status: 403 as const, error: `Key not authorized for vehicle ${candidate.plate}.` };
+      }
+      const ingested = ingestTelemetryFrame(fleet, parsed, {
+        actor: `Traccar · ${auth.key.label}`,
+        autoCreate: true,
+      });
+      if (!ingested.ok) {
+        const failure = ingested as { ok: false; error: string };
+        return { status: 404 as const, error: failure.error };
+      }
+      const keyRec = (fleet.deviceApiKeys ?? []).find((k) => k.id === auth.key.id);
+      if (keyRec) {
+        keyRec.lastUsedAt = new Date().toISOString();
+        keyRec.requestCount = (keyRec.requestCount ?? 0) + 1;
+      }
+      return {
+        status: 200 as const,
+        vehicle: ingested.vehicle,
+        generatedAlerts: ingested.generatedAlerts,
+        lastTickAt: fleet.lastTickAt,
+      };
+    });
+
+    if (outcome.status !== 200) {
+      res.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
+
+    emitFleetTelemetry(auth.tenantId, {
+      vehicles: [outcome.vehicle],
+      generatedAlerts: outcome.generatedAlerts,
+      lastTickAt: outcome.lastTickAt,
+      source: 'gps_hardware',
+    });
+
+    res.json({
+      ok: true,
+      vehicle: outcome.vehicle,
+      generatedAlerts: outcome.generatedAlerts,
+    });
+  })
+);
 
 // SMS / SIM Gateway Ingestion Webhook (extracts coordinates from phone SMS or SIM tracker text)
 fleetRouter.post(
