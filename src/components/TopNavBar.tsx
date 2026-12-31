@@ -28,6 +28,7 @@ import {
   Smartphone,
   UploadCloud,
   Navigation,
+  Shield,
 } from 'lucide-react';
 import type { OrgMember, Organization } from '../data/organizations';
 import {
@@ -197,6 +198,7 @@ export function TopNavBar({
               <div className="mt-1 space-y-0.5">
                 {[
                   { id: 'overview' as WorkspaceView, label: 'Overview', meta: isWorkspaceUnlocked ? 'Dashboard' : 'Locked', icon: LayoutGrid },
+                  { id: 'erp' as WorkspaceView, label: 'ERP Global', meta: isWorkspaceUnlocked ? 'UEM · WAF · S3 · Infra' : 'Locked', icon: Shield },
                   { id: 'orbit' as WorkspaceView, label: 'Agent Orbit', meta: isWorkspaceUnlocked ? `${totalAgents} agents` : 'Locked', icon: Bot },
                   { id: 'services' as WorkspaceView, label: 'Services & Categories', meta: isWorkspaceUnlocked ? `${totalServices} APIs` : 'Locked', icon: Layers },
                   { id: 'claims' as WorkspaceView, label: 'CAFM Claims', meta: isWorkspaceUnlocked ? `${openClaimsCount} open` : 'Locked', icon: ClipboardList },
@@ -601,6 +603,21 @@ export function TopNavBar({
             </span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={() => onNavigateView('erp')}
+          title="Basculer vers l'ERP Global SENSORIUM (UEM, WAF, S3, Infra)"
+          data-testid="topbar-erp-button"
+          className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-1 rounded-full text-[11px] font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
+            activeView === 'erp'
+              ? 'bg-[#EA580C] text-white shadow-xs'
+              : 'bg-[#111317] dark:bg-white text-white dark:text-[#111317] hover:opacity-90'
+          }`}
+        >
+          <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+          <span>Vue ERP</span>
+        </button>
 
         {authHeader.showSignUp && (
           <button

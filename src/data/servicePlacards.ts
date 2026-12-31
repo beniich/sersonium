@@ -1,7 +1,7 @@
 import { SENSORIUM_RUBRIQUES, SENSORIUM_TOTAL_SERVICES } from './sensoriumCatalog';
 import type { SensoriumRubrique, WorkspaceView } from '../types/agent';
 
-export type ServicePlacardViewKey = WorkspaceView | 'access-gate';
+export type ServicePlacardViewKey = Exclude<WorkspaceView, 'erp'> | 'access-gate';
 
 export type ServicePlacardActionId =
   | 'new-workflow'
@@ -525,6 +525,9 @@ export function resolvePlacardViewKey(
       return activeView;
     }
     return 'access-gate';
+  }
+  if (activeView === 'erp') {
+    return 'overview';
   }
   return activeView;
 }

@@ -39,6 +39,7 @@ import {
   UploadCloud,
   Snowflake,
   Navigation,
+  Shield,
 } from 'lucide-react';
 import {
   SENSORIUM_RUBRIQUES,
@@ -104,6 +105,8 @@ import { FleetMobileBeacon } from './components/fleet/FleetMobileBeacon';
 import { IceOrbitView } from './components/IceOrbitView';
 import { useOfflineSync } from './utils/useOfflineSync';
 import type { OfflineQueueItem } from './utils/offlineIngestQueue';
+
+const LazyErpShell = React.lazy(() => import('./erp/ErpShell'));
 import { ServicePlacard } from './components/ServicePlacard';
 import { ServiceDiagramModal } from './components/ServiceDiagramModal';
 import {
@@ -180,6 +183,7 @@ const VIEW_LABELS: Record<WorkspaceView, { crumb: string; title: string }> = {
   field: { crumb: 'FIELD · MOBILE & OFFLINE', title: 'Field Mode' },
   fleet: { crumb: 'GEOFLEET · FLEET & GPS', title: 'GeoFleet' },
   ingest: { crumb: 'INGESTION · 128 SERVICES', title: 'Import & Data' },
+  erp: { crumb: 'ERP GLOBAL · UEM · WAF · S3', title: 'SENSORIUM ERP Global' },
 };
 
 export default function App() {
@@ -1968,6 +1972,23 @@ function WorkspaceApp() {
 
             <button
               type="button"
+              onClick={() => handleNavigateView('erp')}
+              data-testid="sidebar-erp-button"
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                activeView === 'erp'
+                  ? 'bg-white dark:bg-[#282a2d] text-[#111317] dark:text-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-none border border-black/[0.04] dark:border-white/[0.08]'
+                  : 'text-[#8E929C] hover:text-[#111317] dark:hover:text-[#e2e2e6] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Shield className="w-4 h-4 text-[#EA580C]" />
+                <span>ERP Global</span>
+              </span>
+              <span className="text-[10px] text-[#8E929C] font-mono">UEM/S3</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => handleNavigateView('workflows')}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
                 activeView === 'workflows'
@@ -3533,6 +3554,18 @@ function WorkspaceApp() {
                     }}
                     onNotify={(tone, message) => setActionBanner({ tone, message })}
                   />
+                )}
+
+                {activeView === 'erp' && (
+                  <React.Suspense
+                    fallback={
+                      <div className="p-10 text-center text-xs text-slate-500">
+                        Chargement de SENSORIUM ERP Global…
+                      </div>
+                    }
+                  >
+                    <LazyErpShell onBackToOrbit={() => handleNavigateView('overview')} />
+                  </React.Suspense>
                 )}
 
                 {activeView === 'inventory-settings' && (

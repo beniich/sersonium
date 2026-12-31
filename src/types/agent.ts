@@ -216,7 +216,8 @@ export type WorkspaceView =
   | 'inventory-settings'
   | 'ingest'
   | 'field'
-  | 'fleet';
+  | 'fleet'
+  | 'erp';
 
 export type SensoriumRubriqueIconKey =
   | 'globe'
