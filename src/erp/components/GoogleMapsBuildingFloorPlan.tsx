@@ -157,7 +157,7 @@ const FACILITY_ASSETS: MachineAsset[] = [
 
 export default function GoogleMapsBuildingFloorPlan({ state, isDark = true }: GoogleMapsBuildingFloorPlanProps) {
   const { language } = useLanguage();
-  const rawKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "AIzaSyA_S4Alz8RAIu2if6izrgyJOPunDCeNmDY").trim();
+  const rawKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "").trim();
   const isKeyProvided = Boolean(rawKey && rawKey.length > 15);
 
   const [mapMode, setMapMode] = useState<"map" | "floorplan">("map");

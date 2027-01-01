@@ -120,7 +120,7 @@ export default function GeoAssetHeatMap({
   onCreateWorkOrderForNode
 }: GeoAssetHeatMapProps) {
   // Provisioned Google Maps API Key
-  const rawKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "AIzaSyA_S4Alz8RAIu2if6izrgyJOPunDCeNmDY").trim();
+  const rawKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "").trim();
   const isKeyProvided = Boolean(rawKey && rawKey.length > 15);
 
   const [mapMode, setMapMode] = useState<"google" | "vector">("google");
