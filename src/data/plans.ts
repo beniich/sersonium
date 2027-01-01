@@ -26,10 +26,10 @@ export const PLAN_BY_CODE: Record<PlanCode, PlanDefinition> = {
     priceYearlyEur: 0,
     priceMonthly: 0,
     priceAnnual: 0,
-    quotaLimit: 10_000,
+    quotaLimit: 15,
     maxUsers: 2,
-    description: 'Essential access for exploring 36 AI agents and basic workflows.',
-    features: ['36 AI Agents Orbit', '10,000 monthly quota', 'Up to 2 team members'],
+    description: 'Discovery access to 36 AI agents with a 15-execution monthly quota.',
+    features: ['36 AI Agents Orbit', '15 AI runs / month', 'Up to 2 team members'],
   },
   FREE_MONTHLY: {
     code: 'FREE_MONTHLY',

@@ -132,7 +132,7 @@ bridgeRouter.post(
       org.subscriptionStatus = 'trialing';
       org.passDaysLeft = 10;
       org.passHoursLeft = 0;
-      org.quotaLimit = Math.max(org.quotaLimit, PLAN_BY_CODE.PRO.quotaLimit);
+      org.quotaLimit = Math.max(org.quotaLimit, 25);
 
       recordAuditLog(state, {
         tenantId,
@@ -236,7 +236,7 @@ bridgeRouter.post(
       org.trialEndsAt = endsAt;
       org.passDaysLeft = 0;
       org.passHoursLeft = 24;
-      org.quotaLimit = Math.max(org.quotaLimit, PLAN_BY_CODE.PASS.quotaLimit);
+      org.quotaLimit = Math.max(org.quotaLimit, 20);
 
       recordAuditLog(state, {
         tenantId,

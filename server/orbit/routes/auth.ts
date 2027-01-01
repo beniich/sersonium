@@ -390,14 +390,15 @@ authRouter.post(
       const nowIso = new Date(nowMs).toISOString();
       const endsAt = new Date(nowMs + 10 * 24 * 60 * 60 * 1000).toISOString();
 
+      const DEMO_QUOTA_LIMIT = 10;
       let org = state.organizations.find((o) => o.id === 'org-demo-sandbox');
       if (!org) {
         org = {
           id: 'org-demo-sandbox',
           name: 'SENSORIUM Demo Workspace',
           initials: 'SD',
-          plan: planCodeToOrgPlanLabel('ENTERPRISE'),
-          planCode: 'ENTERPRISE',
+          plan: planCodeToOrgPlanLabel('PASS'),
+          planCode: 'PASS',
           subscriptionStatus: 'trialing',
           subscriptionCycle: 'monthly',
           trialType: 'discovery_10d',
@@ -405,7 +406,7 @@ authRouter.post(
           trialEndsAt: endsAt,
           membersCount: 1,
           quotaUsed: 0,
-          quotaLimit: PLAN_BY_CODE.ENTERPRISE.quotaLimit,
+          quotaLimit: DEMO_QUOTA_LIMIT,
           passDaysLeft: 10,
           passHoursLeft: 0,
           accentTone: 'neutral',
@@ -419,14 +420,14 @@ authRouter.post(
           updatedAt: nowIso,
         });
       } else {
-        org.planCode = 'ENTERPRISE';
-        org.plan = planCodeToOrgPlanLabel('ENTERPRISE');
+        org.planCode = 'PASS';
+        org.plan = planCodeToOrgPlanLabel('PASS');
         org.subscriptionStatus = 'trialing';
         org.trialType = 'discovery_10d';
         org.trialEndsAt = endsAt;
         org.passDaysLeft = 10;
         org.passHoursLeft = 0;
-        org.quotaLimit = Math.max(org.quotaLimit, PLAN_BY_CODE.ENTERPRISE.quotaLimit);
+        org.quotaLimit = DEMO_QUOTA_LIMIT;
       }
 
       const demoEmail = 'demo-operator@demo.sensorium.local';

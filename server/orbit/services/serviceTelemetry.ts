@@ -1,4 +1,4 @@
-﻿import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 import { SENSORIUM_RUBRIQUES } from '../../../src/data/sensoriumCatalog';
 import type { Agent, Group, RunRecord, WorkflowItem } from '../../../src/types/agent';
 import {
@@ -26,7 +26,11 @@ function isConfiguredApiKey(key: string | undefined): key is string {
 }
 
 export function isAiConfigured(): boolean {
-  return isConfiguredApiKey(process.env.GEMINI_API_KEY);
+  return (
+    isConfiguredApiKey(process.env.GEMINI_API_KEY) ||
+    Boolean((process.env.OLLAMA_BASE_URL || '').trim()) ||
+    Boolean((process.env.OPENAI_COMPAT_BASE_URL || '').trim())
+  );
 }
 
 export interface TelemetryProbeContext {

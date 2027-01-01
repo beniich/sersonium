@@ -989,7 +989,14 @@ export async function runAgentWithProvider(params: {
   conversationHistory?: Array<{ role: 'user' | 'agent'; content: string }>;
   existingArtifacts?: StudioArtifactDocument[];
 }): Promise<AgentExecutionOutput> {
-  const provider = params.agent.provider ?? 'gemini';
+  let provider = params.agent.provider ?? 'gemini';
+  if (provider === 'gemini' && !isConfiguredApiKey(process.env.GEMINI_API_KEY)) {
+    if ((process.env.OLLAMA_BASE_URL || '').trim()) {
+      provider = 'ollama';
+    } else if ((process.env.OPENAI_COMPAT_BASE_URL || '').trim()) {
+      provider = 'openai-compatible';
+    }
+  }
   if (provider === 'ollama' || provider === 'openai-compatible') {
     return runAgentWithOpenSource({
       agent: params.agent,
