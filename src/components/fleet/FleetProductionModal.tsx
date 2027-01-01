@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import {
   Check,
@@ -95,6 +96,18 @@ export function FleetProductionModal({
 
   const [activeSection, setActiveSection] = useState<FleetProductionSection>(initialSection);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   // Device key & QR pairing state
   const [keyLabel, setKeyLabel] = useState('');
@@ -518,10 +531,13 @@ export function FleetProductionModal({
     }
   };
 
-  return (
+  const modalContent = (
     <div
       data-testid="geoflotte-production-modal"
-      className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-5"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-5"
     >
       <div className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#16181d] shadow-2xl overflow-hidden">
         {/* Header */}
@@ -1170,17 +1186,30 @@ export function FleetProductionModal({
 
                 <label className="block space-y-1">
                   <span className="text-[11px] font-medium text-slate-500">Vehicle / SIM Card</span>
-                  <select
-                    value={manualVehicleId}
-                    onChange={(e) => setManualVehicleId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1e2023] px-3 py-2 text-xs"
-                  >
-                    {fleet.vehicles.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.plate} — {v.simPhoneNumber || v.trackerSerial}
-                      </option>
-                    ))}
-                  </select>
+                  {fleet.vehicles.length === 0 ? (
+                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300 flex items-center justify-between gap-2">
+                      <span>No vehicles yet. Create or import a vehicle first.</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection('vehicles')}
+                        className="underline font-semibold cursor-pointer"
+                      >
+                        New vehicle
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      value={manualVehicleId}
+                      onChange={(e) => setManualVehicleId(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1e2023] px-3 py-2 text-xs"
+                    >
+                      {fleet.vehicles.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.plate} — {v.simPhoneNumber || v.trackerSerial}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </label>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -1506,4 +1535,6 @@ export function FleetProductionModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

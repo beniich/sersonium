@@ -1381,7 +1381,7 @@ function WorkspaceApp() {
     }
     if (sub.serviceId) {
       if (!isWorkspaceUnlocked) {
-        setAuthPromptReason('Connectez-vous ou activez un pass pour inspecter ce service.');
+        setAuthPromptReason('Sign in or activate a pass to inspect this service.');
         setTopBarModal(authSession.user ? 'subscription' : 'signup');
         return;
       }
@@ -1397,7 +1397,7 @@ function WorkspaceApp() {
     }
     if (sub.rubriqueId) {
       if (!isWorkspaceUnlocked) {
-        setAuthPromptReason('Connectez-vous ou activez un pass pour inspecter ce service.');
+        setAuthPromptReason('Sign in or activate a pass to inspect this service.');
         setTopBarModal(authSession.user ? 'subscription' : 'signup');
         return;
       }
@@ -2843,7 +2843,7 @@ function WorkspaceApp() {
               <>
                 <div className="flex items-center justify-between gap-2 pt-0.5">
                   <div className="text-[10px] tracking-widest font-semibold uppercase text-[#8E929C]">
-                    SENSORIUM / {activeView === 'vitrine' ? 'SITE VITRINE' : activeView === 'calculator' ? 'CALCULATEUR DE QUOTAS' : 'ACCESS GATE'}
+                    SENSORIUM / {activeView === 'vitrine' ? 'SHOWCASE' : activeView === 'calculator' ? 'QUOTA CALCULATOR' : 'ACCESS GATE'}
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -3527,7 +3527,7 @@ function WorkspaceApp() {
                   <GeoFlotteView
                     isDark={isDark}
                     isWorkspaceAdmin={
-                      authSession.user?.role === 'Owner' || authSession.user?.role === 'Admin'
+                      ['owner', 'admin'].includes((authSession.user?.role ?? '').toLowerCase())
                     }
                     onNotify={(tone, message) => setActionBanner({ tone, message })}
                   />

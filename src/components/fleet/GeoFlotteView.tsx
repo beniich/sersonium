@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { io, type Socket } from 'socket.io-client';
 import {
   BarChart3,
@@ -1367,11 +1368,13 @@ export function GeoFlotteView({
       )}
 
       {/* Safe Remote Restart-Inhibitor Modal */}
-      {lockModalVehicle && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-          data-testid="geoflotte-lock-modal"
-        >
+      {lockModalVehicle &&
+        (typeof document !== 'undefined'
+          ? createPortal(
+              <div
+                className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+                data-testid="geoflotte-lock-modal"
+              >
           <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#16181d] shadow-2xl p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -1479,7 +1482,10 @@ export function GeoFlotteView({
             </form>
           </div>
         </div>
-      )}
+      ,
+              document.body
+            )
+          : null)}
     </div>
   );
 }
