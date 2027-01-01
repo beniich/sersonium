@@ -247,9 +247,9 @@ export function WorkspaceAccessGate({
     try {
       const res = await bridgeApi.activateFreeMonthly();
       onSyncOrganization(res.organization);
-      onNotify('success', 'Free 1 Mois (sans quota IA) activé. Espace de travail déverrouillé.');
+      onNotify('success', 'Free 1 Month (without AI quota) activated. Workspace unlocked.');
     } catch (err) {
-      setSubError(err instanceof Error ? err.message : 'Impossible d’activer Free 1 Mois.');
+      setSubError(err instanceof Error ? err.message : 'Unable to activate Free 1 Month.');
     } finally {
       setSubBusy(false);
     }
@@ -560,7 +560,7 @@ export function WorkspaceAccessGate({
                   className="w-full py-2 rounded-xl border border-amber-300/70 dark:border-amber-400/30 bg-amber-50/70 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200 text-xs font-semibold hover:bg-amber-100/70 dark:hover:bg-amber-500/20 disabled:opacity-50 transition flex items-center justify-center gap-1.5"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Accès Démo Instantané (Pass 10 jours)</span>
+                  <span>Instant Demo Access (10-Day Pass)</span>
                 </button>
               </form>
               </div>
@@ -740,7 +740,7 @@ export function WorkspaceAccessGate({
                         }
                         className="w-full py-1.5 px-2.5 rounded-lg bg-[#141518] dark:bg-white text-white dark:text-[#111317] text-[11px] font-semibold hover:opacity-90 disabled:opacity-50"
                       >
-                        {tier.code === 'FREE_MONTHLY' ? 'Activer 1 Mois (0 €)' : 'Activate Free'}
+                        {tier.code === 'FREE_MONTHLY' ? 'Activate 1 Month (€0)' : 'Activate Free'}
                       </button>
                     ) : (
                       <button

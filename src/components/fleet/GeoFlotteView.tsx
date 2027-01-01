@@ -81,7 +81,7 @@ interface GeoFlotteViewProps {
 
 const TABS: Array<{ id: FleetTabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'live', label: 'Live Map', icon: Navigation },
-  { id: 'nav-pro', label: 'Navigation Pro & Cartes', icon: Compass },
+  { id: 'nav-pro', label: 'Navigation Pro & Maps', icon: Compass },
   { id: 'solutions', label: 'Solutions', icon: LayoutGrid },
   { id: 'history', label: 'History', icon: History },
   { id: 'database', label: 'Database (2 min)', icon: Database },

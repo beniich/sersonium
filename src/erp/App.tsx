@@ -325,8 +325,7 @@ export default function App({ onBackToOrbit }: { onBackToOrbit?: () => void } = 
       try {
         const stored = localStorage.getItem("sensorium_language") || localStorage.getItem("cafm_language");
         if (stored) return stored as Language;
-        const navLang = navigator.language.slice(0, 2);
-        const defaultLang: Language = navLang === "fr" ? "fr" : "en";
+        const defaultLang: Language = "en";
         localStorage.setItem("sensorium_language", defaultLang);
         localStorage.setItem("cafm_language", defaultLang);
         return defaultLang;

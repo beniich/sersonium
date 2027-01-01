@@ -15,7 +15,7 @@ export default function AgentOrbit({ onNavigateToERP }: AgentOrbitStubProps) {
         onClick={onNavigateToERP}
         className="px-4 py-2 rounded-xl bg-[#EA580C] text-white text-xs font-semibold cursor-pointer"
       >
-        Ouvrir ERP Global
+        Open Global ERP
       </button>
     </div>
   );

@@ -33,8 +33,8 @@ export const PLAN_BY_CODE: Record<PlanCode, PlanDefinition> = {
   },
   FREE_MONTHLY: {
     code: 'FREE_MONTHLY',
-    name: 'Free 1 Mois (Sans IA)',
-    displayName: 'Free 1 Mois (Sans Quota IA)',
+    name: 'Free 1 Month (No AI)',
+    displayName: 'Free 1 Month (No AI Quota)',
     tierRank: 0,
     priceMonthlyEur: 0,
     priceYearlyEur: 0,
@@ -42,8 +42,8 @@ export const PLAN_BY_CODE: Record<PlanCode, PlanDefinition> = {
     priceAnnual: 0,
     quotaLimit: 0,
     maxUsers: 2,
-    description: 'Accès Cockpit ERP & CAFM pendant 1 mois (30 jours) sans quota IA.',
-    features: ['Accès Cockpit 30 jours', 'Catalogue 128 services', '0 jeton IA'],
+    description: 'Access ERP & CAFM Cockpit for 1 month (30 days) with no AI quota.',
+    features: ['30-day Cockpit access', '128 Services catalog', '0 AI tokens'],
   },
   PASS: {
     code: 'PASS',

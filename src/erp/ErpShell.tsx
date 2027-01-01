@@ -22,7 +22,7 @@ export function ErpShell({ onBackToOrbit }: ErpShellProps) {
           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold transition cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Retour Cockpit Orbit</span>
+          <span>Back to Orbit Cockpit</span>
         </button>
       </div>
       <MemoryRouter initialEntries={['/overview']}>

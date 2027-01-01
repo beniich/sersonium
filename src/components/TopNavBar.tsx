@@ -607,7 +607,7 @@ export function TopNavBar({
         <button
           type="button"
           onClick={() => onNavigateView('erp')}
-          title="Basculer vers l'ERP Global SENSORIUM (UEM, WAF, S3, Infra)"
+          title="Switch to SENSORIUM Global ERP (UEM, WAF, S3, Infra)"
           data-testid="topbar-erp-button"
           className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-1 rounded-full text-[11px] font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
             activeView === 'erp'
@@ -616,7 +616,7 @@ export function TopNavBar({
           }`}
         >
           <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-          <span>Vue ERP</span>
+          <span>ERP View</span>
         </button>
 
         {authHeader.showSignUp && (

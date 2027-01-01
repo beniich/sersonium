@@ -756,7 +756,7 @@ function WorkspaceApp() {
     setAuthPromptReason(null);
     setActionBanner({
       tone: 'success',
-      message: `Session Démo activée (${res.organization.name}) · Pass 10 jours déverrouillé.`,
+      message: `Demo session activated (${res.organization.name}) · 10-Day Pass unlocked.`,
     });
   };
 
@@ -1410,7 +1410,7 @@ function WorkspaceApp() {
         sub.targetView !== 'vitrine' &&
         sub.targetView !== 'calculator'
       ) {
-        setAuthPromptReason('Connectez-vous ou activez un pass pour accéder à ce module.');
+        setAuthPromptReason('Sign in or activate a pass to access this module.');
         setTopBarModal(authSession.user ? 'subscription' : 'signup');
         return;
       }
@@ -3560,7 +3560,7 @@ function WorkspaceApp() {
                   <React.Suspense
                     fallback={
                       <div className="p-10 text-center text-xs text-slate-500">
-                        Chargement de SENSORIUM ERP Global…
+                        Loading SENSORIUM Global ERP…
                       </div>
                     }
                   >

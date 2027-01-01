@@ -6,12 +6,9 @@ import {
   CheckCircle2,
   Cloud,
   CloudRain,
-  Compass,
   Download,
   Gauge,
   Globe,
-  Layers,
-  MapPin,
   MoonStar,
   Mountain,
   Navigation,
@@ -59,21 +56,21 @@ const CATEGORY_ICON: Record<NavProCategoryId, React.ComponentType<{ className?: 
 };
 
 const ROUTE_COLORING_LABELS: Array<{ id: RouteColoringMode; label: string; swatch: string }> = [
-  { id: 'pente', label: 'Pente (%)', swatch: 'from-emerald-500 via-amber-500 to-rose-600' },
-  { id: 'type_route', label: 'Type de route', swatch: 'from-sky-500 via-indigo-500 to-slate-600' },
+  { id: 'pente', label: 'Slope (%)', swatch: 'from-emerald-500 via-amber-500 to-rose-600' },
+  { id: 'type_route', label: 'Road Type', swatch: 'from-sky-500 via-indigo-500 to-slate-600' },
   { id: 'surface', label: 'Surface', swatch: 'from-stone-400 via-amber-600 to-emerald-600' },
-  { id: 'douceur', label: 'Douceur', swatch: 'from-teal-400 via-cyan-500 to-blue-600' },
-  { id: 'fermete', label: 'Fermeté', swatch: 'from-lime-500 via-yellow-500 to-orange-600' },
+  { id: 'douceur', label: 'Smoothness', swatch: 'from-teal-400 via-cyan-500 to-blue-600' },
+  { id: 'fermete', label: 'Firmness', swatch: 'from-lime-500 via-yellow-500 to-orange-600' },
 ];
 
 const TRACE_3D_LABELS: Array<{ id: Trace3dMetric; label: string }> = [
   { id: 'altitude', label: 'Altitude (m)' },
-  { id: 'vitesse', label: 'Vitesse (km/h)' },
-  { id: 'hauteur_fixe', label: 'Hauteur fixe' },
-  { id: 'frequence_cardiaque', label: 'Fréquence cardiaque (bpm)' },
-  { id: 'cadence', label: 'Cadence vélo (rpm)' },
-  { id: 'puissance', label: 'Puissance (W)' },
-  { id: 'temperature', label: 'Température (°C)' },
+  { id: 'vitesse', label: 'Speed (km/h)' },
+  { id: 'hauteur_fixe', label: 'Fixed Height' },
+  { id: 'frequence_cardiaque', label: 'Heart Rate (bpm)' },
+  { id: 'cadence', label: 'Bike Cadence (rpm)' },
+  { id: 'puissance', label: 'Power (W)' },
+  { id: 'temperature', label: 'Temperature (°C)' },
 ];
 
 export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationProTabProps) {
@@ -150,7 +147,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
         return {
           ...r,
           downloaded,
-          lastUpdated: downloaded ? 'Téléchargée · À jour' : 'Disponible',
+          lastUpdated: downloaded ? 'Downloaded · Up to date' : 'Available',
         };
       });
       const target = nextRegions.find((r) => r.id === regionId);
@@ -158,8 +155,8 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
         onNotify(
           'success',
           target.downloaded
-            ? `Carte hors ligne téléchargée : ${target.region} (${target.sizeMb} Mo).`
-            : `Carte retirée du stockage hors ligne : ${target.region}.`
+            ? `Offline map downloaded: ${target.region} (${target.sizeMb} MB).`
+            : `Offline map removed from storage: ${target.region}.`
         );
       }
       return { ...prev, regions: nextRegions };
@@ -174,7 +171,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
       setSyncingCloud(false);
       onNotify(
         'success',
-        'Sauvegarde OsmAnd Cloud, favoris et connecteur Garmin Connect™ synchronisés.'
+        'OsmAnd Cloud backup, favorites, and Garmin Connect™ integration synced.'
       );
     }, 350);
   };
@@ -189,17 +186,17 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#EA580C]/15 text-[#EA580C]">
-              <Sparkles className="w-3 h-3" /> Suite Navigation &amp; Cartographie Pro
+              <Sparkles className="w-3 h-3" /> Navigation &amp; Maps Pro Suite
             </span>
             <span className="text-[11px] font-mono text-slate-500 dark:text-[#9ca3af]">
-              {activeCount}/{NAV_PRO_FEATURES.length} modules actifs
+              {activeCount}/{NAV_PRO_FEATURES.length} active modules
             </span>
           </div>
           <h2 className="text-base font-bold text-slate-900 dark:text-white mt-1">
-            Navigation hors ligne, Topographie 3D, OBD-II, Nautique, Wikivoyage &amp; Astronomie
+            Offline Navigation, 3D Topography, OBD-II, Nautical, Wikivoyage &amp; Astronomy
           </h2>
           <p className="text-xs text-slate-500 dark:text-[#9ca3af] mt-0.5">
-            Configuration unifiée multiplateforme avec sauvegarde OsmAnd Cloud, Garmin Connect™ et cartes hors ligne illimitées.
+            Unified cross-platform configuration with OsmAnd Cloud backup, Garmin Connect™ sync, and unlimited offline maps.
           </p>
         </div>
 
@@ -211,10 +208,10 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#c2410c] disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncingCloud ? 'animate-spin' : ''}`} />
-            {syncingCloud ? 'Synchronisation…' : 'Sync OsmAnd Cloud & Garmin'}
+            {syncingCloud ? 'Syncing…' : 'Sync OsmAnd Cloud & Garmin'}
           </button>
           <span className="text-[11px] text-slate-500 dark:text-[#9ca3af] font-mono">
-            Dernière sync : {new Date(config.cloudLastSync).toLocaleTimeString('fr-FR')}
+            Last sync: {new Date(config.cloudLastSync).toLocaleTimeString('en-US')}
           </span>
         </div>
       </div>
@@ -226,16 +223,16 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
               <Route className="w-4 h-4 text-[#EA580C]" />
-              <span>Itinéraire Pro, Profil d’élévation &amp; 3D</span>
+              <span>Pro Route, Elevation Profile &amp; 3D</span>
             </div>
             <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
-              D+ 1 420 m · 36 km
+              +1,420 m · 36 km
             </span>
           </div>
 
           <div className="space-y-1.5">
             <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              Coloration avancée de l’itinéraire
+              Advanced Route Coloring
             </label>
             <div className="flex flex-wrap gap-1.5">
               {ROUTE_COLORING_LABELS.map((mode) => (
@@ -264,7 +261,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[11px]">
               <span className="font-semibold text-slate-600 dark:text-slate-300">
-                Vue de trace 3D (capteur / métrique)
+                3D Track View (sensor / metric)
               </span>
               <select
                 value={config.trace3dMetric}
@@ -314,7 +311,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
               </svg>
               <div className="flex justify-between text-[10px] font-mono text-slate-400">
                 <span>0 km ({minAlt} m)</span>
-                <span>Pic {maxAlt} m · Pente max 11.4%</span>
+                <span>Peak {maxAlt} m · Max slope 11.4%</span>
                 <span>36 km</span>
               </div>
             </div>
@@ -326,7 +323,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
               <Gauge className="w-4 h-4 text-[#EA580C]" />
-              <span>Véhicule OBD-II, Cockpit &amp; Capteurs</span>
+              <span>OBD-II Vehicle, Cockpit &amp; Sensors</span>
             </div>
             <div className="inline-flex rounded-lg border border-slate-200 dark:border-white/10 p-0.5 text-[10px]">
               <button
@@ -356,19 +353,19 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
 
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-slate-50 dark:bg-[#282a2d] p-2.5">
-              <div className="text-[10px] text-slate-500 dark:text-[#9ca3af]">Vitesse OBD-II</div>
+              <div className="text-[10px] text-slate-500 dark:text-[#9ca3af]">OBD-II Speed</div>
               <div className="text-sm font-bold font-mono text-slate-900 dark:text-white">
                 {liveSpeedKmh} km/h
               </div>
             </div>
             <div className="rounded-xl bg-slate-50 dark:bg-[#282a2d] p-2.5">
-              <div className="text-[10px] text-slate-500 dark:text-[#9ca3af]">Régime moteur</div>
+              <div className="text-[10px] text-slate-500 dark:text-[#9ca3af]">Engine RPM</div>
               <div className="text-sm font-bold font-mono text-slate-900 dark:text-white">
                 {obdRpm} rpm
               </div>
             </div>
             <div className="rounded-xl bg-slate-50 dark:bg-[#282a2d] p-2.5">
-              <div className="text-[10px] text-slate-500 dark:text-[#9ca3af]">Conso</div>
+              <div className="text-[10px] text-slate-500 dark:text-[#9ca3af]">Fuel Burn</div>
               <div className="text-sm font-bold font-mono text-slate-900 dark:text-white">
                 {obdFuelL100} L/100
               </div>
@@ -378,13 +375,13 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
           <div className="rounded-xl border border-slate-200 dark:border-white/10 p-2.5 space-y-1.5">
             <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200">
               <span className="inline-flex items-center gap-1.5">
-                <Radio className="w-3.5 h-3.5 text-emerald-500" /> Capteurs externes BLE / ANT+
+                <Radio className="w-3.5 h-3.5 text-emerald-500" /> External BLE / ANT+ Sensors
               </span>
-              <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">Actifs</span>
+              <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">Active</span>
             </div>
             <div className="grid grid-cols-4 gap-1.5 text-center text-[10px]">
               <div className="rounded-lg bg-slate-50 dark:bg-[#282a2d] py-1">
-                <div className="text-slate-400">FC</div>
+                <div className="text-slate-400">HR</div>
                 <div className="font-bold font-mono text-rose-500">138 bpm</div>
               </div>
               <div className="rounded-lg bg-slate-50 dark:bg-[#282a2d] py-1">
@@ -392,7 +389,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                 <div className="font-bold font-mono text-sky-500">84 rpm</div>
               </div>
               <div className="rounded-lg bg-slate-50 dark:bg-[#282a2d] py-1">
-                <div className="text-slate-400">Puissance</div>
+                <div className="text-slate-400">Power</div>
                 <div className="font-bold font-mono text-amber-500">235 W</div>
               </div>
               <div className="rounded-lg bg-slate-50 dark:bg-[#282a2d] py-1">
@@ -408,10 +405,10 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
               <Sun className="w-4 h-4 text-amber-500" />
-              <span>Météo 7j hors ligne, Topo, Nautique &amp; Ciel</span>
+              <span>7d Offline Weather, Topo, Nautical &amp; Sky</span>
             </div>
             <span className="text-[10px] font-mono text-slate-500 dark:text-[#9ca3af]">
-              Cache 7 jours
+              7-day cache
             </span>
           </div>
 
@@ -420,7 +417,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
               <div
                 key={w.day}
                 className="rounded-lg bg-slate-50 dark:bg-[#282a2d] px-1 py-1.5 text-[10px]"
-                title={`${w.condition} · Vent ${w.windKmh} km/h · Pluie ${w.precipMm} mm`}
+                title={`${w.condition} · Wind ${w.windKmh} km/h · Precip ${w.precipMm} mm`}
               >
                 <div className="font-semibold text-slate-600 dark:text-slate-300">{w.day}</div>
                 <div className="my-0.5 flex justify-center">
@@ -438,18 +435,18 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
           <div className="grid grid-cols-2 gap-2 text-[11px]">
             <div className="rounded-xl border border-slate-200 dark:border-white/10 p-2 space-y-1">
               <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                <Waves className="w-3.5 h-3.5 text-sky-500" /> Nautique &amp; Bathymétrie
+                <Waves className="w-3.5 h-3.5 text-sky-500" /> Nautical &amp; Bathymetry
               </div>
               <div className="text-[10px] text-slate-500 dark:text-[#9ca3af]">
-                Sonde min : <strong className="text-sky-600 dark:text-sky-400">4.2 m</strong> · Chenal balisé · Ports &amp; mouillages actifs
+                Min sounding: <strong className="text-sky-600 dark:text-sky-400">4.2 m</strong> · Marked channel · Ports &amp; anchorages active
               </div>
             </div>
             <div className="rounded-xl border border-slate-200 dark:border-white/10 p-2 space-y-1">
               <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                <MoonStar className="w-3.5 h-3.5 text-indigo-500" /> Astronomie &amp; RA
+                <MoonStar className="w-3.5 h-3.5 text-indigo-500" /> Astronomy &amp; AR
               </div>
               <div className="text-[10px] text-slate-500 dark:text-[#9ca3af]">
-                Visibilité ciel : <strong className="text-indigo-500">94%</strong> · Mode RA &amp; catalogue hors ligne prêts
+                Sky visibility: <strong className="text-indigo-500">94%</strong> · AR mode &amp; offline star catalog ready
               </div>
             </div>
           </div>
@@ -462,12 +459,12 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
         <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#1e2023] p-4 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
             <Mountain className="w-4 h-4 text-[#EA580C]" />
-            <span>Topographie 3D, Courbes de niveau &amp; Guides hors ligne</span>
+            <span>3D Topography, Contour Lines &amp; Offline Guides</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <label className="space-y-1 text-[11px]">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">Courbes de niveau</span>
+              <span className="font-semibold text-slate-600 dark:text-slate-300">Contour Lines</span>
               <select
                 value={config.contourInterval}
                 onChange={(e) =>
@@ -475,13 +472,13 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                 }
                 className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#282a2d] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
               >
-                <option value="100m">100 mètres (Métrique)</option>
-                <option value="20ft">20 pieds (Impérial)</option>
+                <option value="100m">100 meters (Metric)</option>
+                <option value="20ft">20 feet (Imperial)</option>
               </select>
             </label>
 
             <label className="space-y-1 text-[11px]">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">Palette terrain</span>
+              <span className="font-semibold text-slate-600 dark:text-slate-300">Terrain Palette</span>
               <select
                 value={config.terrainPalette}
                 onChange={(e) =>
@@ -489,15 +486,15 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                 }
                 className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#282a2d] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
               >
-                <option value="classique">Relief &amp; Ombrage classique</option>
-                <option value="avalanche">Risque d’avalanche (Pentes &gt;30°)</option>
-                <option value="pente_vive">Analyse pentes vives</option>
-                <option value="hypsometrique">Hypsométrique personnalisée</option>
+                <option value="classique">Classic Relief &amp; Hillshade</option>
+                <option value="avalanche">Avalanche Risk (Slopes &gt;30°)</option>
+                <option value="pente_vive">Steep Slope Analysis</option>
+                <option value="hypsometrique">Custom Hypsometric</option>
               </select>
             </label>
 
             <label className="space-y-1 text-[11px]">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">Wikipédia / Wikivoyage</span>
+              <span className="font-semibold text-slate-600 dark:text-slate-300">Wikipedia / Wikivoyage</span>
               <select
                 value={config.wikiLang}
                 onChange={(e) =>
@@ -505,11 +502,11 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                 }
                 className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#282a2d] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
               >
-                <option value="fr">Français (FR) + Wikimedia</option>
                 <option value="en">English (EN) + Wikimedia</option>
-                <option value="es">Español (ES) + Wikimedia</option>
-                <option value="de">Deutsch (DE) + Wikimedia</option>
-                <option value="ar">العربية (AR) + Wikimedia</option>
+                <option value="fr">French (FR) + Wikimedia</option>
+                <option value="es">Spanish (ES) + Wikimedia</option>
+                <option value="de">German (DE) + Wikimedia</option>
+                <option value="ar">Arabic (AR) + Wikimedia</option>
               </select>
             </label>
           </div>
@@ -521,7 +518,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                 checked={config.terrainHillshade}
                 onChange={(e) => setConfig((p) => ({ ...p, terrainHillshade: e.target.checked }))}
               />
-              <span>Ombrage du relief 3D</span>
+              <span>3D Relief Hillshade</span>
             </label>
             <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
@@ -529,7 +526,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                 checked={config.terrainAvalancheRisk}
                 onChange={(e) => setConfig((p) => ({ ...p, terrainAvalancheRisk: e.target.checked }))}
               />
-              <span>Évaluation des risques d’avalanche</span>
+              <span>Avalanche Risk Assessment</span>
             </label>
             <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
@@ -537,7 +534,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                 checked={config.garminConnected}
                 onChange={(e) => setConfig((p) => ({ ...p, garminConnected: e.target.checked }))}
               />
-              <span>Sync auto Garmin Connect™</span>
+              <span>Auto-sync Garmin Connect™</span>
             </label>
           </div>
         </div>
@@ -547,7 +544,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
               <Download className="w-4 h-4 text-[#EA580C]" />
-              <span>Cartes hors ligne illimitées &amp; Mises à jour</span>
+              <span>Unlimited Offline Maps &amp; Live Updates</span>
             </div>
             <select
               value={config.mapUpdateCadence}
@@ -556,10 +553,10 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
               }
               className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#282a2d] px-2.5 py-1 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
             >
-              <option value="horaire">Mises à jour en direct : Horaires</option>
-              <option value="quotidienne">Mises à jour en direct : Quotidiennes</option>
-              <option value="hebdomadaire">Mises à jour en direct : Hebdomadaires</option>
-              <option value="mensuelle">Mises à jour mensuelles régulières</option>
+              <option value="horaire">Live Updates: Hourly</option>
+              <option value="quotidienne">Live Updates: Daily</option>
+              <option value="hebdomadaire">Live Updates: Weekly</option>
+              <option value="mensuelle">Regular Monthly Updates</option>
             </select>
           </div>
 
@@ -574,7 +571,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                     {region.continent} · {region.region}
                   </div>
                   <div className="text-[10px] text-slate-500 dark:text-[#9ca3af] font-mono">
-                    {region.sizeMb} Mo · {region.lastUpdated}
+                    {region.sizeMb} MB · {region.lastUpdated}
                   </div>
                 </div>
                 <button
@@ -586,7 +583,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                       : 'bg-[#EA580C] text-white hover:bg-[#c2410c]'
                   }`}
                 >
-                  {region.downloaded ? 'Installée' : 'Télécharger'}
+                  {region.downloaded ? 'Installed' : 'Download'}
                 </button>
               </div>
             ))}
@@ -606,7 +603,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                 : 'bg-white dark:bg-[#1e2023] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
             }`}
           >
-            Toutes ({NAV_PRO_FEATURES.length})
+            All ({NAV_PRO_FEATURES.length})
           </button>
           {NAV_PRO_CATEGORIES.map((cat) => {
             const Icon = CATEGORY_ICON[cat.id];
@@ -635,7 +632,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filtrer (GPX, OBD-II, Nautique, RA…)"
+            placeholder="Filter (GPX, OBD-II, Nautical, AR…)"
             className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1e2023] text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -681,10 +678,10 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                   {enabled ? (
                     <>
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Activé
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Enabled
                     </>
                   ) : (
-                    <span className="text-slate-400">Désactivé</span>
+                    <span className="text-slate-400">Disabled</span>
                   )}
                 </span>
                 <button
@@ -696,7 +693,7 @@ export function FleetNavigationProTab({ vehicles, onNotify }: FleetNavigationPro
                       : 'bg-[#EA580C] text-white hover:bg-[#c2410c]'
                   }`}
                 >
-                  {enabled ? 'Désactiver' : 'Activer'}
+                  {enabled ? 'Disable' : 'Enable'}
                 </button>
               </div>
             </div>

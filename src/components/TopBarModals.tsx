@@ -480,10 +480,10 @@ export function TopBarModals({
     try {
       const res = await bridgeApi.activateFreeMonthly();
       onSyncOrganization(res.organization);
-      onNotify('success', 'Free 1 Mois (sans quota IA) activé. Espace de travail déverrouillé.');
+      onNotify('success', 'Free 1 Month (without AI quota) activated. Workspace unlocked.');
       onClose();
     } catch (err) {
-      setSubError(err instanceof Error ? err.message : 'Impossible d’activer Free 1 Mois.');
+      setSubError(err instanceof Error ? err.message : 'Unable to activate Free 1 Month.');
     } finally {
       setSubBusy(false);
     }
@@ -1238,8 +1238,8 @@ export function TopBarModals({
                         <span>
                           {tier.code === 'FREE_MONTHLY'
                             ? isSelected
-                              ? 'Free 1 Mois Actif'
-                              : 'Activer Free 1 Mois'
+                              ? 'Free 1 Month Active'
+                              : 'Activate Free 1 Month'
                             : isSelected
                             ? 'Active Free Starter'
                             : 'Activate Free Starter'}
@@ -1571,7 +1571,7 @@ export function TopBarModals({
                   className="w-full py-2 rounded-xl border border-amber-300/70 dark:border-amber-400/30 bg-amber-50/70 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200 text-xs font-semibold hover:bg-amber-100/70 dark:hover:bg-amber-500/20 disabled:opacity-50 transition flex items-center justify-center gap-1.5"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Accès Démo Instantané (Pass 10 jours)</span>
+                  <span>Instant Demo Access (10-Day Pass)</span>
                 </button>
 
                 <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-[#8E929C]">
